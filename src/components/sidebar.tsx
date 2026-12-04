@@ -274,10 +274,10 @@ export function MobileNav() {
           role="dialog"
           aria-modal="true"
           aria-label="Menu"
-          className="bg-canvas fixed inset-0 z-50 flex flex-col text-ink md:hidden"
+          className="bg-nav fixed inset-0 z-[100] flex flex-col text-nav-text md:hidden"
         >
           {/* Barra superiore: chiudi, cerca, logo, profilo */}
-          <div className="bg-nav flex h-16 shrink-0 items-center gap-1 px-2 pt-[env(safe-area-inset-top)] text-white shadow-lg">
+          <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
             <button
               type="button"
               data-autofocus={section ? undefined : true}
@@ -324,14 +324,14 @@ export function MobileNav() {
               {sections.map((x) => {
                 const Icon = x.icon;
                 const direct = x.items.length === 1 && !x.extra;
-                const cls = "flex min-h-16 items-center gap-5 px-6 text-[19px] font-medium hover:bg-white/[0.05]";
+                const cls = "flex min-h-16 items-center gap-5 px-6 text-[19px] font-medium hover:bg-white/[0.06]";
                 const inner = (
                   <>
-                    <span className="flex w-9 justify-center text-muted">
+                    <span className="flex w-9 justify-center text-nav-muted">
                       <Icon size={26} />
                     </span>
                     <span className="flex-1">{x.label}</span>
-                    <span className="text-faint">
+                    <span className="text-nav-muted">
                       <IconArrowRight size={20} />
                     </span>
                   </>
@@ -354,7 +354,7 @@ export function MobileNav() {
               })}
               {isSupabaseConfigured && (
                 <form action="/auth/signout" method="post" className="mt-auto px-6 pt-6">
-                  <button type="submit" className="min-h-11 text-[15px] text-muted hover:text-ink">
+                  <button type="submit" className="min-h-11 text-[15px] text-nav-muted hover:text-white">
                     Esci
                   </button>
                 </form>
@@ -365,13 +365,13 @@ export function MobileNav() {
             <div className="flex min-h-0 flex-1">
               <nav
                 aria-label="Sezioni"
-                className="bg-card flex w-[76px] shrink-0 flex-col overflow-y-auto py-4 shadow-[4px_0_12px_rgb(0_0_0/0.25)]"
+                className="flex w-[76px] shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 py-4"
               >
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const on = x.id === active.id;
                   const direct = x.items.length === 1 && !x.extra;
-                  const cls = `flex h-16 items-center justify-center ${on ? "bg-accent/20 text-accent-soft" : "text-muted hover:bg-white/[0.05]"}`;
+                  const cls = `flex h-16 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
                   return direct ? (
                     <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
                       <Icon size={26} />
@@ -396,7 +396,7 @@ export function MobileNav() {
                   data-autofocus
                   onClick={() => setSection(null)}
                   aria-label={`${active.label}: torna all'elenco delle sezioni`}
-                  className="flex min-h-12 items-center gap-4 text-[17px] text-muted"
+                  className="flex min-h-12 items-center gap-4 text-[17px] text-nav-muted"
                 >
                   <IconBars size={24} />
                   {active.label}
@@ -412,10 +412,10 @@ export function MobileNav() {
                         onClick={close}
                         aria-current={on ? "page" : undefined}
                         className={`flex flex-col items-center gap-3 rounded-2xl px-2 py-5 text-center text-[16px] font-medium ${
-                          on ? "bg-accent/15 text-white" : "hover:bg-white/[0.05]"
+                          on ? "bg-white/[0.13] text-white" : "hover:bg-white/[0.06]"
                         }`}
                       >
-                        <span className="text-accent-soft">
+                        <span className="text-white">
                           <Icon size={48} />
                         </span>
                         {it.label}
@@ -424,7 +424,7 @@ export function MobileNav() {
                   })}
                 </div>
                 {(active.extra || active.id === "account") && (
-                  <div className="flex flex-col border-t border-line pt-3">
+                  <div className="flex flex-col border-t border-white/12 pt-3">
                     {active.extra?.map((l) => (
                       <Link
                         key={l.href}
