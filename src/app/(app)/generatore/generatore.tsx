@@ -145,7 +145,9 @@ export function Generatore() {
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>
-            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">Cinematico · tagli sul beat</span>
+            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">
+              Cinematico · tagli sul beat
+            </span>
           </div>
           <p className="text-xs leading-relaxed text-faint">
             Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori. È un suggerimento:

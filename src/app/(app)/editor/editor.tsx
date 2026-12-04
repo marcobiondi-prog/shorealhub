@@ -6,9 +6,12 @@ import { IconArrowLeft, IconArrowRight, IconTrash } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { reelTimes, TRANSITIONS, type Transition } from "@/lib/transitions";
+import { titleSeconds } from "@/lib/titles";
+import { TitlesMusic } from "./titles-music";
 
 export function Editor() {
-  const { reel, version, removeFromReel, moveInReel, projectName, transitions, setTransition } = useReel();
+  const { reel, version, removeFromReel, moveInReel, projectName, transitions, setTransition, titles, music } =
+    useReel();
   const [selId, setSelId] = useState<string | null>(null);
 
   const sel = reel.find((c) => c.id === selId) ?? reel[0];
@@ -38,12 +41,22 @@ export function Editor() {
               className="relative min-h-[360px] min-w-0 flex-[999_1_560px] overflow-hidden rounded-2xl"
               style={{ background: thumb(sel) }}
             >
-              <span className="absolute bottom-12 left-1/2 -translate-x-1/2 text-3xl font-extrabold tracking-wide whitespace-nowrap drop-shadow-lg">
-                GIULIA RINALDI
-              </span>
-              <span className="absolute bottom-6 left-1/2 -translate-x-1/2 text-[13px] font-semibold tracking-[0.14em] whitespace-nowrap">
-                VIDEOMAKER · MILANO
-              </span>
+              {titles.enabled && selIndex === 0 && (
+                <>
+                  <span className="absolute bottom-12 left-1/2 max-w-[90%] -translate-x-1/2 truncate text-3xl font-extrabold tracking-wide drop-shadow-lg">
+                    {titles.title.toUpperCase()}
+                  </span>
+                  <span className="absolute bottom-6 left-1/2 max-w-[90%] -translate-x-1/2 truncate text-[13px] font-semibold tracking-[0.14em] drop-shadow">
+                    {titles.subtitle.toUpperCase()}
+                  </span>
+                </>
+              )}
+              {titles.enabled && isLast && selIndex > 0 && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 text-center">
+                  <span className="text-2xl font-extrabold">{titles.title}</span>
+                  <span className="text-sm">{titles.contacts}</span>
+                </div>
+              )}
               <span className="absolute top-3.5 left-4 rounded-md bg-black/55 px-2 py-1 text-xs font-bold tabular-nums">
                 {formatTime(start)}
               </span>
@@ -141,20 +154,49 @@ export function Editor() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Titoli</span>
-                <div className="flex h-[30px] flex-1 text-[11px] font-medium">
-                  <div className="flex-[12] rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5">Nome + ruolo</div>
-                  <div className="flex-[40]" />
-                  <div className="flex-[8] rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5">Contatti</div>
-                </div>
+                <a href="#titoli-musica" className="flex h-[30px] flex-1 text-[11px] font-medium">
+                  {titles.enabled ? (
+                    <>
+                      <div
+                        className="truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5"
+                        style={{ flex: titleSeconds(times.total) }}
+                      >
+                        {titles.title || "Nome"}
+                      </div>
+                      <div style={{ flex: Math.max(0, times.total - 2 * titleSeconds(times.total)) }} />
+                      <div
+                        className="truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5"
+                        style={{ flex: titleSeconds(times.total) }}
+                      >
+                        Contatti
+                      </div>
+                    </>
+                  ) : (
+                    <span className="py-1.5 text-faint">Titoli disattivati</span>
+                  )}
+                </a>
               </div>
               <div className="flex items-center gap-3">
                 <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Musica</span>
-                <div className="h-[30px] flex-1 rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[11px] font-bold">
-                  Traccia “Northbound” · 118 BPM
-                </div>
+                {music ? (
+                  <a
+                    href="#titoli-musica"
+                    className="h-[30px] flex-1 truncate rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[11px] font-bold"
+                  >
+                    {music.name} · volume {Math.round(music.volume * 100)}%
+                  </a>
+                ) : (
+                  <a
+                    href="#titoli-musica"
+                    className="h-[30px] flex-1 rounded-md border border-dashed border-line-strong px-2 py-1.5 text-[11px] text-faint"
+                  >
+                    Nessuna musica · aggiungila qui sotto
+                  </a>
+                )}
               </div>
             </div>
           </section>
+          <TitlesMusic />
         </>
       ) : (
         <p className="text-muted">Il reel è vuoto: torna al Generatore per crearne uno.</p>

@@ -15,14 +15,42 @@ export type Clip = {
 };
 
 export const clips: Clip[] = [
-  { id: "c1", name: "Drone sulle Dolomiti", tags: "Paesaggio · 4K", score: 94, seconds: 12, colors: ["#2e5a7a", "#9cc3d9"] },
-  { id: "c2", name: "Spot Caffè Nero", tags: "Commercial · volto", score: 91, seconds: 8, colors: ["#5a3a2a", "#c58a5a"] },
-  { id: "c3", name: "Backstage concerto", tags: "Live · movimento", score: 88, seconds: 10, colors: ["#3a1e4f", "#c1527a"] },
+  {
+    id: "c1",
+    name: "Drone sulle Dolomiti",
+    tags: "Paesaggio · 4K",
+    score: 94,
+    seconds: 12,
+    colors: ["#2e5a7a", "#9cc3d9"],
+  },
+  {
+    id: "c2",
+    name: "Spot Caffè Nero",
+    tags: "Commercial · volto",
+    score: 91,
+    seconds: 8,
+    colors: ["#5a3a2a", "#c58a5a"],
+  },
+  {
+    id: "c3",
+    name: "Backstage concerto",
+    tags: "Live · movimento",
+    score: 88,
+    seconds: 10,
+    colors: ["#3a1e4f", "#c1527a"],
+  },
   { id: "c4", name: "Intervista atelier", tags: "Doc · volto", score: 83, seconds: 6, colors: ["#3d3a33", "#b8a98a"] },
   { id: "c5", name: "Gara ciclismo", tags: "Sport · movimento", score: 81, seconds: 9, colors: ["#20402a", "#7bb36a"] },
   { id: "c6", name: "Matrimonio Lago", tags: "Evento · volto", score: 77, seconds: 11, colors: ["#4a4a52", "#d6d2c4"] },
   { id: "c7", name: "Timelapse Milano", tags: "Città · notte", score: 64, seconds: 7, colors: ["#141c3a", "#5d74c9"] },
-  { id: "c8", name: "Test luce studio", tags: "Prova · statico", score: 42, seconds: 5, colors: ["#2a2a2e", "#5e5e66"] },
+  {
+    id: "c8",
+    name: "Test luce studio",
+    tags: "Prova · statico",
+    score: 42,
+    seconds: 5,
+    colors: ["#2a2a2e", "#5e5e66"],
+  },
 ];
 
 export const thumb = (c: { colors: [string, string]; thumbUrl?: string }) =>
@@ -81,19 +109,80 @@ export const plans: Plan[] = [
     monthly: 49,
     description: "Per team e studi che collaborano su progetti.",
     cta: "Contatta il team",
-    features: ["Tutto il piano Pro", "Fino a 10 postazioni", "Stanze di coworking illimitate", "Branding personalizzato"],
+    features: [
+      "Tutto il piano Pro",
+      "Fino a 10 postazioni",
+      "Stanze di coworking illimitate",
+      "Branding personalizzato",
+    ],
   },
 ];
 
 export const leaderboard = [
-  { name: "Marco Bellini", title: "Reel commercial 2026", votes: 1284, colors: ["#5a3a2a", "#c58a5a"] as [string, string], trend: "+2", category: "Commercial" },
-  { name: "Sara Okafor", title: "Documentari brevi", votes: 1167, colors: ["#20402a", "#7bb36a"] as [string, string], trend: "=", category: "Documentario" },
-  { name: "Luca Ferri", title: "Music video", votes: 1093, colors: ["#3a1e4f", "#c1527a"] as [string, string], trend: "+1", category: "Commercial" },
-  { name: "Elena Conti", title: "Wedding film", votes: 912, colors: ["#4a4a52", "#d6d2c4"] as [string, string], trend: "+3", category: "Documentario" },
-  { name: "Davide Russo", title: "Sport e outdoor", votes: 874, colors: ["#20402a", "#7bb36a"] as [string, string], trend: "−1", category: "Commercial" },
-  { name: "Giulia Rinaldi", title: "Showreel 2026", votes: 821, colors: ["#2e5a7a", "#9cc3d9"] as [string, string], trend: "+6", category: "Commercial" },
-  { name: "Tommaso Greco", title: "Fashion", votes: 790, colors: ["#3d3a33", "#b8a98a"] as [string, string], trend: "=", category: "Studenti" },
-  { name: "Aya Nakamura", title: "Motion e 3D", votes: 755, colors: ["#141c3a", "#5d74c9"] as [string, string], trend: "−2", category: "Studenti" },
+  {
+    name: "Marco Bellini",
+    title: "Reel commercial 2026",
+    votes: 1284,
+    colors: ["#5a3a2a", "#c58a5a"] as [string, string],
+    trend: "+2",
+    category: "Commercial",
+  },
+  {
+    name: "Sara Okafor",
+    title: "Documentari brevi",
+    votes: 1167,
+    colors: ["#20402a", "#7bb36a"] as [string, string],
+    trend: "=",
+    category: "Documentario",
+  },
+  {
+    name: "Luca Ferri",
+    title: "Music video",
+    votes: 1093,
+    colors: ["#3a1e4f", "#c1527a"] as [string, string],
+    trend: "+1",
+    category: "Commercial",
+  },
+  {
+    name: "Elena Conti",
+    title: "Wedding film",
+    votes: 912,
+    colors: ["#4a4a52", "#d6d2c4"] as [string, string],
+    trend: "+3",
+    category: "Documentario",
+  },
+  {
+    name: "Davide Russo",
+    title: "Sport e outdoor",
+    votes: 874,
+    colors: ["#20402a", "#7bb36a"] as [string, string],
+    trend: "−1",
+    category: "Commercial",
+  },
+  {
+    name: "Giulia Rinaldi",
+    title: "Showreel 2026",
+    votes: 821,
+    colors: ["#2e5a7a", "#9cc3d9"] as [string, string],
+    trend: "+6",
+    category: "Commercial",
+  },
+  {
+    name: "Tommaso Greco",
+    title: "Fashion",
+    votes: 790,
+    colors: ["#3d3a33", "#b8a98a"] as [string, string],
+    trend: "=",
+    category: "Studenti",
+  },
+  {
+    name: "Aya Nakamura",
+    title: "Motion e 3D",
+    votes: 755,
+    colors: ["#141c3a", "#5d74c9"] as [string, string],
+    trend: "−2",
+    category: "Studenti",
+  },
 ];
 
 export const channels = [
