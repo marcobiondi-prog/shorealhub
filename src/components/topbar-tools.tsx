@@ -138,7 +138,7 @@ export function TopbarTools() {
       </div>
       <Link href="/profilo" aria-label="Il tuo profilo">
         {me ? (
-          <Avatar name={me.name} initials={me.initials} color={me.color} />
+          <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
           <span className="block size-[38px] rounded-full bg-white/10" />
         )}

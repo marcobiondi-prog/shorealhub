@@ -128,7 +128,7 @@ export function Sidebar() {
 
       <Link href="/profilo" className="mt-auto flex items-center gap-3 border-t border-white/12 px-1.5 pt-4">
         {me ? (
-          <Avatar name={me.name} initials={me.initials} color={me.color} />
+          <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
           <span className="size-[38px] shrink-0 rounded-full bg-white/10" />
         )}

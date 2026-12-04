@@ -11,6 +11,8 @@ export type Me = {
   name: string;
   initials: string;
   color: string;
+  /** Foto profilo (account Google), se c'è. */
+  avatar: string | null;
   role: string;
   city: string;
   contacts: string;
@@ -52,6 +54,7 @@ const demoMe: Me = {
   name: currentUser.name,
   initials: currentUser.initials,
   color: "#c0566b",
+  avatar: null,
   role: currentUser.role,
   city: "Milano",
   contacts: "giulia@esempio.it · @giuliarinaldi.video",
@@ -66,6 +69,7 @@ function toMe(row: ProfileRow, email: string): Me {
     name,
     initials: initialsOf(name),
     color: colorOf(row.id),
+    avatar: row.avatar_url,
     role: row.role,
     city: row.city,
     contacts: row.contacts,
@@ -136,18 +140,36 @@ export function useMe() {
   return ctx;
 }
 
-/** Avatar rotondo con le iniziali. */
+/** Avatar rotondo: la foto profilo se c'è, altrimenti le iniziali. */
 export function Avatar({
   name,
   initials,
   color,
+  src,
   size = 38,
 }: {
   name: string;
   initials?: string;
   color: string;
+  src?: string | null;
   size?: number;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- foto esterna (Google), piccola: niente ottimizzazione.
+      <img
+        src={src}
+        alt={name}
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        onError={() => setFailed(src)}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size, background: color }}
+      />
+    );
   return (
     <span
       role="img"

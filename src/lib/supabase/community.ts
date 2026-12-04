@@ -12,7 +12,7 @@ export function db() {
   return supabase;
 }
 
-export type Person = { id: string; name: string; role: string; initials: string; color: string };
+export type Person = { id: string; name: string; role: string; initials: string; color: string; avatar: string | null };
 
 const people = new Map<string, Person>();
 
@@ -20,18 +20,25 @@ const people = new Map<string, Person>();
 export async function loadPeople(ids: string[]): Promise<Map<string, Person>> {
   const missing = [...new Set(ids)].filter((id) => !people.has(id));
   if (missing.length) {
-    const { data, error } = await db().from("profiles").select("id, display_name, role").in("id", missing);
+    const { data, error } = await db().from("profiles").select("id, display_name, role, avatar_url").in("id", missing);
     if (error) throw error;
     for (const p of data ?? []) {
       const name = p.display_name || "Utente";
-      people.set(p.id, { id: p.id, name, role: p.role, initials: initialsOf(name), color: colorOf(p.id) });
+      people.set(p.id, {
+        id: p.id,
+        name,
+        role: p.role,
+        initials: initialsOf(name),
+        color: colorOf(p.id),
+        avatar: p.avatar_url,
+      });
     }
   }
   return people;
 }
 
 export function personOf(id: string): Person {
-  return people.get(id) ?? { id, name: "Utente", role: "", initials: "?", color: colorOf(id) };
+  return people.get(id) ?? { id, name: "Utente", role: "", initials: "?", color: colorOf(id), avatar: null };
 }
 
 export function showcaseUrl(path: string | null | undefined) {

@@ -119,6 +119,7 @@ export function LiveCoworking() {
             next[id] = { ...ps[id], id, name: metas[0]?.name ?? "Utente" };
           return next;
         });
+        void loadPeople(Object.keys(state)).then(() => setPeopleVersion((v) => v + 1));
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void ch.track({ name: me.name });
@@ -163,7 +164,7 @@ export function LiveCoworking() {
         <div className="flex items-center">
           {Object.values(peers).map((p, i) => (
             <span key={p.id} title={p.name} className={`rounded-full border-2 border-canvas ${i ? "-ml-2" : ""}`}>
-              <Avatar name={p.name} color={colorOf(p.id)} size={34} />
+              <Avatar name={p.name} color={colorOf(p.id)} src={personOf(p.id).avatar} size={34} />
             </span>
           ))}
         </div>
