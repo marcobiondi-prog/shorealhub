@@ -15,6 +15,7 @@ import {
   uploadClip,
 } from "./supabase/clips";
 import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
+import type { Transition } from "./transitions";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -24,6 +25,8 @@ type ReelState = {
   length: ReelLength;
   /** Ordine delle clip nel reel generato. */
   order: string[];
+  /** Transizione in uscita di ogni clip del reel (assente = taglio). */
+  transitions: Record<string, Transition>;
   version: number;
 };
 
@@ -43,6 +46,7 @@ type ReelContext = ReelState & {
   generate: () => Promise<void>;
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
+  setTransition: (id: string, t: Transition) => void;
   uploadFiles: (files: File[]) => Promise<void>;
   deleteClipForever: (id: string) => Promise<void>;
 };
@@ -53,6 +57,7 @@ const demoInitial: ReelState = {
   excluded: ["c7", "c8"],
   length: 60,
   order: ["c1", "c2", "c3", "c5", "c6", "c4"],
+  transitions: {},
   version: 3,
 };
 
@@ -96,7 +101,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
 export function ReelProvider({ children }: { children: ReactNode }) {
   const mode = isSupabaseConfigured ? "live" : "demo";
   const [state, setState] = useState<ReelState>(
-    mode === "demo" ? demoInitial : { excluded: [], length: 60, order: [], version: 0 },
+    mode === "demo" ? demoInitial : { excluded: [], length: 60, order: [], transitions: {}, version: 0 },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -133,6 +138,9 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           excluded: list.filter((c) => c.excluded).map((c) => c.id),
           length: p.target_seconds,
           order: reel?.timeline.map((e) => e.clip_id) ?? [],
+          transitions: Object.fromEntries(
+            (reel?.timeline ?? []).filter((e) => e.transition !== "taglio").map((e) => [e.clip_id, e.transition]),
+          ),
           version: reel?.version ?? 0,
         });
       } catch (e) {
@@ -156,14 +164,14 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const report = useCallback((e: unknown) => setError((e as Error).message ?? String(e)), []);
 
   const saveOrder = useCallback(
-    async (order: string[], version: number) => {
+    async (order: string[], transitions: Record<string, Transition>, version: number) => {
       if (mode !== "live" || !project) return;
       const byId = new Map(allClips.map((c) => [c.id, c]));
       const timeline: TimelineEntry[] = order.map((id) => ({
         clip_id: id,
         in: 0,
         out: byId.get(id)?.seconds ?? 0,
-        transition: "taglio",
+        transition: transitions[id] ?? "taglio",
       }));
       try {
         await saveReelVersion(project.id, version, timeline);
@@ -179,10 +187,10 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     const selected = allClips.filter((c) => !state.excluded.includes(c.id));
     const reel = state.order.map((id) => byId.get(id)).filter((c): c is Clip => !!c);
 
-    const editOrder = (order: string[]) => {
+    const editOrder = (order: string[], transitions = state.transitions) => {
       const version = state.version + 1;
-      setState((s) => ({ ...s, order, version }));
-      return saveOrder(order, version);
+      setState((s) => ({ ...s, order, transitions, version }));
+      return saveOrder(order, transitions, version);
     };
 
     return {
@@ -216,6 +224,13 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         const order = [...state.order];
         [order[i], order[j]] = [order[j], order[i]];
         void editOrder(order);
+      },
+      setTransition: (id, t) => {
+        if ((state.transitions[id] ?? "taglio") === t) return;
+        const transitions = { ...state.transitions };
+        if (t === "taglio") delete transitions[id];
+        else transitions[id] = t;
+        void editOrder(state.order, transitions);
       },
       uploadFiles: async (files) => {
         if (mode !== "live" || !project) return;

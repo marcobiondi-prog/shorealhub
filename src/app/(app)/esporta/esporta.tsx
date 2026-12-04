@@ -13,6 +13,7 @@ import {
   type Quality,
 } from "@/lib/export";
 import { signedUrls } from "@/lib/supabase/clips";
+import { reelTimes } from "@/lib/transitions";
 
 const formats: {
   id: AspectId;
@@ -49,7 +50,7 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, mode } = useReel();
+  const { reel, version, projectName, mode, transitions } = useReel();
   const live = mode === "live";
   const [format, setFormat] = useState<AspectId>(formats[0].id);
   const [quality, setQuality] = useState<Quality>("1080p");
@@ -74,9 +75,8 @@ export function Esporta() {
     .replace(/[^\w.-]+/g, "_");
 
   const exportLive = async () => {
-    const paths = reel
-      .map((c) => c.storagePath)
-      .filter((p): p is string => !!p);
+    const withVideo = reel.filter((c) => !!c.storagePath);
+    const paths = withVideo.map((c) => c.storagePath!);
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError(null);
@@ -86,6 +86,7 @@ export function Esporta() {
       const urls = await signedUrls(paths);
       const result = await renderReel({
         urls: paths.map((p) => urls[p]).filter(Boolean),
+        transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         aspect: format,
         quality,
         signal: ctrl.signal,
@@ -127,7 +128,12 @@ export function Esporta() {
     return () => clearTimeout(t);
   }, [live, progress]);
 
-  const total = reel.reduce((t, c) => t + c.seconds, 0);
+  const total = Math.round(
+    reelTimes(
+      reel.map((c) => c.seconds),
+      reel.map((c) => transitions[c.id] ?? "taglio"),
+    ).total,
+  );
   const fmt = formats.find((f) => f.id === format)!;
   const size = outputSize(format, quality);
   const on = socials.filter((s) => publish[s.id]).map((s) => s.name);
