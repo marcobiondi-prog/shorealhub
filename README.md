@@ -4,7 +4,7 @@ Web app per generare showreel video con l'aiuto dell'AI: carichi le clip, l'AI d
 
 ## Stato
 
-Frontend con **dati di esempio** (`src/lib/data.ts`) e prima parte del backend su Supabase: login, schema del database e caricamento delle clip. Senza variabili d'ambiente l'app gira in **modalità demo** (nessun login, reel salvato nel `localStorage`). Il rendering video e la chat in tempo reale sono ancora simulati.
+Frontend con **dati di esempio** (`src/lib/data.ts`) e prima parte del backend su Supabase: login, schema del database e caricamento delle clip. Senza variabili d'ambiente l'app gira in **modalità demo** (nessun login, reel salvato nel `localStorage`). Il Player riproduce i video veri; l'esportazione in un unico file e la chat in tempo reale sono ancora simulate.
 
 ## Supabase
 
@@ -24,7 +24,7 @@ Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`)
 | --- | --- |
 | `/` | Panoramica del progetto |
 | `/generatore` | Clip con punteggio AI, filtri, durata del reel, "Genera reel" |
-| `/player` | Anteprima del reel generato |
+| `/player` | Riproduce il reel generato: i video caricati, uno dopo l'altro (simulato in modalità demo) |
 | `/editor` | Timeline, ordine delle clip, transizioni |
 | `/esporta` | Formato, qualità, pubblicazione sui social |
 | `/classifica` | Classifica della community per categoria |
