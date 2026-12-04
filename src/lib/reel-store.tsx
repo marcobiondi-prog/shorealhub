@@ -16,14 +16,32 @@ import {
   signedUrls,
   updateProjectLength,
   uploadClip,
+  type UploadStep,
 } from "./supabase/clips";
 import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
 import type { Transition } from "./transitions";
 import type { Titles } from "./titles";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
+import { MAX_UPLOAD_BYTES } from "./compress";
 
 export type ReelLength = 30 | 60 | 90;
+
+/** Caricamento in corso: indice del file (da 0), numero di file, nome e fase. */
+export type UploadProgress = { index: number; count: number; name: string; compressed: boolean; step: UploadStep };
+
+/** Percentuale complessiva (0-1) di un caricamento: fasi pesate per durata tipica, file dopo file. */
+export function uploadPercent(u: UploadProgress) {
+  const { stage, progress } = u.step;
+  const [compress, analyze] = u.compressed ? [0.6, 0.1] : [0, 0.1];
+  const file =
+    stage === "compress"
+      ? progress * compress
+      : stage === "analyze"
+        ? compress + progress * analyze
+        : compress + analyze + progress * (1 - compress - analyze);
+  return (u.index + file) / u.count;
+}
 
 type ReelState = {
   /** Id delle clip escluse dall'utente. */
@@ -45,8 +63,8 @@ type ReelContext = ReelState & {
   selected: Clip[];
   reel: Clip[];
   uploading: number;
-  /** Avanzamento della compressione di un video grande, se in corso. */
-  uploadNote: string | null;
+  /** Avanzamento del caricamento in corso: file corrente, fase e percentuale. */
+  uploadProgress: UploadProgress | null;
   dismissError: () => void;
   error: string | null;
   toggleClip: (id: string) => void;
@@ -124,7 +142,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [project, setProject] = useState<ProjectRow | null>(null);
   const [loading, setLoading] = useState(mode === "live");
   const [uploading, setUploading] = useState(0);
-  const [uploadNote, setUploadNote] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
   const { me } = useMe();
@@ -261,7 +279,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       selected,
       reel,
       uploading,
-      uploadNote,
+      uploadProgress,
       dismissError: () => setError(null),
       error,
       toggleClip: (id) => {
@@ -349,11 +367,15 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setError(null);
         setUploading(files.length);
         let palettes = rows.map((r) => r.palette);
-        for (const file of files) {
+        for (const [index, file] of files.entries()) {
+          let compressed = false;
+          const progress = (step: UploadStep) => {
+            if (step.stage === "compress") compressed = true;
+            setUploadProgress({ index, count: files.length, name: file.name, compressed, step });
+          };
+          progress({ stage: file.size > MAX_UPLOAD_BYTES ? "compress" : "analyze", progress: 0 });
           try {
-            const row = await uploadClip(project, file, palettes, (p) =>
-              setUploadNote(`Compressione di ${file.name} (oltre 50 MB): ${Math.round(p * 100)}%`),
-            );
+            const row = await uploadClip(project, file, palettes, progress);
             palettes = [...palettes, row.palette];
             const thumbs = row.thumbnail_path ? await signedUrls([row.thumbnail_path]) : {};
             setRows((r) => [...r, row]);
@@ -361,7 +383,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           } catch (e) {
             setError(`${file.name}: ${friendlyError(e)}`);
           }
-          setUploadNote(null);
+          setUploadProgress(null);
           setUploading((n) => n - 1);
         }
       },
@@ -388,7 +410,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     project,
     allClips,
     uploading,
-    uploadNote,
+    uploadProgress,
     error,
     rows,
     saveOrder,

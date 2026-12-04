@@ -2,6 +2,7 @@
 
 import { analyzeVideo, totalScore, varietyScore } from "@/lib/analysis";
 import { compressVideo, MAX_UPLOAD_BYTES } from "@/lib/compress";
+import { uploadWithProgress } from "./upload";
 import { getBrowserSupabase } from "./client";
 import { CLIPS_BUCKET } from "./env";
 import type { ClipRow, ProjectRow, ReelVersionRow, TimelineEntry } from "./types";
@@ -42,26 +43,36 @@ export async function listClips(projectId: string): Promise<ClipRow[]> {
  * Analizza il file nel browser, carica video e miniatura nel bucket e registra la clip
  * con punteggio e tag. `others` sono le palette delle clip già presenti, per la varietà.
  */
+/** Fase del caricamento di una clip, con avanzamento da 0 a 1 e, per l'invio, i byte. */
+export type UploadStep =
+  | { stage: "compress"; progress: number }
+  | { stage: "analyze"; progress: number }
+  | { stage: "upload"; progress: number; sent: number; total: number };
+
 export async function uploadClip(
   project: ProjectRow,
   original: File,
   others: string[][],
-  onCompress?: (progress: number) => void,
+  onStep?: (step: UploadStep) => void,
 ): Promise<ClipRow> {
   const supabase = db();
   // Lo spazio gratuito accetta file fino a 50 MB: i video più grandi si comprimono prima nel browser.
-  const file = original.size > MAX_UPLOAD_BYTES ? await compressVideo(original, (p) => onCompress?.(p)) : original;
-  const analysis = await analyzeVideo(file);
+  const file =
+    original.size > MAX_UPLOAD_BYTES
+      ? await compressVideo(original, (progress) => onStep?.({ stage: "compress", progress }))
+      : original;
+  onStep?.({ stage: "analyze", progress: 0 });
+  const analysis = await analyzeVideo(file, (progress) => onStep?.({ stage: "analyze", progress }));
 
   const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
   const base = `${project.owner_id}/${project.id}/${crypto.randomUUID()}`;
   const path = `${base}-${safeName}`;
   const thumbPath = analysis.thumbnail ? `${base}.jpg` : null;
 
-  const { error: uploadError } = await supabase.storage
-    .from(CLIPS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) throw uploadError;
+  onStep?.({ stage: "upload", progress: 0, sent: 0, total: file.size });
+  await uploadWithProgress(CLIPS_BUCKET, path, file, (sent, total) =>
+    onStep?.({ stage: "upload", progress: total ? sent / total : 0, sent, total }),
+  );
 
   if (thumbPath && analysis.thumbnail) {
     const { error } = await supabase.storage
