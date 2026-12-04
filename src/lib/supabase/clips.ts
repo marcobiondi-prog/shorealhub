@@ -1,31 +1,19 @@
 "use client";
 
+import { analyzeVideo, totalScore, varietyScore } from "@/lib/analysis";
 import { getBrowserSupabase } from "./client";
 import { CLIPS_BUCKET } from "./env";
-import type { ClipRow, ProjectRow } from "./types";
+import type { ClipRow, ProjectRow, ReelVersionRow, TimelineEntry } from "./types";
 
-/** Legge la durata di un file video nel browser, senza caricarlo. */
-export function readVideoDuration(file: File): Promise<number | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(Number.isFinite(video.duration) ? Math.round(video.duration * 100) / 100 : null);
-    };
-    video.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    video.src = url;
-  });
+function db() {
+  const supabase = getBrowserSupabase();
+  if (!supabase) throw new Error("Supabase non configurato");
+  return supabase;
 }
 
 /** Restituisce il progetto più recente dell'utente, creandone uno se non ne ha. */
 export async function getOrCreateProject(name = "Showreel"): Promise<ProjectRow> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) throw new Error("Supabase non configurato");
+  const supabase = db();
   const { data: existing, error } = await supabase
     .from("projects")
     .select("*")
@@ -39,42 +27,8 @@ export async function getOrCreateProject(name = "Showreel"): Promise<ProjectRow>
   return data;
 }
 
-/** Carica un file nel bucket e registra la clip nel progetto. */
-export async function uploadClip(project: ProjectRow, file: File): Promise<ClipRow> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) throw new Error("Supabase non configurato");
-
-  const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
-  const path = `${project.owner_id}/${project.id}/${crypto.randomUUID()}-${safeName}`;
-  const duration = await readVideoDuration(file);
-
-  const { error: uploadError } = await supabase.storage
-    .from(CLIPS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) throw uploadError;
-
-  const { data, error } = await supabase
-    .from("clips")
-    .insert({
-      project_id: project.id,
-      name: file.name.replace(/\.[^.]+$/, ""),
-      storage_path: path,
-      duration_seconds: duration,
-    })
-    .select()
-    .single();
-  if (error) {
-    // Senza la riga nel database il file resterebbe orfano.
-    await supabase.storage.from(CLIPS_BUCKET).remove([path]);
-    throw error;
-  }
-  return data;
-}
-
 export async function listClips(projectId: string): Promise<ClipRow[]> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await db()
     .from("clips")
     .select("*")
     .eq("project_id", projectId)
@@ -83,10 +37,109 @@ export async function listClips(projectId: string): Promise<ClipRow[]> {
   return data;
 }
 
-/** URL temporaneo (1 ora) per riprodurre una clip privata. */
-export async function clipUrl(path: string): Promise<string | null> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase.storage.from(CLIPS_BUCKET).createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
+/**
+ * Analizza il file nel browser, carica video e miniatura nel bucket e registra la clip
+ * con punteggio e tag. `others` sono le palette delle clip già presenti, per la varietà.
+ */
+export async function uploadClip(project: ProjectRow, file: File, others: string[][]): Promise<ClipRow> {
+  const supabase = db();
+  const analysis = await analyzeVideo(file);
+
+  const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
+  const base = `${project.owner_id}/${project.id}/${crypto.randomUUID()}`;
+  const path = `${base}-${safeName}`;
+  const thumbPath = analysis.thumbnail ? `${base}.jpg` : null;
+
+  const { error: uploadError } = await supabase.storage
+    .from(CLIPS_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (uploadError) throw uploadError;
+
+  if (thumbPath && analysis.thumbnail) {
+    const { error } = await supabase.storage
+      .from(CLIPS_BUCKET)
+      .upload(thumbPath, analysis.thumbnail, { contentType: "image/jpeg", upsert: false });
+    if (error) console.warn("Miniatura non caricata:", error.message);
+  }
+
+  const breakdown = { ...analysis.breakdown, variety: varietyScore(analysis.palette, others) };
+  const { data, error } = await supabase
+    .from("clips")
+    .insert({
+      project_id: project.id,
+      name: file.name.replace(/\.[^.]+$/, ""),
+      storage_path: path,
+      thumbnail_path: thumbPath,
+      duration_seconds: analysis.duration,
+      status: "ready",
+      score: totalScore(breakdown),
+      score_breakdown: breakdown,
+      tags: analysis.tags,
+      palette: analysis.palette,
+    })
+    .select()
+    .single();
+  if (error) {
+    // Senza la riga nel database i file resterebbero orfani.
+    await supabase.storage.from(CLIPS_BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
+    throw error;
+  }
+  return data;
+}
+
+export async function setClipExcluded(id: string, excluded: boolean) {
+  const { error } = await db().from("clips").update({ excluded }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteClip(clip: Pick<ClipRow, "id" | "storage_path" | "thumbnail_path">) {
+  const supabase = db();
+  const { error } = await supabase.from("clips").delete().eq("id", clip.id);
+  if (error) throw error;
+  await supabase.storage
+    .from(CLIPS_BUCKET)
+    .remove([clip.storage_path, ...(clip.thumbnail_path ? [clip.thumbnail_path] : [])]);
+}
+
+/** URL temporanei (1 ora) per file privati del bucket, nello stesso ordine dei percorsi. */
+export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const { data } = await db().storage.from(CLIPS_BUCKET).createSignedUrls(paths, 3600);
+  const out: Record<string, string> = {};
+  data?.forEach((d) => {
+    if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  });
+  return out;
+}
+
+export async function latestReelVersion(projectId: string): Promise<ReelVersionRow | null> {
+  const { data, error } = await db()
+    .from("reel_versions")
+    .select("*")
+    .eq("project_id", projectId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveReelVersion(
+  projectId: string,
+  version: number,
+  timeline: TimelineEntry[],
+): Promise<ReelVersionRow> {
+  const duration = timeline.reduce((t, e) => t + (e.out - e.in), 0);
+  const { data, error } = await db()
+    .from("reel_versions")
+    .insert({ project_id: projectId, version, timeline, duration_seconds: duration })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateProjectLength(projectId: string, target_seconds: 30 | 60 | 90) {
+  const { error } = await db().from("projects").update({ target_seconds }).eq("id", projectId);
+  if (error) throw error;
 }

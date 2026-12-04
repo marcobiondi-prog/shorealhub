@@ -9,7 +9,7 @@ import { formatTime, useReel } from "@/lib/reel-store";
 type Transition = "taglio" | "dissolvenza" | "whip";
 
 export function Editor() {
-  const { reel, version, removeFromReel, moveInReel } = useReel();
+  const { reel, version, removeFromReel, moveInReel, projectName } = useReel();
   const [selId, setSelId] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<Record<string, Transition>>({});
 
@@ -21,7 +21,7 @@ export function Editor() {
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-6 py-5 max-md:px-4">
-      <PageTitle eyebrow={`Showreel 2026 · v${version} · salvato`} title="Editor">
+      <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
           Esporta

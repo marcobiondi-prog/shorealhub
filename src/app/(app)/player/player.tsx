@@ -7,7 +7,7 @@ import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 
 export function Player() {
-  const { reel, version } = useReel();
+  const { reel, version, projectName } = useReel();
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -48,7 +48,7 @@ export function Player() {
     <main className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:px-4">
       <PageTitle
         eyebrow={`${reel.length} clip · ${formatTime(total)}`}
-        title={`Showreel 2026 · versione ${version}`}
+        title={`${projectName} · versione ${version}`}
       >
         <ButtonLink href="/editor">Apri nell&apos;Editor</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
