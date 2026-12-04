@@ -11,10 +11,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<div className="bg-nav h-screen w-[232px] shrink-0 max-md:hidden" />}>
             <Sidebar />
           </Suspense>
-          <div className="flex min-w-0 flex-1 flex-col max-md:pb-16">{children}</div>
-          <Suspense>
-            <MobileNav />
-          </Suspense>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Suspense fallback={<div className="bg-nav h-14 md:hidden" />}>
+              <MobileNav />
+            </Suspense>
+            {children}
+          </div>
         </div>
       </ReelProvider>
     </MeProvider>
