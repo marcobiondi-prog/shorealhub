@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { IconPlay } from "@/components/icons";
+import { LoginForm } from "./login-form";
+
+export const metadata: Metadata = { title: "Accedi" };
+
+export default function LoginPage() {
+  return (
+    <div className="flex min-h-screen">
+      <aside className="bg-nav flex w-[420px] shrink-0 flex-col justify-between p-10 max-lg:hidden">
+        <div className="flex items-center gap-3 text-white">
+          <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
+            <IconPlay size={14} />
+          </span>
+          <span className="text-lg font-bold">Reelhub</span>
+        </div>
+        <div className="flex flex-col gap-3">
+          <h2 className="text-3xl font-bold tracking-tight text-white">Dal tuo archivio al reel, in una sessione.</h2>
+          <p className="text-[15px] leading-relaxed text-[#c9d5ec]">
+            Carica le clip, lascia che l&apos;AI scelga i momenti migliori e rifinisci il montaggio prima di esportarlo.
+          </p>
+        </div>
+      </aside>
+      <main className="flex flex-1 items-center justify-center px-6 py-12">
+        <Suspense>
+          <LoginForm />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
