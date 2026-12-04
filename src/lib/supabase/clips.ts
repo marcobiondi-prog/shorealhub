@@ -148,7 +148,7 @@ export async function saveReelVersion(
   version: number,
   timeline: TimelineEntry[],
 ): Promise<ReelVersionRow> {
-  const duration = timeline.reduce((t, e) => t + (e.out - e.in), 0);
+  const duration = timeline.reduce((t, e) => t + (e.out - e.in) / (e.speed ?? 1), 0);
   const { data, error } = await db()
     .from("reel_versions")
     .insert({ project_id: projectId, version, timeline, duration_seconds: duration })

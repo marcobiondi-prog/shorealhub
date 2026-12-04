@@ -6,6 +6,8 @@ export type Clip = {
   tags: string;
   score: number;
   seconds: number;
+  /** Durata esatta in secondi (le clip di esempio usano `seconds`). */
+  duration?: number;
   /** Due colori per la miniatura segnaposto. */
   colors: [string, string];
   /** URL temporaneo della miniatura (solo clip caricate). */

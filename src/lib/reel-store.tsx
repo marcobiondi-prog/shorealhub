@@ -18,8 +18,17 @@ import {
   uploadClip,
   type UploadStep,
 } from "./supabase/clips";
-import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
-import type { Transition } from "./transitions";
+import type { ClipRow, ProjectRow } from "./supabase/types";
+import { reelTimes, type Transition } from "./transitions";
+import {
+  fromTimeline,
+  MIN_SEGMENT,
+  newSegmentId,
+  segmentSeconds,
+  toTimeline,
+  wholeClip,
+  type Segment,
+} from "./segments";
 import type { Titles } from "./titles";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
@@ -47,12 +56,17 @@ type ReelState = {
   /** Id delle clip escluse dall'utente. */
   excluded: string[];
   length: ReelLength;
-  /** Ordine delle clip nel reel generato. */
-  order: string[];
-  /** Transizione in uscita di ogni clip del reel (assente = taglio). */
+  /** Segmenti del reel, nell'ordine della timeline. */
+  segments: Segment[];
+  /** Transizione in uscita di ogni segmento del reel (assente = taglio). */
   transitions: Record<string, Transition>;
   version: number;
 };
+
+/** Elemento del reel: la clip con i dati del segmento. `id` è quello del segmento, `seconds` la sua durata nel reel. */
+export type ReelItem = Clip & { seg: Segment; clipId: string; clipSeconds: number };
+
+type Snapshot = { segments: Segment[]; transitions: Record<string, Transition> };
 
 type ReelContext = ReelState & {
   /** "demo" con i dati di esempio, "live" con le clip dell'utente su Supabase. */
@@ -61,7 +75,7 @@ type ReelContext = ReelState & {
   projectName: string;
   allClips: Clip[];
   selected: Clip[];
-  reel: Clip[];
+  reel: ReelItem[];
   uploading: number;
   /** Avanzamento del caricamento in corso: file corrente, fase e percentuale. */
   uploadProgress: UploadProgress | null;
@@ -73,6 +87,21 @@ type ReelContext = ReelState & {
   generate: () => Promise<void>;
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
+  /** Sposta un segmento alla posizione `to` (indice finale). */
+  moveSegment: (id: string, to: number) => void;
+  /** Divide il segmento sotto l'istante `t` del reel; restituisce l'id del nuovo segmento. */
+  splitAt: (t: number) => string | null;
+  /** Nuovi punti di attacco/stacco nella clip sorgente, in secondi. */
+  trimSegment: (id: string, edge: "in" | "out", value: number) => void;
+  /** Modifica velocità, volume o colore. `key` raggruppa le modifiche continue (cursori) in un solo passo di annulla. */
+  updateSegment: (id: string, patch: Partial<Pick<Segment, "speed" | "volume" | "color">>, key?: string) => void;
+  duplicateSegment: (id: string) => string | null;
+  /** Inserisce una clip intera alla posizione `at` della timeline. */
+  insertClip: (clipId: string, at: number) => string | null;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   setTransition: (id: string, t: Transition) => void;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
@@ -90,7 +119,9 @@ const STORAGE_KEY = "reelhub.reel.v1";
 const demoInitial: ReelState = {
   excluded: ["c7", "c8"],
   length: 60,
-  order: ["c1", "c2", "c3", "c5", "c6", "c4"],
+  segments: ["c1", "c2", "c3", "c5", "c6", "c4"].map((id) =>
+    wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
+  ),
   transitions: {},
   version: 3,
 };
@@ -126,6 +157,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     tags: tags || "Clip caricata",
     score: row.score ?? 0,
     seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
+    duration: Number(row.duration_seconds) > 0 ? Number(row.duration_seconds) : 1,
     colors: [palette[0], palette[1]],
     thumbUrl: row.thumbnail_path ? urls[row.thumbnail_path] : undefined,
     storagePath: row.storage_path,
@@ -135,7 +167,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
 export function ReelProvider({ children }: { children: ReactNode }) {
   const mode = isSupabaseConfigured ? "live" : "demo";
   const [state, setState] = useState<ReelState>(
-    mode === "demo" ? demoInitial : { excluded: [], length: 60, order: [], transitions: {}, version: 0 },
+    mode === "demo" ? demoInitial : { excluded: [], length: 60, segments: [], transitions: {}, version: 0 },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -155,7 +187,17 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-        if (raw) setState({ ...demoInitial, ...JSON.parse(raw) });
+        if (raw) {
+          const saved = JSON.parse(raw);
+          // Il vecchio formato salvava solo l'ordine delle clip.
+          if (Array.isArray(saved.order) && !saved.segments)
+            saved.segments = (saved.order as string[]).map((id) =>
+              wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
+            );
+          delete saved.order;
+          setState({ ...demoInitial, ...saved });
+          versionRef.current = saved.version ?? demoInitial.version;
+        }
       } catch {
         /* stato salvato non valido: si riparte dai valori iniziali */
       }
@@ -172,13 +214,14 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setProject(p);
         setRows(list);
         setUrls(thumbs);
+        const durations = new Map(list.map((c) => [c.id, Number(c.duration_seconds) > 0 ? Number(c.duration_seconds) : 1]));
+        const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
+        versionRef.current = reel?.version ?? 0;
         setState({
           excluded: list.filter((c) => c.excluded).map((c) => c.id),
           length: p.target_seconds,
-          order: reel?.timeline.map((e) => e.clip_id) ?? [],
-          transitions: Object.fromEntries(
-            (reel?.timeline ?? []).filter((e) => e.transition !== "taglio").map((e) => [e.clip_id, e.transition]),
-          ),
+          segments,
+          transitions,
           version: reel?.version ?? 0,
         });
       } catch (e) {
