@@ -27,25 +27,16 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(() => {
-    const e = params.get("error");
-    return e ? translate(e) : null;
-  });
+  const [error, setError] = useState<string | null>(params.get("error"));
   const [info, setInfo] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
-  /** Registrazioni chiuse: si entra solo con un account esistente o su invito. */
-  const [closed, setClosed] = useState<boolean | null>(supabaseUrl && supabaseKey ? null : false);
 
   // Il pulsante Google compare solo se il provider è attivo nel progetto Supabase.
   useEffect(() => {
     if (!supabaseUrl || !supabaseKey) return;
     fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseKey } })
       .then((r) => r.json())
-      .then((s: { external?: { google?: boolean }; disable_signup?: boolean }) => {
-        setGoogle(!!s.external?.google);
-        setClosed(!!s.disable_signup);
-        if (s.disable_signup) setMode("accedi");
-      })
+      .then((s: { external?: { google?: boolean } }) => setGoogle(!!s.external?.google))
       .catch(() => {});
   }, []);
 
@@ -117,23 +108,20 @@ export function LoginForm() {
         <p className="text-[15px] text-muted">
           {mode === "accedi" ? "Accedi per continuare sui tuoi reel." : "Ti servono solo email e password."}
         </p>
-        {closed && <p className="text-[13px] text-faint">Le registrazioni sono chiuse: si entra solo su invito.</p>}
       </div>
-      {closed === false && (
-        <Segmented<Mode>
-          label="Modalità"
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setError(null);
-            setInfo(null);
-          }}
-          options={[
-            { value: "accedi", label: "Accedi" },
-            { value: "registrati", label: "Registrati" },
-          ]}
-        />
-      )}
+      <Segmented<Mode>
+        label="Modalità"
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          setError(null);
+          setInfo(null);
+        }}
+        options={[
+          { value: "accedi", label: "Accedi" },
+          { value: "registrati", label: "Registrati" },
+        ]}
+      />
       {mode === "registrati" && (
         <label className="flex flex-col gap-1.5 text-sm text-ink-soft">
           Nome
@@ -226,8 +214,6 @@ export function LoginForm() {
 }
 
 function translate(message: string) {
-  if (/signups? not allowed|signup.*disabled/i.test(message))
-    return "Le registrazioni sono chiuse: puoi entrare solo con un account già invitato.";
   if (/invalid login credentials/i.test(message)) return "Email o password non corretti.";
   if (/email not confirmed/i.test(message)) return "Devi prima confermare l'email: controlla la posta.";
   if (/already registered/i.test(message)) return "Esiste già un account con questa email.";

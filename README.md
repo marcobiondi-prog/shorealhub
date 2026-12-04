@@ -25,10 +25,6 @@ Lo spazio Supabase gratuito accetta file fino a 50 MB: i video più grandi vengo
 
 Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`) e "Carica clip" nel Generatore analizza i video e li carica nel bucket, in `<id utente>/<id progetto>/`. Il Generatore mostra le clip dell'utente e ogni "Genera reel" o modifica nell'Editor salva una nuova versione in `reel_versions`.
 
-## Accesso solo su invito
-
-Le registrazioni sono chiuse (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up" disattivato). Chi ha già un account entra con email e password o con Google. Per aggiungere una persona: Supabase → Authentication → Users → **Add user → Send invitation** con la sua email; dopo l'invito può entrare anche con Google, se usa la stessa email. Per riaprire le registrazioni basta riattivare l'opzione: la pagina di accesso mostra di nuovo "Registrati" da sola.
-
 ## Schermate
 
 | Percorso | Contenuto |
