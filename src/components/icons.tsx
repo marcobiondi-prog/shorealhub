@@ -61,3 +61,4 @@ export const IconMusic = make("M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0
 export const IconShare = make("M4 12v8h16v-8 M12 3v13 M7 8l5-5 5 5");
 export const IconMenu = make("M4 6h16 M4 12h16 M4 18h16");
 export const IconClose = make("M6 6l12 12 M18 6L6 18");
+export const IconBars = make("M6 5v14 M12 5v14 M18 5v14");
