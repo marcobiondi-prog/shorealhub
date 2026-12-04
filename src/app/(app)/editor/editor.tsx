@@ -1,32 +1,189 @@
 "use client";
 
-import { useState } from "react";
-import { Button, ButtonLink, Card, PageTitle, Segmented } from "@/components/ui";
-import { IconArrowLeft, IconArrowRight, IconTrash } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { ButtonLink, PageTitle } from "@/components/ui";
+import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
-import { reelTimes, TRANSITIONS, type Transition } from "@/lib/transitions";
-import { titleSeconds } from "@/lib/titles";
+import { signedUrls } from "@/lib/supabase/clips";
+import { EffectControls } from "./effect-controls";
+import { Monitor } from "./monitor";
+import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
+import { FPS, indexAt, timecode, usePlayback, useReelTimes } from "./use-playback";
+
+const SHORTCUTS: [string, string][] = [
+  ["Spazio", "Riproduci / pausa"],
+  ["J · K · L", "Indietro · stop · avanti (premi di nuovo per 2× e 4×)"],
+  ["← →", "Un fotogramma indietro / avanti"],
+  ["Maiusc + ← →", "Un secondo indietro / avanti"],
+  ["↑ ↓", "Punto di montaggio precedente / successivo"],
+  ["Home · Fine", "Inizio / fine del reel"],
+  ["V", "Strumento Selezione"],
+  ["C", "Strumento Lama"],
+  ["Ctrl + K", "Dividi al cursore"],
+  ["Q · W", "Rifila l'inizio / la fine della clip fino al cursore"],
+  ["Canc", "Elimina con chiusura"],
+  ["Ctrl + D", "Dissolvenza in uscita sulla clip selezionata"],
+  ["Alt + ← →", "Sposta la clip selezionata"],
+  ["Ctrl + Z · Ctrl + Maiusc + Z", "Annulla · Ripeti"],
+  ["+ · − · \\", "Zoom avanti · indietro · adatta"],
+  ["S", "Aggancio sì / no"],
+];
+
+const toolBtn = (on: boolean) =>
+  `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium ${
+    on ? "bg-accent/30 text-white" : "text-muted hover:bg-white/10 hover:text-ink"
+  } disabled:opacity-40 disabled:hover:bg-transparent`;
 
 export function Editor() {
-  const { reel, version, removeFromReel, moveInReel, projectName, transitions, setTransition, titles, music } =
-    useReel();
+  const r = useReel();
+  const { reel, version, projectName, transitions, titles, music, mode, allClips } = r;
+  const times = useReelTimes(reel, transitions);
+  const total = times.total;
+  const play = usePlayback(total);
+  const { t } = play;
   const [selId, setSelId] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [snap, setSnap] = useState(true);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [help, setHelp] = useState(false);
+  const [fitPps, setFitPps] = useState(20);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const wrap = useRef<HTMLDivElement>(null);
 
-  const sel = reel.find((c) => c.id === selId) ?? reel[0];
-  const times = reelTimes(
-    reel.map((c) => c.seconds),
-    reel.map((c) => transitions[c.id] ?? "taglio"),
-  );
-  const total = Math.round(times.total);
+  const pps = zoom ?? fitPps;
+  const index = indexAt(times.starts, Math.min(t, total - 1e-3));
+  const current = reel[index];
+  const sel = reel.find((c) => c.id === selId) ?? null;
   const selIndex = sel ? reel.indexOf(sel) : -1;
-  const start = Math.round(times.starts[selIndex] ?? 0);
-  const isLast = selIndex === reel.length - 1;
-  const ticks = Array.from({ length: 7 }, (_, i) => formatTime(Math.round((total * i) / 6)));
+
+  // Lo zoom "adatta" riempie la larghezza disponibile.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFitPps(Math.max(4, (el.clientWidth - 84 - 60) / Math.max(total, 1))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [total]);
+
+  // URL firmati dei video, per il monitor.
+  const paths = mode === "live" ? [...new Set(reel.map((c) => c.storagePath).filter((p): p is string => !!p))] : [];
+  const pathsKey = paths.sort().join("|");
+  useEffect(() => {
+    if (!pathsKey) return;
+    let cancelled = false;
+    void signedUrls(pathsKey.split("|")).then((u) => !cancelled && setUrls((x) => ({ ...x, ...u })));
+    return () => {
+      cancelled = true;
+    };
+  }, [pathsKey]);
+
+  const splitHere = () => {
+    const id = r.splitAt(t);
+    if (id) setSelId(id);
+  };
+  const rippleDelete = () => {
+    if (!sel) return;
+    const next = reel[selIndex + 1] ?? reel[selIndex - 1];
+    r.removeFromReel(sel.id);
+    setSelId(next?.id ?? null);
+  };
+  const trimToPlayhead = (edge: "in" | "out") => {
+    const c = current;
+    if (!c) return;
+    const src = c.seg.in + (t - times.starts[index]) * c.seg.speed;
+    r.trimSegment(c.id, edge, src);
+    setSelId(c.id);
+    if (edge === "in") play.seek(times.starts[index]);
+  };
+  const jumpEdit = (dir: -1 | 1) => {
+    const pts = times.edits;
+    const target = dir > 0 ? pts.find((p) => p > t + 1e-3) : [...pts].reverse().find((p) => p < t - 1e-3);
+    if (target !== undefined) play.seek(target);
+  };
+  const zoomBy = (f: number) => setZoom(Math.max(2, Math.min(400, pps * f)));
+
+  // Scorciatoie da tastiera, come nei programmi di montaggio.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keys.current = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable=true]")) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      const handled = () => e.preventDefault();
+      if (mod && k === "z") return (handled(), e.shiftKey ? r.redo() : r.undo());
+      if (mod && k === "y") return (handled(), r.redo());
+      if (mod && k === "k") return (handled(), splitHere());
+      if (mod && k === "d")
+        return (handled(), sel && selIndex < reel.length - 1 && r.setTransition(sel.id, "dissolvenza"));
+      if (mod) return;
+      if (e.altKey && (k === "arrowleft" || k === "arrowright")) {
+        handled();
+        if (sel) r.moveInReel(sel.id, k === "arrowleft" ? -1 : 1);
+        return;
+      }
+      switch (k) {
+        case " ":
+          if (target.closest("button, [role=button]")) return;
+          return (handled(), play.toggle());
+        case "k":
+          return play.setRate(0);
+        case "l":
+          return play.forward();
+        case "j":
+          return play.backward();
+        case "arrowleft":
+          return (handled(), play.setRate(0), play.seek(t - (e.shiftKey ? 1 : 1 / FPS)));
+        case "arrowright":
+          return (handled(), play.setRate(0), play.seek(t + (e.shiftKey ? 1 : 1 / FPS)));
+        case "arrowup":
+          return (handled(), jumpEdit(-1));
+        case "arrowdown":
+          return (handled(), jumpEdit(1));
+        case "home":
+          return (handled(), play.seek(0));
+        case "end":
+          return (handled(), play.seek(total));
+        case "v":
+          return setTool("select");
+        case "c":
+          return setTool("razor");
+        case "q":
+          return trimToPlayhead("in");
+        case "w":
+          return trimToPlayhead("out");
+        case "delete":
+        case "backspace":
+          return (handled(), rippleDelete());
+        case "+":
+        case "=":
+          return zoomBy(1.4);
+        case "-":
+          return zoomBy(1 / 1.4);
+        case "\\":
+          return setZoom(null);
+        case "s":
+          return setSnap((x) => !x);
+        case "escape":
+          return setHelp(false);
+      }
+    };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, []);
+
+  const insertAt = () => {
+    // Inserisce dopo la clip sotto il cursore (o all'inizio se il reel è vuoto).
+    return reel.length === 0 ? 0 : index + 1;
+  };
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-6 py-5 max-md:px-4">
+    <main className="flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3">
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
@@ -34,173 +191,324 @@ export function Editor() {
         </ButtonLink>
       </PageTitle>
 
-      {sel ? (
-        <>
-          <div className="flex flex-1 flex-wrap gap-4">
-            <div
-              className="relative min-h-[360px] min-w-0 flex-[999_1_560px] overflow-hidden rounded-2xl"
-              style={{ background: thumb(sel) }}
-            >
-              {titles.enabled && selIndex === 0 && (
-                <>
-                  <span className="absolute bottom-12 left-1/2 max-w-[90%] -translate-x-1/2 truncate text-3xl font-extrabold tracking-wide drop-shadow-lg">
-                    {titles.title.toUpperCase()}
-                  </span>
-                  <span className="absolute bottom-6 left-1/2 max-w-[90%] -translate-x-1/2 truncate text-[13px] font-semibold tracking-[0.14em] drop-shadow">
-                    {titles.subtitle.toUpperCase()}
-                  </span>
-                </>
-              )}
-              {titles.enabled && isLast && selIndex > 0 && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 text-center">
-                  <span className="text-2xl font-extrabold">{titles.title}</span>
-                  <span className="text-sm">{titles.contacts}</span>
-                </div>
-              )}
-              <span className="absolute top-3.5 left-4 rounded-md bg-black/55 px-2 py-1 text-xs font-bold tabular-nums">
-                {formatTime(start)}
-              </span>
-            </div>
-
-            <Card className="flex min-w-0 max-w-[320px] flex-[1_1_280px] flex-col gap-4 p-5">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Clip selezionata</span>
-                <h2 className="text-[17px] font-semibold">{sel.name}</h2>
-              </div>
-              <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                <div className="flex flex-col gap-1.5 rounded-lg bg-field px-3 py-2">
-                  <dt className="text-xs text-muted">Inizio</dt>
-                  <dd className="tabular-nums">{formatTime(start)}</dd>
-                </div>
-                <div className="flex flex-col gap-1.5 rounded-lg bg-field px-3 py-2">
-                  <dt className="text-xs text-muted">Durata</dt>
-                  <dd>{sel.seconds} s</dd>
-                </div>
-              </dl>
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-muted">Transizione in uscita</span>
-                {isLast ? (
-                  <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
-                ) : (
-                  <Segmented<Transition>
-                    label="Transizione"
-                    value={transitions[sel.id] ?? "taglio"}
-                    onChange={(t) => setTransition(sel.id, t)}
-                    options={TRANSITIONS}
-                  />
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button className="flex-1" disabled={selIndex === 0} onClick={() => moveInReel(sel.id, -1)}>
-                  <IconArrowLeft size={16} /> Prima
-                </Button>
-                <Button
-                  className="flex-1"
-                  disabled={selIndex === reel.length - 1}
-                  onClick={() => moveInReel(sel.id, 1)}
-                >
-                  Dopo <IconArrowRight size={16} />
-                </Button>
-              </div>
-              <Button
-                variant="danger"
-                className="mt-auto"
-                onClick={() => {
-                  removeFromReel(sel.id);
-                  setSelId(null);
-                }}
-              >
-                <IconTrash size={16} /> Rimuovi dal reel
-              </Button>
-            </Card>
-          </div>
-
-          <section aria-label="Timeline" className="overflow-x-auto rounded-2xl border border-line bg-card px-4 py-3.5">
-            <div className="flex min-w-[760px] flex-col gap-2">
-              <div className="flex pl-[88px] text-[11px] text-faint tabular-nums">
-                {ticks.map((t, i) => (
-                  <span key={i} className="flex-1">
-                    {t}
-                  </span>
-                ))}
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Video</span>
-                <div className="flex h-14 flex-1 gap-[3px]">
-                  {reel.map((c, i) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={c.id === sel.id}
-                      aria-label={c.name}
-                      onClick={() => setSelId(c.id)}
-                      className={`relative min-w-0 truncate rounded-lg border-2 px-2 text-left text-[11px] font-bold ${
-                        c.id === sel.id ? "border-white" : "border-transparent"
-                      }`}
-                      style={{ flex: c.seconds, background: thumb(c) }}
-                    >
-                      {c.name.split(" ")[0]}
-                      {i < reel.length - 1 && transitions[c.id] && (
-                        <span
-                          title={`Transizione: ${transitions[c.id]}`}
-                          className="absolute right-1 bottom-1 rounded bg-black/60 px-1 text-[10px] font-semibold"
-                        >
-                          {transitions[c.id] === "dissolvenza" ? "Dissolv." : "Whip"}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Titoli</span>
-                <a href="#titoli-musica" className="flex h-[30px] flex-1 text-[11px] font-medium">
-                  {titles.enabled ? (
-                    <>
-                      <div
-                        className="truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5"
-                        style={{ flex: titleSeconds(times.total) }}
-                      >
-                        {titles.title || "Nome"}
-                      </div>
-                      <div style={{ flex: Math.max(0, times.total - 2 * titleSeconds(times.total)) }} />
-                      <div
-                        className="truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5"
-                        style={{ flex: titleSeconds(times.total) }}
-                      >
-                        Contatti
-                      </div>
-                    </>
-                  ) : (
-                    <span className="py-1.5 text-faint">Titoli disattivati</span>
-                  )}
-                </a>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Musica</span>
-                {music ? (
-                  <a
-                    href="#titoli-musica"
-                    className="h-[30px] flex-1 truncate rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[11px] font-bold"
-                  >
-                    {music.name} · volume {Math.round(music.volume * 100)}%
-                  </a>
-                ) : (
-                  <a
-                    href="#titoli-musica"
-                    className="h-[30px] flex-1 rounded-md border border-dashed border-line-strong px-2 py-1.5 text-[11px] text-faint"
-                  >
-                    Nessuna musica · aggiungila qui sotto
-                  </a>
-                )}
-              </div>
-            </div>
-          </section>
-          <TitlesMusic />
-        </>
-      ) : (
-        <p className="text-muted">Il reel è vuoto: torna al Generatore per crearne uno.</p>
+      {reel.length === 0 && (
+        <p className="text-muted">
+          Il reel è vuoto: genera un reel nel Generatore oppure aggiungi le clip dal pannello Progetto qui sotto.
+        </p>
       )}
+
+      <div className="grid grid-cols-[220px_minmax(0,1fr)_300px] gap-3 max-xl:grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1 lg:h-[clamp(320px,calc(100vh-430px),560px)]">
+        {/* Progetto: tutte le clip caricate */}
+        <section
+          aria-label="Progetto"
+          className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-2xl border border-line bg-card p-3 max-xl:hidden"
+        >
+          <h2 className="px-1 text-xs font-bold tracking-[0.08em] text-faint uppercase">
+            Progetto · {allClips.length} clip
+          </h2>
+          {allClips.map((c) => (
+            <div key={c.id} className="flex items-center gap-2 rounded-lg p-1 hover:bg-white/5">
+              <div className="h-9 w-14 shrink-0 rounded bg-cover bg-center" style={{ background: thumb(c) }} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[13px] font-medium">{c.name}</span>
+                <span className="text-[11px] text-faint tabular-nums">{formatTime(c.seconds)}</span>
+              </div>
+              <button
+                type="button"
+                aria-label={`Inserisci ${c.name} dopo la clip sotto il cursore`}
+                title="Inserisci nella timeline dopo la clip sotto il cursore"
+                onClick={() => {
+                  const id = r.insertClip(c.id, insertAt());
+                  if (id) setSelId(id);
+                }}
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
+              >
+                <IconPlus size={15} />
+              </button>
+            </div>
+          ))}
+        </section>
+
+        <Monitor
+          item={current}
+          start={times.starts[index] ?? 0}
+          t={t}
+          total={total}
+          rate={play.rate}
+          url={current?.storagePath ? urls[current.storagePath] : undefined}
+          titles={titles}
+          music={music}
+        >
+          <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
+            <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums">
+              {timecode(t)} <span className="font-normal text-faint">/ {timecode(total)}</span>
+            </span>
+            <div className="flex flex-1 items-center justify-center gap-1">
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => jumpEdit(-1)}
+                aria-label="Punto di montaggio precedente"
+                title="Punto di montaggio precedente (↑)"
+              >
+                ⇤
+              </button>
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => play.seek(t - 1 / FPS)}
+                aria-label="Fotogramma precedente"
+                title="Fotogramma precedente (←)"
+              >
+                ◂
+              </button>
+              <button
+                type="button"
+                onClick={play.toggle}
+                aria-label={play.playing ? "Pausa" : "Riproduci"}
+                title="Riproduci / pausa (Spazio)"
+                className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+              >
+                {play.playing ? <IconPause size={16} /> : <IconPlay size={16} />}
+              </button>
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => play.seek(t + 1 / FPS)}
+                aria-label="Fotogramma successivo"
+                title="Fotogramma successivo (→)"
+              >
+                ▸
+              </button>
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => jumpEdit(1)}
+                aria-label="Punto di montaggio successivo"
+                title="Punto di montaggio successivo (↓)"
+              >
+                ⇥
+              </button>
+              {play.rate !== 0 && play.rate !== 1 && (
+                <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-xs tabular-nums">
+                  {play.rate > 0 ? "▶" : "◀"} {Math.abs(play.rate)}×
+                </span>
+              )}
+            </div>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => trimToPlayhead("in")}
+                disabled={!current}
+                title="Rifila l'inizio della clip fino al cursore (Q)"
+              >
+                [ Inizio qui
+              </button>
+              <button
+                type="button"
+                className={toolBtn(false)}
+                onClick={() => trimToPlayhead("out")}
+                disabled={!current}
+                title="Rifila la fine della clip dal cursore (W)"
+              >
+                Fine qui ]
+              </button>
+            </div>
+          </div>
+        </Monitor>
+
+        {sel ? (
+          <EffectControls
+            item={sel}
+            isLast={selIndex === reel.length - 1}
+            onDuplicate={() => {
+              const id = r.duplicateSegment(sel.id);
+              if (id) setSelId(id);
+            }}
+            onDelete={rippleDelete}
+          />
+        ) : (
+          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted">
+            <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>
+            <p>
+              Seleziona una clip nella timeline per regolare attacco, stacco, velocità, volume, colore e transizione.
+            </p>
+          </section>
+        )}
+      </div>
+
+      {/* Barra degli strumenti */}
+      <div
+        role="toolbar"
+        aria-label="Strumenti di montaggio"
+        className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-card px-2 py-1.5"
+      >
+        <button
+          type="button"
+          aria-pressed={tool === "select"}
+          className={toolBtn(tool === "select")}
+          onClick={() => setTool("select")}
+          title="Selezione (V): seleziona, sposta e rifila trascinando i bordi"
+        >
+          <IconCursor size={15} /> Selezione <kbd className="text-[10px] text-faint">V</kbd>
+        </button>
+        <button
+          type="button"
+          aria-pressed={tool === "razor"}
+          className={toolBtn(tool === "razor")}
+          onClick={() => setTool("razor")}
+          title="Lama (C): clicca su una clip per tagliarla in due"
+        >
+          <IconScissors size={15} /> Lama <kbd className="text-[10px] text-faint">C</kbd>
+        </button>
+        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <button
+          type="button"
+          className={toolBtn(false)}
+          onClick={splitHere}
+          disabled={!current}
+          title="Dividi la clip sotto il cursore (Ctrl+K)"
+        >
+          Dividi al cursore
+        </button>
+        <button
+          type="button"
+          className={toolBtn(false)}
+          onClick={rippleDelete}
+          disabled={!sel}
+          title="Elimina la clip selezionata e chiudi il vuoto (Canc)"
+        >
+          Elimina con chiusura
+        </button>
+        <button
+          type="button"
+          className={toolBtn(false)}
+          disabled={!sel}
+          onClick={() => {
+            if (!sel) return;
+            const id = r.duplicateSegment(sel.id);
+            if (id) setSelId(id);
+          }}
+          title="Duplica la clip selezionata"
+        >
+          Duplica
+        </button>
+        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <button
+          type="button"
+          className={toolBtn(false)}
+          onClick={r.undo}
+          disabled={!r.canUndo}
+          title="Annulla (Ctrl+Z)"
+        >
+          ↶ Annulla
+        </button>
+        <button
+          type="button"
+          className={toolBtn(false)}
+          onClick={r.redo}
+          disabled={!r.canRedo}
+          title="Ripeti (Ctrl+Maiusc+Z)"
+        >
+          ↷ Ripeti
+        </button>
+        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <button
+          type="button"
+          aria-pressed={snap}
+          className={toolBtn(snap)}
+          onClick={() => setSnap((x) => !x)}
+          title="Aggancio ai punti di montaggio (S)"
+        >
+          🧲 Aggancio
+        </button>
+        <span className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className={toolBtn(false)}
+            onClick={() => zoomBy(1 / 1.4)}
+            aria-label="Zoom indietro"
+            title="Zoom indietro (−)"
+          >
+            −
+          </button>
+          <input
+            type="range"
+            aria-label="Zoom della timeline"
+            min={2}
+            max={400}
+            value={Math.round(pps)}
+            onChange={(e) => setZoom(Number(e.target.value))}
+            className="w-28 accent-accent"
+          />
+          <button
+            type="button"
+            className={toolBtn(false)}
+            onClick={() => zoomBy(1.4)}
+            aria-label="Zoom avanti"
+            title="Zoom avanti (+)"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className={toolBtn(zoom === null)}
+            onClick={() => setZoom(null)}
+            title="Adatta la timeline alla finestra (\)"
+          >
+            Adatta
+          </button>
+          <span className="relative">
+            <button type="button" aria-expanded={help} className={toolBtn(help)} onClick={() => setHelp((x) => !x)}>
+              ⌨ Scorciatoie
+            </button>
+            {help && (
+              <div
+                role="dialog"
+                aria-label="Scorciatoie da tastiera"
+                className="absolute right-0 bottom-11 z-30 w-[380px] rounded-xl border border-line-strong bg-raised p-3 shadow-2xl"
+              >
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+                  {SHORTCUTS.map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt>
+                        <kbd className="rounded border border-white/20 px-1.5 py-0.5 font-sans text-[11px] whitespace-nowrap">
+                          {k}
+                        </kbd>
+                      </dt>
+                      <dd className="text-muted">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </span>
+        </span>
+      </div>
+
+      <div ref={wrap}>
+        <Timeline
+          reel={reel}
+          starts={times.starts}
+          edits={times.edits}
+          total={total}
+          t={t}
+          onSeek={(x) => {
+            play.setRate(0);
+            play.seek(x);
+          }}
+          pps={pps}
+          tool={tool}
+          snap={snap}
+          selId={sel?.id ?? null}
+          onSelect={setSelId}
+          transitions={transitions}
+          titles={titles}
+          music={music}
+        />
+      </div>
+      <TitlesMusic />
     </main>
   );
 }

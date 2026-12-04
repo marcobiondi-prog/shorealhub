@@ -1,0 +1,356 @@
+"use client";
+
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { thumb } from "@/lib/data";
+import { formatTime, useReel, type ReelItem } from "@/lib/reel-store";
+import { titleSeconds, type Titles } from "@/lib/titles";
+import type { Transition } from "@/lib/transitions";
+
+export type Tool = "select" | "razor";
+
+const HEAD = 84;
+/** Distanza (px) entro cui il cursore e i bordi si agganciano ai punti di montaggio. */
+const SNAP_PX = 8;
+const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
+
+type Drag =
+  | { kind: "move"; id: string; x0: number; dx: number; active: boolean }
+  | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; from: number; speed: number; start: number }
+  | null;
+
+export function Timeline({
+  reel,
+  starts,
+  edits,
+  total,
+  t,
+  onSeek,
+  pps,
+  tool,
+  snap,
+  selId,
+  onSelect,
+  transitions,
+  titles,
+  music,
+}: {
+  reel: ReelItem[];
+  starts: number[];
+  edits: number[];
+  total: number;
+  t: number;
+  onSeek: (t: number) => void;
+  /** Pixel per secondo (zoom). */
+  pps: number;
+  tool: Tool;
+  snap: boolean;
+  selId: string | null;
+  onSelect: (id: string) => void;
+  transitions: Record<string, Transition>;
+  titles: Titles;
+  music: { name: string; volume: number } | null;
+}) {
+  const { trimSegment, moveSegment, splitAt } = useReel();
+  const lanes = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag>(null);
+  const [razorX, setRazorX] = useState<number | null>(null);
+  const width = Math.max(total * pps, 1);
+  const step = TICK_STEPS.find((s) => s * pps >= 64) ?? 300;
+  const ticks = Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
+
+  /** Secondi del reel sotto il puntatore. */
+  const timeAt = (e: { clientX: number }) => {
+    const r = lanes.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(total, (e.clientX - r.left) / pps));
+  };
+  const snapTo = (sec: number, points = edits) => {
+    if (!snap) return sec;
+    const hit = points.find((p) => Math.abs(p - sec) * pps <= SNAP_PX);
+    return hit ?? sec;
+  };
+
+  const scrub = (e: ReactPointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    onSeek(snapTo(timeAt(e)));
+  };
+
+  const onSegmentDown = (e: ReactPointerEvent, c: ReelItem) => {
+    if (e.button !== 0) return;
+    if (tool === "razor") {
+      const at = snapTo(timeAt(e), [t]);
+      const id = splitAt(at);
+      if (id) onSelect(id);
+      return;
+    }
+    onSelect(c.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ kind: "move", id: c.id, x0: e.clientX, dx: 0, active: false });
+  };
+
+  const onTrimDown = (e: ReactPointerEvent, c: ReelItem, i: number, edge: "in" | "out") => {
+    if (e.button !== 0 || tool !== "select") return;
+    e.stopPropagation();
+    onSelect(c.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({
+      kind: "trim",
+      id: c.id,
+      edge,
+      x0: e.clientX,
+      from: edge === "in" ? c.seg.in : c.seg.out,
+      speed: c.seg.speed,
+      start: starts[i],
+    });
+  };
+
+  const onMove = (e: ReactPointerEvent) => {
+    if (tool === "razor") setRazorX(timeAt(e) * pps);
+    if (!drag) return;
+    const dx = e.clientX - drag.x0;
+    if (drag.kind === "move") {
+      setDrag({ ...drag, dx, active: drag.active || Math.abs(dx) > 4 });
+      return;
+    }
+    // Rifilatura con chiusura: il segmento si accorcia o si allunga e i successivi scorrono.
+    let value = drag.from + (dx / pps) * drag.speed;
+    if (drag.edge === "out" && snap) {
+      const seg = reel.find((c) => c.id === drag.id)?.seg;
+      if (seg) {
+        const endInReel = drag.start + (value - seg.in) / seg.speed;
+        if (Math.abs(endInReel - t) * pps <= SNAP_PX) value = seg.in + (t - drag.start) * seg.speed;
+      }
+    }
+    trimSegment(drag.id, drag.edge, value);
+  };
+
+  const onUp = () => {
+    if (drag?.kind === "move" && drag.active) {
+      const i = reel.findIndex((c) => c.id === drag.id);
+      const center = starts[i] + reel[i].seconds / 2 + drag.dx / pps;
+      const target = reel.filter((c, k) => k !== i && starts[k] + c.seconds / 2 < center).length;
+      moveSegment(drag.id, target);
+    }
+    setDrag(null);
+  };
+
+  const block = (c: ReelItem, i: number) => ({ left: starts[i] * pps, width: Math.max(4, c.seconds * pps - 2) });
+  const playheadLeft = t * pps;
+
+  return (
+    <section aria-label="Timeline" className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card">
+      <div className="overflow-x-auto">
+        <div className="relative flex flex-col pb-2" style={{ width: width + HEAD + 40 }}>
+          {/* Righello */}
+          <div className="flex h-7 border-b border-line">
+            <div className="sticky left-0 z-20 shrink-0 bg-card" style={{ width: HEAD }} />
+            <div
+              role="slider"
+              tabIndex={-1}
+              aria-label="Righello: trascina per spostare il cursore"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(total)}
+              aria-valuenow={Math.round(t)}
+              className="relative flex-1 cursor-col-resize touch-none"
+              onPointerDown={scrub}
+              onPointerMove={(e) => e.buttons === 1 && onSeek(snapTo(timeAt(e)))}
+            >
+              {ticks.map((s) => (
+                <span
+                  key={s}
+                  className="absolute top-0 h-full border-l border-white/15 pl-1 text-[10px] leading-6 text-faint tabular-nums"
+                  style={{ left: s * pps }}
+                >
+                  {formatTime(Math.round(s))}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative flex flex-col gap-1.5 pt-2">
+            {/* Tracce */}
+            <Lane label="V1 · Video">
+              {reel.map((c, i) => {
+                const sel = c.id === selId;
+                const moving = drag?.kind === "move" && drag.id === c.id && drag.active;
+                return (
+                  <div
+                    key={c.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={sel}
+                    aria-label={`${c.name}, ${c.seconds.toFixed(1)} secondi${c.seg.speed !== 1 ? `, velocità ${Math.round(c.seg.speed * 100)}%` : ""}`}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(c.id)}
+                    onPointerDown={(e) => onSegmentDown(e, c)}
+                    className={`group absolute top-0 flex h-full touch-none items-end overflow-hidden rounded-md border-2 text-[11px] font-bold select-none ${
+                      sel ? "border-white" : "border-black/30"
+                    } ${tool === "razor" ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"} ${
+                      moving ? "z-10 opacity-80 shadow-2xl" : ""
+                    }`}
+                    style={{
+                      ...block(c, i),
+                      background: thumb(c),
+                      transform: moving ? `translateX(${drag.dx}px)` : undefined,
+                    }}
+                  >
+                    <span className="m-1 max-w-full truncate rounded bg-black/55 px-1.5 py-0.5">
+                      {c.name}
+                      {c.seg.speed !== 1 && ` · ${Math.round(c.seg.speed * 100)}%`}
+                    </span>
+                    {tool === "select" && (
+                      <>
+                        <span
+                          aria-hidden
+                          title="Trascina per rifilare l'attacco"
+                          onPointerDown={(e) => onTrimDown(e, c, i, "in")}
+                          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50"
+                        />
+                        <span
+                          aria-hidden
+                          title="Trascina per rifilare lo stacco"
+                          onPointerDown={(e) => onTrimDown(e, c, i, "out")}
+                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50"
+                        />
+                      </>
+                    )}
+                    {i < reel.length - 1 && transitions[c.id] && (
+                      <span className="absolute top-1 right-2.5 rounded bg-black/70 px-1 text-[10px] font-semibold">
+                        {transitions[c.id] === "dissolvenza" ? "Dissolv." : "Whip"}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </Lane>
+
+            <Lane label="A1 · Audio" small>
+              {reel.map((c, i) => (
+                <div
+                  key={c.id}
+                  aria-hidden
+                  onPointerDown={() => onSelect(c.id)}
+                  className={`absolute top-0 flex h-full items-center overflow-hidden rounded-md border px-1.5 text-[10px] font-semibold ${
+                    c.id === selId ? "border-white" : "border-success/40"
+                  } ${c.seg.volume === 0 ? "bg-white/5 text-faint line-through" : "bg-success/25"}`}
+                  style={block(c, i)}
+                >
+                  {c.seg.volume > 0 && (
+                    <span
+                      className="absolute inset-x-0 border-t border-success"
+                      style={{ top: `${(1 - c.seg.volume) * 100}%` }}
+                    />
+                  )}
+                  <span className="relative truncate">
+                    {c.seg.volume === 0 ? "muto" : `${Math.round(c.seg.volume * 100)}%`}
+                  </span>
+                </div>
+              ))}
+            </Lane>
+
+            <Lane label="Titoli" small>
+              {titles.enabled ? (
+                <>
+                  <a
+                    href="#titoli-musica"
+                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[11px] font-medium"
+                    style={{ left: 0, width: titleSeconds(total) * pps }}
+                  >
+                    {titles.title || "Nome"}
+                  </a>
+                  <a
+                    href="#titoli-musica"
+                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[11px] font-medium"
+                    style={{ left: (total - titleSeconds(total)) * pps, width: titleSeconds(total) * pps }}
+                  >
+                    Contatti
+                  </a>
+                </>
+              ) : (
+                <span className="py-1.5 text-[11px] text-faint">Titoli disattivati</span>
+              )}
+            </Lane>
+
+            <Lane label="Musica" small>
+              {music ? (
+                <a
+                  href="#titoli-musica"
+                  className="absolute top-0 h-full truncate rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[11px] font-bold"
+                  style={{ left: 0, width }}
+                >
+                  {music.name} · volume {Math.round(music.volume * 100)}%
+                </a>
+              ) : (
+                <a href="#titoli-musica" className="py-1.5 text-[11px] text-faint">
+                  Nessuna musica · aggiungila qui sotto
+                </a>
+              )}
+            </Lane>
+
+            {/* Area dei puntatori sopra le tracce, per lama, rifilatura e spostamento */}
+            <div
+              ref={lanes}
+              className="pointer-events-none absolute inset-y-0"
+              style={{ left: HEAD, width }}
+              aria-hidden
+            >
+              <div
+                className="absolute inset-y-0 w-0.5 bg-[#ff5c5c]"
+                style={{ left: playheadLeft, boxShadow: "0 0 0 1px rgb(0 0 0 / 0.35)" }}
+              >
+                <span className="absolute -top-[34px] -left-[6px] size-3.5 rotate-45 rounded-[2px] bg-[#ff5c5c]" />
+              </div>
+              {tool === "razor" && razorX !== null && (
+                <div className="absolute inset-y-0 border-l-2 border-dashed border-white/80" style={{ left: razorX }} />
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* Gli eventi di trascinamento arrivano agli elementi catturati: li inoltriamo qui. */}
+      <PointerBridge active={!!drag || tool === "razor"} onMove={onMove} onUp={onUp} />
+    </section>
+  );
+}
+
+/** Ascolta gli spostamenti del puntatore sull'intera finestra mentre si trascina. */
+function PointerBridge({
+  active,
+  onMove,
+  onUp,
+}: {
+  active: boolean;
+  onMove: (e: ReactPointerEvent) => void;
+  onUp: () => void;
+}) {
+  if (!active) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50"
+      style={{ pointerEvents: "none" }}
+      ref={(el) => {
+        if (!el) return;
+        const move = (e: PointerEvent) => onMove(e as unknown as ReactPointerEvent);
+        const up = () => onUp();
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        return () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+        };
+      }}
+    />
+  );
+}
+
+function Lane({ label, small, children }: { label: string; small?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-stretch">
+      <span
+        className="sticky left-0 z-20 flex shrink-0 items-center bg-card px-3 text-xs font-medium text-muted"
+        style={{ width: HEAD }}
+      >
+        {label}
+      </span>
+      <div className={`relative flex-1 ${small ? "h-[30px]" : "h-16"}`}>{children}</div>
+    </div>
+  );
+}

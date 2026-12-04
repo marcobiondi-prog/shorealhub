@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
+import { colorFilter } from "@/lib/segments";
 import { outputSize, renderReel, type AspectId, type ExportProgress, type Quality } from "@/lib/export";
 import { signedUrls } from "@/lib/supabase/clips";
 import { reelTimes } from "@/lib/transitions";
@@ -78,7 +79,16 @@ export function Esporta() {
     try {
       const urls = await signedUrls(paths);
       const result = await renderReel({
-        urls: paths.map((p) => urls[p]).filter(Boolean),
+        clips: withVideo
+          .filter((c) => urls[c.storagePath!])
+          .map((c) => ({
+            url: urls[c.storagePath!],
+            in: c.seg.in,
+            out: c.seg.out,
+            speed: c.seg.speed,
+            volume: c.seg.volume,
+            filter: colorFilter(c.seg.color),
+          })),
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         titles,
         music: music?.url ? { url: music.url, volume: music.volume } : null,

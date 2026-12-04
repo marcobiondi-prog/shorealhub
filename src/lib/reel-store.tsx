@@ -18,8 +18,17 @@ import {
   uploadClip,
   type UploadStep,
 } from "./supabase/clips";
-import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
-import type { Transition } from "./transitions";
+import type { ClipRow, ProjectRow } from "./supabase/types";
+import { reelTimes, type Transition } from "./transitions";
+import {
+  fromTimeline,
+  MIN_SEGMENT,
+  newSegmentId,
+  segmentSeconds,
+  toTimeline,
+  wholeClip,
+  type Segment,
+} from "./segments";
 import type { Titles } from "./titles";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
@@ -47,12 +56,17 @@ type ReelState = {
   /** Id delle clip escluse dall'utente. */
   excluded: string[];
   length: ReelLength;
-  /** Ordine delle clip nel reel generato. */
-  order: string[];
-  /** Transizione in uscita di ogni clip del reel (assente = taglio). */
+  /** Segmenti del reel, nell'ordine della timeline. */
+  segments: Segment[];
+  /** Transizione in uscita di ogni segmento del reel (assente = taglio). */
   transitions: Record<string, Transition>;
   version: number;
 };
+
+/** Elemento del reel: la clip con i dati del segmento. `id` è quello del segmento, `seconds` la sua durata nel reel. */
+export type ReelItem = Clip & { seg: Segment; clipId: string; clipSeconds: number };
+
+type Snapshot = { segments: Segment[]; transitions: Record<string, Transition> };
 
 type ReelContext = ReelState & {
   /** "demo" con i dati di esempio, "live" con le clip dell'utente su Supabase. */
@@ -61,7 +75,7 @@ type ReelContext = ReelState & {
   projectName: string;
   allClips: Clip[];
   selected: Clip[];
-  reel: Clip[];
+  reel: ReelItem[];
   uploading: number;
   /** Avanzamento del caricamento in corso: file corrente, fase e percentuale. */
   uploadProgress: UploadProgress | null;
@@ -73,6 +87,21 @@ type ReelContext = ReelState & {
   generate: () => Promise<void>;
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
+  /** Sposta un segmento alla posizione `to` (indice finale). */
+  moveSegment: (id: string, to: number) => void;
+  /** Divide il segmento sotto l'istante `t` del reel; restituisce l'id del nuovo segmento. */
+  splitAt: (t: number) => string | null;
+  /** Nuovi punti di attacco/stacco nella clip sorgente, in secondi. */
+  trimSegment: (id: string, edge: "in" | "out", value: number) => void;
+  /** Modifica velocità, volume o colore. `key` raggruppa le modifiche continue (cursori) in un solo passo di annulla. */
+  updateSegment: (id: string, patch: Partial<Pick<Segment, "speed" | "volume" | "color">>, key?: string) => void;
+  duplicateSegment: (id: string) => string | null;
+  /** Inserisce una clip intera alla posizione `at` della timeline. */
+  insertClip: (clipId: string, at: number) => string | null;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   setTransition: (id: string, t: Transition) => void;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
@@ -90,7 +119,9 @@ const STORAGE_KEY = "reelhub.reel.v1";
 const demoInitial: ReelState = {
   excluded: ["c7", "c8"],
   length: 60,
-  order: ["c1", "c2", "c3", "c5", "c6", "c4"],
+  segments: ["c1", "c2", "c3", "c5", "c6", "c4"].map((id) =>
+    wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
+  ),
   transitions: {},
   version: 3,
 };
@@ -126,6 +157,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     tags: tags || "Clip caricata",
     score: row.score ?? 0,
     seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
+    duration: Number(row.duration_seconds) > 0 ? Number(row.duration_seconds) : 1,
     colors: [palette[0], palette[1]],
     thumbUrl: row.thumbnail_path ? urls[row.thumbnail_path] : undefined,
     storagePath: row.storage_path,
@@ -135,7 +167,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
 export function ReelProvider({ children }: { children: ReactNode }) {
   const mode = isSupabaseConfigured ? "live" : "demo";
   const [state, setState] = useState<ReelState>(
-    mode === "demo" ? demoInitial : { excluded: [], length: 60, order: [], transitions: {}, version: 0 },
+    mode === "demo" ? demoInitial : { excluded: [], length: 60, segments: [], transitions: {}, version: 0 },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -145,6 +177,8 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
+  /** Ultima versione del reel salvata (o in salvataggio). */
+  const versionRef = useRef(mode === "demo" ? demoInitial.version : 0);
   const { me } = useMe();
   const [demoTitles, setDemoTitles] = useState<Partial<Titles>>({});
   const [musicUrl, setMusicUrl] = useState<string | undefined>();
@@ -154,8 +188,18 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     if (mode === "demo") {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-        if (raw) setState({ ...demoInitial, ...JSON.parse(raw) });
+        if (raw) {
+          const saved = JSON.parse(raw);
+          // Il vecchio formato salvava solo l'ordine delle clip.
+          if (Array.isArray(saved.order) && !saved.segments)
+            saved.segments = (saved.order as string[]).map((id) =>
+              wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
+            );
+          delete saved.order;
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
+          setState({ ...demoInitial, ...saved });
+          versionRef.current = saved.version ?? demoInitial.version;
+        }
       } catch {
         /* stato salvato non valido: si riparte dai valori iniziali */
       }
@@ -172,13 +216,16 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setProject(p);
         setRows(list);
         setUrls(thumbs);
+        const durations = new Map(
+          list.map((c) => [c.id, Number(c.duration_seconds) > 0 ? Number(c.duration_seconds) : 1]),
+        );
+        const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
+        versionRef.current = reel?.version ?? 0;
         setState({
           excluded: list.filter((c) => c.excluded).map((c) => c.id),
           length: p.target_seconds,
-          order: reel?.timeline.map((e) => e.clip_id) ?? [],
-          transitions: Object.fromEntries(
-            (reel?.timeline ?? []).filter((e) => e.transition !== "taglio").map((e) => [e.clip_id, e.transition]),
-          ),
+          segments,
+          transitions,
           version: reel?.version ?? 0,
         });
       } catch (e) {
@@ -208,23 +255,85 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [error]);
 
-  const saveOrder = useCallback(
-    async (order: string[], transitions: Record<string, Transition>, version: number) => {
-      if (mode !== "live" || !project) return;
-      const byId = new Map(allClips.map((c) => [c.id, c]));
-      const timeline: TimelineEntry[] = order.map((id) => ({
-        clip_id: id,
-        in: 0,
-        out: byId.get(id)?.seconds ?? 0,
-        transition: transitions[id] ?? "taglio",
-      }));
-      try {
-        await saveReelVersion(project.id, version, timeline);
-      } catch (e) {
-        report(e);
+  // Salvataggio delle modifiche al montaggio: raggruppate (700 ms) in una nuova versione del reel.
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const saveTimer = useRef<number | null>(null);
+  const pendingSave = useRef<Snapshot | null>(null);
+
+  const flushSave = useCallback(async () => {
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const snap = pendingSave.current;
+    if (!snap) return;
+    pendingSave.current = null;
+    versionRef.current += 1;
+    const version = versionRef.current;
+    setState((s) => ({ ...s, version }));
+    if (mode !== "live" || !project) return;
+    try {
+      await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions));
+    } catch (e) {
+      report(e);
+    }
+  }, [mode, project, report]);
+
+  // Chiudendo la pagina si salva subito quello che resta in sospeso.
+  useEffect(() => {
+    const onHide = () => void flushSave();
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, [flushSave]);
+
+  // Cronologia per Annulla/Ripeti. Le modifiche continue con la stessa `key` (un cursore trascinato) contano come una.
+  const history = useRef<{ past: Snapshot[]; future: Snapshot[]; key?: string; at: number }>({
+    past: [],
+    future: [],
+    at: 0,
+  });
+  const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
+
+  const apply = useCallback(
+    (next: Snapshot, opts: { key?: string; immediate?: boolean; record?: boolean } = {}) => {
+      const cur = stateRef.current;
+      const h = history.current;
+      if (opts.record !== false) {
+        const now = Date.now();
+        const coalesce = !!opts.key && h.key === opts.key && now - h.at < 1500;
+        if (!coalesce) h.past.push({ segments: cur.segments, transitions: cur.transitions });
+        if (h.past.length > 100) h.past.shift();
+        h.future = [];
+        h.key = opts.key;
+        h.at = now;
+        setHistorySize({ past: h.past.length, future: 0 });
       }
+      stateRef.current = { ...cur, ...next };
+      setState((s) => ({ ...s, ...next }));
+      pendingSave.current = next;
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      if (opts.immediate) return flushSave();
+      saveTimer.current = window.setTimeout(() => void flushSave(), 700);
+      return Promise.resolve();
     },
-    [mode, project, allClips, report],
+    [flushSave],
+  );
+
+  const travel = useCallback(
+    (dir: "undo" | "redo") => {
+      const h = history.current;
+      const from = dir === "undo" ? h.past : h.future;
+      const to = dir === "undo" ? h.future : h.past;
+      const snap = from.pop();
+      if (!snap) return;
+      const cur = stateRef.current;
+      to.push({ segments: cur.segments, transitions: cur.transitions });
+      h.key = undefined;
+      setHistorySize({ past: h.past.length, future: h.future.length });
+      void apply(snap, { record: false });
+    },
+    [apply],
   );
 
   // URL firmato della traccia musicale.
@@ -262,12 +371,33 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ReelContext>(() => {
     const byId = new Map(allClips.map((c) => [c.id, c]));
     const selected = allClips.filter((c) => !state.excluded.includes(c.id));
-    const reel = state.order.map((id) => byId.get(id)).filter((c): c is Clip => !!c);
-
-    const editOrder = (order: string[], transitions = state.transitions) => {
-      const version = state.version + 1;
-      setState((s) => ({ ...s, order, transitions, version }));
-      return saveOrder(order, transitions, version);
+    const durationOf = (clipId: string) => {
+      const c = byId.get(clipId);
+      return c ? (c.duration ?? c.seconds) : 0;
+    };
+    const reel: ReelItem[] = state.segments.flatMap((seg) => {
+      const c = byId.get(seg.clipId);
+      return c
+        ? [{ ...c, id: seg.id, clipId: c.id, seg, seconds: segmentSeconds(seg), clipSeconds: c.duration ?? c.seconds }]
+        : [];
+    });
+    const { segments, transitions } = state;
+    const withSegments = (next: Segment[], opts?: { key?: string; immediate?: boolean }, t = transitions) =>
+      apply({ segments: next, transitions: t }, opts);
+    const patchSegment = (id: string, f: (s: Segment) => Segment, key?: string) =>
+      void withSegments(
+        segments.map((s) => (s.id === id ? f(s) : s)),
+        { key },
+      );
+    const moveSegment = (id: string, to: number) => {
+      const from = segments.findIndex((s) => s.id === id);
+      if (from < 0) return;
+      const target = Math.max(0, Math.min(segments.length - 1, to));
+      if (target === from) return;
+      const next = [...segments];
+      const [seg] = next.splice(from, 1);
+      next.splice(target, 0, seg);
+      void withSegments(next);
     };
 
     return {
@@ -294,16 +424,21 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, length }));
         if (mode === "live" && project) updateProjectLength(project.id, length).catch(report);
       },
-      generate: () => editOrder(pickClips(selected, state.length)),
-      removeFromReel: (id) => void editOrder(state.order.filter((x) => x !== id)),
-      moveInReel: (id, dir) => {
-        const i = state.order.indexOf(id);
-        const j = i + dir;
-        if (i < 0 || j < 0 || j >= state.order.length) return;
-        const order = [...state.order];
-        [order[i], order[j]] = [order[j], order[i]];
-        void editOrder(order);
+      generate: () =>
+        apply(
+          { segments: pickClips(selected, state.length).map((id) => wholeClip(id, durationOf(id))), transitions: {} },
+          { immediate: true },
+        ),
+      removeFromReel: (id) => {
+        const t = { ...transitions };
+        delete t[id];
+        void withSegments(
+          segments.filter((s) => s.id !== id),
+          undefined,
+          t,
+        );
       },
+      moveInReel: (id, dir) => moveSegment(id, segments.findIndex((s) => s.id === id) + dir),
       titles,
       setTitles: async (patch) => {
         if (mode !== "live" || !project) {
@@ -356,12 +491,67 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         updateProject(project.id, { music_volume: v }).catch(report);
       },
       setTransition: (id, t) => {
-        if ((state.transitions[id] ?? "taglio") === t) return;
-        const transitions = { ...state.transitions };
-        if (t === "taglio") delete transitions[id];
-        else transitions[id] = t;
-        void editOrder(state.order, transitions);
+        if ((transitions[id] ?? "taglio") === t) return;
+        const next = { ...transitions };
+        if (t === "taglio") delete next[id];
+        else next[id] = t;
+        void apply({ segments, transitions: next });
       },
+      moveSegment,
+      splitAt: (t) => {
+        const times = reelTimes(
+          reel.map((c) => c.seconds),
+          reel.map((c) => transitions[c.id] ?? "taglio"),
+        );
+        let k = -1;
+        reel.forEach((c, i) => {
+          if (t >= times.starts[i] && t < times.starts[i] + c.seconds) k = i;
+        });
+        if (k < 0) return null;
+        const seg = reel[k].seg;
+        const src = seg.in + (t - times.starts[k]) * seg.speed;
+        if (src - seg.in < MIN_SEGMENT || seg.out - src < MIN_SEGMENT) return null;
+        const b: Segment = { ...seg, id: newSegmentId(seg.clipId), in: src };
+        const next = segments.flatMap((s) => (s.id === seg.id ? [{ ...s, out: src }, b] : [s]));
+        // La transizione in uscita passa alla seconda metà.
+        const t2 = { ...transitions };
+        if (t2[seg.id]) {
+          t2[b.id] = t2[seg.id];
+          delete t2[seg.id];
+        }
+        void withSegments(next, undefined, t2);
+        return b.id;
+      },
+      trimSegment: (id, edge, value) =>
+        patchSegment(
+          id,
+          (s) => {
+            const max = durationOf(s.clipId);
+            return edge === "in"
+              ? { ...s, in: Math.max(0, Math.min(value, s.out - MIN_SEGMENT)) }
+              : { ...s, out: Math.min(max, Math.max(value, s.in + MIN_SEGMENT)) };
+          },
+          `trim:${id}:${edge}`,
+        ),
+      updateSegment: (id, patch, key) => patchSegment(id, (s) => ({ ...s, ...patch }), key),
+      duplicateSegment: (id) => {
+        const i = segments.findIndex((s) => s.id === id);
+        if (i < 0) return null;
+        const copy = { ...segments[i], id: newSegmentId(segments[i].clipId) };
+        void withSegments([...segments.slice(0, i + 1), copy, ...segments.slice(i + 1)]);
+        return copy.id;
+      },
+      insertClip: (clipId, at) => {
+        if (!byId.has(clipId)) return null;
+        const seg = wholeClip(clipId, durationOf(clipId), newSegmentId(clipId));
+        const i = Math.max(0, Math.min(segments.length, at));
+        void withSegments([...segments.slice(0, i), seg, ...segments.slice(i)]);
+        return seg.id;
+      },
+      undo: () => travel("undo"),
+      redo: () => travel("redo"),
+      canUndo: historySize.past > 0,
+      canRedo: historySize.future > 0,
       uploadFiles: async (files) => {
         if (mode !== "live" || !project) return;
         setError(null);
@@ -395,7 +585,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           setRows((r) => r.filter((x) => x.id !== id));
           setState((s) => ({
             ...s,
-            order: s.order.filter((x) => x !== id),
+            segments: s.segments.filter((x) => x.clipId !== id),
             excluded: s.excluded.filter((x) => x !== id),
           }));
         } catch (e) {
@@ -413,7 +603,9 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     uploadProgress,
     error,
     rows,
-    saveOrder,
+    apply,
+    travel,
+    historySize,
     report,
     titles,
     musicUrl,

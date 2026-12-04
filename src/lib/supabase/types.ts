@@ -7,9 +7,14 @@ export type ClipStatus = "uploaded" | "analyzing" | "ready" | "failed";
 
 export type TimelineEntry = {
   clip_id: string;
+  /** Id del segmento (assente nelle versioni create prima del taglio delle clip). */
+  seg_id?: string;
   in: number;
   out: number;
   transition: "taglio" | "dissolvenza" | "whip";
+  speed?: number;
+  volume?: number;
+  color?: { brightness: number; contrast: number; saturation: number };
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {
