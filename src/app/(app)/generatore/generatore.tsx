@@ -5,7 +5,10 @@ import { useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
-import { formatTime, pickClips, useReel, type ReelLength } from "@/lib/reel-store";
+import { buildReel, PRESETS, presetById, presetScore } from "@/lib/presets";
+import { segmentSeconds } from "@/lib/segments";
+import { TRANSITIONS } from "@/lib/transitions";
+import { formatTime, useReel, type ReelLength } from "@/lib/reel-store";
 import { UploadButton, UploadProgressBar } from "./upload";
 
 type Filter = "tutte" | "selezionate" | "escluse";
@@ -27,7 +30,10 @@ export function Generatore() {
     error,
     dismissError,
     projectName,
+    preset: presetId,
+    setPreset,
   } = useReel();
+  const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
   const [generating, setGenerating] = useState(false);
   /** Carosello del telefono: clip in vista. */
@@ -62,10 +68,7 @@ export function Generatore() {
       options={[30, 60, 90].map((v) => ({ value: v as ReelLength, label: `${v}s` }))}
     />
   );
-  const estimate = pickClips(selected, length).reduce(
-    (t, id) => t + (allClips.find((c) => c.id === id)?.seconds ?? 0),
-    0,
-  );
+  const estimate = Math.round(buildReel(selected, preset, length).segments.reduce((t, x) => t + segmentSeconds(x), 0));
 
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
@@ -99,6 +102,51 @@ export function Generatore() {
         </div>
       )}
       <UploadProgressBar />
+
+      {/* Preset per categoria: durata, criteri di scelta, ritmo e transizione. */}
+      <section aria-labelledby="preset-title" className="flex flex-col gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="preset-title" className="text-[15px] font-semibold">
+            Categoria
+          </h2>
+          <span className="truncate text-xs text-faint">{preset.style}</span>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="Preset per categoria"
+          className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+        >
+          {PRESETS.map((p) => {
+            const on = p.id === preset.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPreset(p.id)}
+                className={`flex min-w-0 items-stretch gap-2.5 overflow-hidden rounded-xl border-2 bg-card p-2 text-left transition max-md:w-[168px] max-md:shrink-0 max-md:snap-start ${
+                  on ? "border-accent" : "border-transparent hover:bg-white/5"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className="w-1.5 shrink-0 rounded-full"
+                  style={{ background: `linear-gradient(180deg, ${p.colors[0]}, ${p.colors[1]})` }}
+                />
+                <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
+                  <span className="truncate text-[13px] font-semibold">{p.label}</span>
+                  <span className="truncate text-[11px] text-muted">{p.hint}</span>
+                  <span className="text-[11px] text-faint tabular-nums">
+                    {p.length}s · {TRANSITIONS.find((t) => t.value === p.transition)?.label}
+                    {p.maxClip ? ` · max ${String(p.maxClip).replace(".", ",")}s` : ""}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Telefono: la durata si sceglie subito, prima delle clip. */}
       <div className="flex items-center justify-between gap-3 md:hidden">
@@ -154,6 +202,7 @@ export function Generatore() {
           >
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
+              const score = presetScore(c, preset);
               return (
                 <button
                   key={c.id}
@@ -169,9 +218,10 @@ export function Generatore() {
                     style={{ background: thumb(c) }}
                   >
                     <span
-                      className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(c.score)}`}
+                      className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(score)}`}
+                      title={`Punteggio per ${preset.label}`}
                     >
-                      {c.score}
+                      {score}
                     </span>
                     <span className="absolute right-2.5 bottom-2.5 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-semibold">
                       {formatTime(c.seconds)}
@@ -219,17 +269,21 @@ export function Generatore() {
 
         <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
           <h2 className="text-[17px] font-semibold">Come sceglie l&apos;AI</h2>
-          {weights.map((w) => (
-            <div key={w.id} className="flex flex-col gap-2">
-              <div className="flex justify-between text-[13px]">
-                <span className="text-ink-soft">{w.label}</span>
-                <span className="font-bold">{w.value}%</span>
+          <span className="-mt-3 text-xs text-faint">Preset: {preset.label}</span>
+          {weights.map((w) => {
+            const value = preset.weights[w.id];
+            return (
+              <div key={w.id} className="flex flex-col gap-2">
+                <div className="flex justify-between text-[13px]">
+                  <span className="text-ink-soft">{w.label}</span>
+                  <span className="font-bold">{value}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/10">
+                  <div className="h-1.5 rounded-full bg-accent transition-all" style={{ width: `${value}%` }} />
+                </div>
               </div>
-              <div className="h-1.5 rounded-full bg-white/10">
-                <div className="h-1.5 rounded-full bg-accent" style={{ width: `${w.value}%` }} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
           <hr className="border-line" />
           <div className="flex flex-col gap-2.5 max-md:hidden">
             <span className="text-[13px] text-ink-soft">Durata del reel</span>
@@ -237,8 +291,11 @@ export function Generatore() {
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>
-            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">
-              Cinematico · tagli sul beat
+            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">{preset.style}</span>
+            <span className="text-xs text-faint">
+              Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} ·{" "}
+              {preset.maxClip ? `ogni clip fino a ${String(preset.maxClip).replace(".", ",")} s` : "clip intere"}
+              {preset.preferVertical ? " · priorità alle clip verticali" : ""}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-faint">

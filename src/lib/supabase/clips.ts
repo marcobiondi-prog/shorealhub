@@ -171,6 +171,12 @@ export async function updateProjectLength(projectId: string, target_seconds: 30 
   if (error) throw error;
 }
 
+/** Preset di categoria scelto nel Generatore (colonna style), con la sua durata. */
+export async function updateProjectPreset(projectId: string, style: string, target_seconds: 30 | 60 | 90) {
+  const { error } = await db().from("projects").update({ style, target_seconds }).eq("id", projectId);
+  if (error) throw error;
+}
+
 export type ProjectPatch = Partial<
   Pick<
     ProjectRow,
