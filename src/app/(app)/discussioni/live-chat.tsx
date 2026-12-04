@@ -3,12 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconMic, IconPlay, IconPlus, IconThumb, IconTrash } from "@/components/icons";
+import { IconMic, IconPlay, IconPlus, IconSend, IconThumb, IconTrash } from "@/components/icons";
 import { Avatar, useMe } from "@/lib/me";
 import { formatTime } from "@/lib/reel-store";
 import { dayLabel, db, formatClock, loadPeople, loadShowcase, personOf, showcaseUrl } from "@/lib/supabase/community";
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
 import { useVoiceRooms } from "@/lib/voice";
+import {
+  MAX_VOICE_SECONDS,
+  VOICE_BUCKET,
+  VoiceMessage,
+  useRecorder,
+  voiceExtension,
+  type Recording,
+} from "./voice-message";
 
 const VOICE_ROOMS = [
   { id: "review-live", name: "Review live" },
@@ -237,10 +245,42 @@ export function LiveChat() {
     }
   };
 
-  const remove = async (id: string) => {
-    setMessages((list) => list.filter((m) => m.id !== id));
-    const { error: e } = await db().from("messages").delete().eq("id", id);
-    if (e) setError(e.message);
+  const [sendingVoice, setSendingVoice] = useState(false);
+  const sendVoice = useCallback(
+    async ({ blob, seconds }: Recording) => {
+      if (!me) return;
+      setSendingVoice(true);
+      const supabase = db();
+      const path = `${me.id}/${crypto.randomUUID()}.${voiceExtension(blob.type)}`;
+      const up = await supabase.storage.from(VOICE_BUCKET).upload(path, blob, { contentType: blob.type });
+      if (up.error) {
+        setSendingVoice(false);
+        setError(`Vocale non inviato: ${up.error.message}`);
+        return;
+      }
+      const { data, error: e } = await supabase
+        .from("messages")
+        .insert({ channel_id: channelId, body: "Messaggio vocale", audio_path: path, audio_seconds: seconds })
+        .select()
+        .single();
+      setSendingVoice(false);
+      if (e) {
+        await supabase.storage.from(VOICE_BUCKET).remove([path]);
+        setError(`Vocale non inviato: ${e.message}`);
+        return;
+      }
+      await ensurePeople([me.id]);
+      setMessages((list) => (list.some((x) => x.id === data.id) ? list : [...list, data]));
+    },
+    [me, channelId, ensurePeople],
+  );
+  const rec = useRecorder(sendVoice);
+
+  const remove = async (m: MessageRow) => {
+    setMessages((list) => list.filter((x) => x.id !== m.id));
+    const { error: e } = await db().from("messages").delete().eq("id", m.id);
+    if (e) return setError(e.message);
+    if (m.audio_path) await db().storage.from(VOICE_BUCKET).remove([m.audio_path]);
   };
 
   return (
@@ -392,9 +432,13 @@ export function LiveChat() {
                           {formatClock(m.created_at)}
                         </time>
                       </div>
-                      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec]">
-                        {m.body}
-                      </p>
+                      {m.audio_path ? (
+                        <VoiceMessage path={m.audio_path} seconds={m.audio_seconds ?? 0} />
+                      ) : (
+                        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec]">
+                          {m.body}
+                        </p>
+                      )}
                       {reel && <ReelCard reel={reel} />}
                       <div className="flex gap-2">
                         <button
@@ -420,7 +464,7 @@ export function LiveChat() {
                           <button
                             type="button"
                             aria-label="Elimina messaggio"
-                            onClick={() => void remove(m.id)}
+                            onClick={() => void remove(m)}
                             className="min-h-8 rounded-md border border-transparent px-2 text-faint opacity-0 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100"
                           >
                             <IconTrash size={14} />
@@ -482,28 +526,75 @@ export function LiveChat() {
               )}
             </div>
           )}
-          <label className="flex min-h-[52px] items-center gap-3.5 rounded-[10px] border border-line-strong bg-bar pr-3 pl-3">
-            <button
-              type="button"
-              aria-label="Allega un reel"
-              aria-expanded={menu}
-              onClick={() => setMenu((x) => !x)}
-              className="flex size-8 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
+          {rec.state === "recording" ? (
+            <div
+              role="group"
+              aria-label="Registrazione del messaggio vocale"
+              className="flex min-h-[52px] items-center gap-3.5 rounded-[10px] border border-danger/60 bg-bar pr-2 pl-3"
             >
-              <IconPlus size={16} />
-            </button>
-            <span className="sr-only">Messaggio</span>
-            <input
-              value={draft}
-              maxLength={4000}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={`Scrivi in #${channelId}`}
-              className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
-            />
-            <kbd className="rounded-[5px] border border-white/20 px-1.5 py-0.5 font-sans text-[11px] text-faint">
-              Invio
-            </kbd>
-          </label>
+              <button
+                type="button"
+                onClick={rec.cancel}
+                aria-label="Annulla la registrazione"
+                className="flex size-9 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-danger"
+              >
+                <IconTrash size={17} />
+              </button>
+              <span className="size-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
+              <span className="flex-1 text-[15px] tabular-nums" aria-live="off">
+                {formatTime(Math.floor(rec.elapsed))}
+                <span className="text-faint"> / {formatTime(MAX_VOICE_SECONDS)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={rec.send}
+                className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-3.5 text-[14px] font-semibold text-white hover:bg-accent/85"
+              >
+                <IconSend size={15} /> Invia
+              </button>
+            </div>
+          ) : (
+            <label className="flex min-h-[52px] items-center gap-3.5 rounded-[10px] border border-line-strong bg-bar pr-3 pl-3">
+              <button
+                type="button"
+                aria-label="Allega un reel"
+                aria-expanded={menu}
+                onClick={() => setMenu((x) => !x)}
+                className="flex size-8 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
+              >
+                <IconPlus size={16} />
+              </button>
+              <span className="sr-only">Messaggio</span>
+              <input
+                value={draft}
+                maxLength={4000}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={`Scrivi in #${channelId}`}
+                className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+              />
+              <button
+                type="button"
+                aria-label="Registra un messaggio vocale"
+                title="Registra un messaggio vocale"
+                disabled={rec.state !== "idle" || sendingVoice}
+                onClick={() => void rec.start()}
+                className="flex size-9 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink disabled:opacity-50"
+              >
+                <IconMic size={18} />
+              </button>
+              <kbd className="rounded-[5px] border border-white/20 px-1.5 py-0.5 font-sans text-[11px] text-faint">
+                Invio
+              </kbd>
+            </label>
+          )}
+          {(rec.error || sendingVoice || rec.state === "starting") && (
+            <p
+              role={rec.error ? "alert" : "status"}
+              className={`mt-2 text-[13px] ${rec.error ? "text-danger" : "text-muted"}`}
+            >
+              {rec.error ?? (sendingVoice ? "Invio del messaggio vocale…" : "Attivazione del microfono…")}
+            </p>
+          )}
         </form>
       </main>
     </div>

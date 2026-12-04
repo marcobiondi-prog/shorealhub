@@ -1,6 +1,7 @@
 "use client";
 
 import { analyzeVideo, totalScore, varietyScore } from "@/lib/analysis";
+import { compressVideo, MAX_UPLOAD_BYTES } from "@/lib/compress";
 import { getBrowserSupabase } from "./client";
 import { CLIPS_BUCKET } from "./env";
 import type { ClipRow, ProjectRow, ReelVersionRow, TimelineEntry } from "./types";
@@ -41,8 +42,15 @@ export async function listClips(projectId: string): Promise<ClipRow[]> {
  * Analizza il file nel browser, carica video e miniatura nel bucket e registra la clip
  * con punteggio e tag. `others` sono le palette delle clip già presenti, per la varietà.
  */
-export async function uploadClip(project: ProjectRow, file: File, others: string[][]): Promise<ClipRow> {
+export async function uploadClip(
+  project: ProjectRow,
+  original: File,
+  others: string[][],
+  onCompress?: (progress: number) => void,
+): Promise<ClipRow> {
   const supabase = db();
+  // Lo spazio gratuito accetta file fino a 50 MB: i video più grandi si comprimono prima nel browser.
+  const file = original.size > MAX_UPLOAD_BYTES ? await compressVideo(original, (p) => onCompress?.(p)) : original;
   const analysis = await analyzeVideo(file);
 
   const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
@@ -67,7 +75,7 @@ export async function uploadClip(project: ProjectRow, file: File, others: string
     .from("clips")
     .insert({
       project_id: project.id,
-      name: file.name.replace(/\.[^.]+$/, ""),
+      name: original.name.replace(/\.[^.]+$/, ""),
       storage_path: path,
       thumbnail_path: thumbPath,
       duration_seconds: analysis.duration,

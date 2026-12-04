@@ -43,6 +43,7 @@ export const IconCheck = make("M5 12l5 5 9-10");
 export const IconPlay = make("M6 4l14 8-14 8z", { fill: true });
 export const IconPause = make("M6 5h4v14H6z M14 5h4v14h-4z", { fill: true });
 export const IconMic = make("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3");
+export const IconSend = make("M4 12l16-8-6 16-2.5-6.5z M13.5 9.5l-2 2");
 export const IconPlus = make("M12 5v14 M5 12h14");
 export const IconThumb = make("M7 10v11H3V10z M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7");
 export const IconArrowLeft = make("M15 18l-6-6 6-6");

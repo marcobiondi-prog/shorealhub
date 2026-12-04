@@ -21,6 +21,7 @@ import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
 import type { Transition } from "./transitions";
 import type { Titles } from "./titles";
 import { useMe } from "./me";
+import { friendlyError, sentence } from "./errors";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -44,6 +45,9 @@ type ReelContext = ReelState & {
   selected: Clip[];
   reel: Clip[];
   uploading: number;
+  /** Avanzamento della compressione di un video grande, se in corso. */
+  uploadNote: string | null;
+  dismissError: () => void;
   error: string | null;
   toggleClip: (id: string) => void;
   setLength: (l: ReelLength) => void;
@@ -120,6 +124,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [project, setProject] = useState<ProjectRow | null>(null);
   const [loading, setLoading] = useState(mode === "live");
   const [uploading, setUploading] = useState(0);
+  const [uploadNote, setUploadNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
   const { me } = useMe();
@@ -159,7 +164,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           version: reel?.version ?? 0,
         });
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (!cancelled) setError(sentence(friendlyError(e)));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -176,7 +181,14 @@ export function ReelProvider({ children }: { children: ReactNode }) {
 
   const allClips = useMemo(() => (mode === "demo" ? demoClips : rows.map((r) => toClip(r, urls))), [mode, rows, urls]);
 
-  const report = useCallback((e: unknown) => setError((e as Error).message ?? String(e)), []);
+  const report = useCallback((e: unknown) => setError(sentence(friendlyError(e))), []);
+
+  // Gli avvisi di errore scompaiono da soli dopo qualche secondo.
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [error]);
 
   const saveOrder = useCallback(
     async (order: string[], transitions: Record<string, Transition>, version: number) => {
@@ -249,6 +261,8 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       selected,
       reel,
       uploading,
+      uploadNote,
+      dismissError: () => setError(null),
       error,
       toggleClip: (id) => {
         const excluded = !state.excluded.includes(id);
@@ -337,14 +351,17 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         let palettes = rows.map((r) => r.palette);
         for (const file of files) {
           try {
-            const row = await uploadClip(project, file, palettes);
+            const row = await uploadClip(project, file, palettes, (p) =>
+              setUploadNote(`Compressione di ${file.name} (oltre 50 MB): ${Math.round(p * 100)}%`),
+            );
             palettes = [...palettes, row.palette];
             const thumbs = row.thumbnail_path ? await signedUrls([row.thumbnail_path]) : {};
             setRows((r) => [...r, row]);
             setUrls((u) => ({ ...u, ...thumbs }));
           } catch (e) {
-            setError(`${file.name}: ${(e as Error).message}`);
+            setError(`${file.name}: ${friendlyError(e)}`);
           }
+          setUploadNote(null);
           setUploading((n) => n - 1);
         }
       },
@@ -364,7 +381,21 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [state, mode, loading, project, allClips, uploading, error, rows, saveOrder, report, titles, musicUrl]);
+  }, [
+    state,
+    mode,
+    loading,
+    project,
+    allClips,
+    uploading,
+    uploadNote,
+    error,
+    rows,
+    saveOrder,
+    report,
+    titles,
+    musicUrl,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -14,8 +14,21 @@ const scoreColor = (s: number) => (s >= 80 ? "bg-[#8de0a8]" : s >= 60 ? "bg-warn
 
 export function Generatore() {
   const router = useRouter();
-  const { allClips, excluded, toggleClip, length, setLength, selected, generate, mode, loading, error, projectName } =
-    useReel();
+  const {
+    allClips,
+    excluded,
+    toggleClip,
+    length,
+    setLength,
+    selected,
+    generate,
+    mode,
+    loading,
+    error,
+    dismissError,
+    uploadNote,
+    projectName,
+  } = useReel();
   const [filter, setFilter] = useState<Filter>("tutte");
   const [generating, setGenerating] = useState(false);
 
@@ -46,8 +59,24 @@ export function Generatore() {
       </PageTitle>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-[#f5b2a6]">
-          {error}
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-[#f5b2a6]"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={dismissError}
+            aria-label="Chiudi l'avviso"
+            className="-my-1 -mr-2 flex size-7 shrink-0 items-center justify-center rounded text-lg leading-none hover:bg-white/10 hover:text-white"
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {uploadNote && (
+        <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-ink-soft">
+          {uploadNote}
         </p>
       )}
 

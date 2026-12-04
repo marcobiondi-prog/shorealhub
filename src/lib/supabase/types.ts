@@ -105,6 +105,8 @@ export type MessageRow = {
   author_id: string;
   body: string;
   showcase_id: string | null;
+  audio_path: string | null;
+  audio_seconds: number | null;
   created_at: string;
 };
 
@@ -134,7 +136,11 @@ export type Database = {
         Exclude<keyof ShowcaseRow, "title" | "category" | "video_path">
       >;
       votes: Table<VoteRow, "showcase_id", "user_id" | "created_at">;
-      messages: Table<MessageRow, "channel_id" | "body", "id" | "author_id" | "showcase_id" | "created_at">;
+      messages: Table<
+        MessageRow,
+        "channel_id" | "body",
+        "id" | "author_id" | "showcase_id" | "audio_path" | "audio_seconds" | "created_at"
+      >;
       message_likes: Table<MessageLikeRow, "message_id", "user_id">;
       notes: Table<NoteRow, never, Exclude<keyof NoteRow, never>>;
       clips: Table<
