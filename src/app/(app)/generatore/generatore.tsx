@@ -35,23 +35,34 @@ export function Generatore() {
     const isSel = !excluded.includes(c.id);
     return filter === "tutte" || (filter === "selezionate" ? isSel : !isSel);
   });
+  const startGenerate = async () => {
+    setGenerating(true);
+    await generate();
+    router.push("/player");
+  };
+  const lengthPicker = (
+    <Segmented<ReelLength>
+      label="Durata"
+      value={length}
+      onChange={setLength}
+      options={[30, 60, 90].map((v) => ({ value: v as ReelLength, label: `${v}s` }))}
+    />
+  );
   const estimate = pickClips(selected, length).reduce(
     (t, id) => t + (allClips.find((c) => c.id === id)?.seconds ?? 0),
     0,
   );
 
   return (
-    <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
+    <main className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
       <PageTitle eyebrow={`Progetto · ${projectName}`} title="Generatore">
         <UploadButton />
+        {/* Sul telefono "Genera reel" sta nella barra in fondo, sempre a portata di pollice. */}
         <Button
           variant="primary"
           disabled={selected.length === 0 || generating}
-          onClick={async () => {
-            setGenerating(true);
-            await generate();
-            router.push("/player");
-          }}
+          onClick={startGenerate}
+          className="max-md:hidden"
         >
           <IconSparkle size={16} /> {generating ? "Generazione…" : "Genera reel"}
         </Button>
@@ -75,16 +86,26 @@ export function Generatore() {
       )}
       <UploadProgressBar />
 
-      <div className="flex flex-wrap items-start gap-6">
-        <section aria-label="Clip analizzate" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+      {/* Telefono: la durata si sceglie subito, prima delle clip. */}
+      <div className="flex items-center justify-between gap-3 md:hidden">
+        <span className="text-sm text-ink-soft">Durata del reel</span>
+        {lengthPicker}
+      </div>
+
+      <div className="flex flex-wrap items-start gap-6 max-md:flex-col max-md:gap-4">
+        <section
+          aria-label="Clip analizzate"
+          className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 max-md:w-full max-md:flex-none max-md:gap-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] text-ink-soft">
+            <p className="text-[15px] text-ink-soft max-md:hidden">
               <strong className="text-white">
                 {selected.length} di {allClips.length}
               </strong>{" "}
               clip selezionate · durata stimata <strong className="text-white">{formatTime(estimate)}</strong>
             </p>
             <Segmented<Filter>
+              className="max-md:w-full"
               label="Filtro"
               value={filter}
               onChange={setFilter}
@@ -106,7 +127,7 @@ export function Generatore() {
             </Card>
           )}
           {loading && <p className="text-sm text-faint">Caricamento delle clip…</p>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5 max-md:grid-cols-2 max-md:gap-2.5">
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
               return (
@@ -119,7 +140,7 @@ export function Generatore() {
                     isSel ? "border-accent" : "border-transparent opacity-70"
                   }`}
                 >
-                  <div className="relative h-[118px]" style={{ background: thumb(c) }}>
+                  <div className="relative h-[118px] max-md:h-24" style={{ background: thumb(c) }}>
                     <span
                       className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(c.score)}`}
                     >
@@ -134,9 +155,9 @@ export function Generatore() {
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-3">
-                    <span className="text-sm font-semibold">{c.name}</span>
-                    <span className="text-xs text-faint">{c.tags}</span>
+                  <div className="flex min-w-0 flex-col gap-0.5 px-3 pt-2.5 pb-3 max-md:px-2.5 max-md:pt-2 max-md:pb-2.5">
+                    <span className="truncate text-sm font-semibold max-md:text-[13px]">{c.name}</span>
+                    <span className="truncate text-xs text-faint">{c.tags}</span>
                   </div>
                 </button>
               );
@@ -144,7 +165,7 @@ export function Generatore() {
           </div>
         </section>
 
-        <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5">
+        <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
           <h2 className="text-[17px] font-semibold">Come sceglie l&apos;AI</h2>
           {weights.map((w) => (
             <div key={w.id} className="flex flex-col gap-2">
@@ -158,14 +179,9 @@ export function Generatore() {
             </div>
           ))}
           <hr className="border-line" />
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2.5 max-md:hidden">
             <span className="text-[13px] text-ink-soft">Durata del reel</span>
-            <Segmented<ReelLength>
-              label="Durata"
-              value={length}
-              onChange={setLength}
-              options={[30, 60, 90].map((v) => ({ value: v as ReelLength, label: `${v}s` }))}
-            />
+            {lengthPicker}
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>
@@ -178,6 +194,21 @@ export function Generatore() {
             clicca una clip per includerla o escluderla prima di generare.
           </p>
         </Card>
+      </div>
+
+      {/* Barra fissa in fondo sul telefono: riepilogo e "Genera reel". */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        <p className="text-[13px] leading-snug text-ink-soft">
+          <strong className="text-white">
+            {selected.length} di {allClips.length}
+          </strong>{" "}
+          clip
+          <br />
+          durata stimata <strong className="text-white">{formatTime(estimate)}</strong>
+        </p>
+        <Button variant="primary" disabled={selected.length === 0 || generating} onClick={startGenerate}>
+          <IconSparkle size={16} /> {generating ? "Generazione…" : "Genera reel"}
+        </Button>
       </div>
     </main>
   );
