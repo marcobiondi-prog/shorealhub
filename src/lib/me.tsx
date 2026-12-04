@@ -166,8 +166,8 @@ export function Avatar({
         referrerPolicy="no-referrer"
         loading="lazy"
         onError={() => setFailed(src)}
-        className="shrink-0 rounded-full object-cover"
-        style={{ width: size, height: size, background: color }}
+        className="aspect-square max-w-none shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size, minWidth: size, background: color }}
       />
     );
   return (

@@ -149,13 +149,21 @@ export async function saveReelVersion(
   timeline: TimelineEntry[],
 ): Promise<ReelVersionRow> {
   const duration = timeline.reduce((t, e) => t + (e.out - e.in) / (e.speed ?? 1), 0);
-  const { data, error } = await db()
-    .from("reel_versions")
-    .insert({ project_id: projectId, version, timeline, duration_seconds: duration })
-    .select()
-    .single();
+  const insert = (v: number) =>
+    db()
+      .from("reel_versions")
+      .insert({ project_id: projectId, version: v, timeline, duration_seconds: duration })
+      .select()
+      .single();
+  let { data, error } = await insert(version);
+  // Un altro dispositivo ha già salvato questo numero di versione: si salva come versione successiva
+  // (vince la modifica più recente).
+  for (let attempt = 0; error?.code === "23505" && attempt < 3; attempt++) {
+    const latest = await latestReelVersion(projectId);
+    ({ data, error } = await insert((latest?.version ?? version) + 1));
+  }
   if (error) throw error;
-  return data;
+  return data!;
 }
 
 export async function updateProjectLength(projectId: string, target_seconds: 30 | 60 | 90) {

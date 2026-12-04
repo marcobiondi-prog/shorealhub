@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clips as demoClips, type Clip } from "./data";
 import { isSupabaseConfigured } from "./supabase/env";
+import { getBrowserSupabase } from "./supabase/client";
 import {
   deleteClip,
   getOrCreateProject,
@@ -183,61 +184,6 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [demoTitles, setDemoTitles] = useState<Partial<Titles>>({});
   const [musicUrl, setMusicUrl] = useState<string | undefined>();
 
-  // Caricamento iniziale.
-  useEffect(() => {
-    if (mode === "demo") {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const saved = JSON.parse(raw);
-          // Il vecchio formato salvava solo l'ordine delle clip.
-          if (Array.isArray(saved.order) && !saved.segments)
-            saved.segments = (saved.order as string[]).map((id) =>
-              wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
-            );
-          delete saved.order;
-          // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-          setState({ ...demoInitial, ...saved });
-          versionRef.current = saved.version ?? demoInitial.version;
-        }
-      } catch {
-        /* stato salvato non valido: si riparte dai valori iniziali */
-      }
-      loaded.current = true;
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const p = await getOrCreateProject();
-        const [list, reel] = await Promise.all([listClips(p.id), latestReelVersion(p.id)]);
-        const thumbs = await signedUrls(list.map((c) => c.thumbnail_path).filter((x): x is string => !!x));
-        if (cancelled) return;
-        setProject(p);
-        setRows(list);
-        setUrls(thumbs);
-        const durations = new Map(
-          list.map((c) => [c.id, Number(c.duration_seconds) > 0 ? Number(c.duration_seconds) : 1]),
-        );
-        const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
-        versionRef.current = reel?.version ?? 0;
-        setState({
-          excluded: list.filter((c) => c.excluded).map((c) => c.id),
-          length: p.target_seconds,
-          segments,
-          transitions,
-          version: reel?.version ?? 0,
-        });
-      } catch (e) {
-        if (!cancelled) setError(sentence(friendlyError(e)));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mode]);
 
   // In modalità demo lo stato vive nel localStorage.
   useEffect(() => {
@@ -274,7 +220,11 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, version }));
     if (mode !== "live" || !project) return;
     try {
-      await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions));
+      const saved = await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions));
+      if (saved.version > versionRef.current) {
+        versionRef.current = saved.version;
+        setState((s) => ({ ...s, version: saved.version }));
+      }
     } catch (e) {
       report(e);
     }
@@ -335,6 +285,127 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     },
     [apply],
   );
+
+  const urlsRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    urlsRef.current = urls;
+  }, [urls]);
+
+  /**
+   * Legge dal database progetto, clip e ultima versione del reel e li mostra.
+   * Il montaggio arrivato da un altro dispositivo sostituisce quello sullo schermo solo se è più recente
+   * e qui non ci sono modifiche ancora da salvare.
+   */
+  const pullRef = useRef<(cancelled: () => boolean) => Promise<void>>(async () => {});
+  const pull = async (cancelled: () => boolean) => {
+    try {
+      const p = await getOrCreateProject();
+      const [list, reel] = await Promise.all([listClips(p.id), latestReelVersion(p.id)]);
+      const known = urlsRef.current;
+      const paths = list.map((c) => c.thumbnail_path).filter((x): x is string => !!x);
+      const fresh = await signedUrls(paths.filter((x) => !known[x]));
+      if (cancelled()) return;
+      setProject(p);
+      setRows(list);
+      setUrls({ ...known, ...fresh });
+      const base = { excluded: list.filter((c) => c.excluded).map((c) => c.id), length: p.target_seconds };
+      const remote = reel?.version ?? 0;
+      const editing = !!pendingSave.current || !!saveTimer.current;
+      if (!loaded.current || (remote > versionRef.current && !editing)) {
+        const durations = new Map(
+          list.map((c) => [c.id, Number(c.duration_seconds) > 0 ? Number(c.duration_seconds) : 1]),
+        );
+        const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
+        versionRef.current = remote;
+        stateRef.current = { ...stateRef.current, ...base, segments, transitions, version: remote };
+        setState((s) => ({ ...s, ...base, segments, transitions, version: remote }));
+        // Annulla/Ripeti riguardano le modifiche fatte qui, non quelle arrivate da altri dispositivi.
+        if (loaded.current) {
+          history.current = { past: [], future: [], at: 0 };
+          setHistorySize({ past: 0, future: 0 });
+        }
+      } else {
+        setState((s) => ({ ...s, ...base }));
+      }
+      loaded.current = true;
+    } catch (e) {
+      if (!cancelled()) setError(sentence(friendlyError(e)));
+    }
+  };
+  useEffect(() => {
+    pullRef.current = pull;
+  });
+
+  // Caricamento iniziale.
+  useEffect(() => {
+    if (mode === "demo") {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          // Il vecchio formato salvava solo l'ordine delle clip.
+          if (Array.isArray(saved.order) && !saved.segments)
+            saved.segments = (saved.order as string[]).map((id) =>
+              wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
+            );
+          delete saved.order;
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
+          setState({ ...demoInitial, ...saved });
+          versionRef.current = saved.version ?? demoInitial.version;
+        }
+      } catch {
+        /* stato salvato non valido: si riparte dai valori iniziali */
+      }
+      loaded.current = true;
+      return;
+    }
+    let cancelled = false;
+    void pullRef
+      .current(() => cancelled)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
+
+  // Sincronizzazione tra dispositivi: le modifiche fatte altrove (computer, telefono) arrivano in tempo reale.
+  const projectId = project?.id;
+  useEffect(() => {
+    const supabase = mode === "live" && projectId ? getBrowserSupabase() : null;
+    if (!supabase || !projectId) return;
+    let timer: number | undefined;
+    const soon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void pullRef.current(() => false), 250);
+    };
+    const filter = `project_id=eq.${projectId}`;
+    const ch = supabase
+      .channel(`reel:${projectId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "clips", filter }, soon)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "reel_versions", filter }, ({ new: row }) => {
+        // Le versioni salvate da questo dispositivo sono già sullo schermo.
+        if ((row as { version?: number }).version! > versionRef.current) soon();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "projects", filter: `id=eq.${projectId}` }, soon)
+      .subscribe((status) => {
+        // Alla (ri)connessione si recupera quello che è cambiato nel frattempo.
+        if (status === "SUBSCRIBED") soon();
+      });
+    // I telefoni sospendono la connessione quando l'app va in secondo piano: al ritorno si aggiorna.
+    const onVisible = () => document.visibilityState === "visible" && soon();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", soon);
+    window.addEventListener("focus", soon);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", soon);
+      window.removeEventListener("focus", soon);
+      void supabase.removeChannel(ch);
+    };
+  }, [mode, projectId]);
 
   // URL firmato della traccia musicale.
   const musicPath = project?.music_path ?? null;
