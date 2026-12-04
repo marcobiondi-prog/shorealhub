@@ -1,3 +1,4 @@
+import { OfflineBanner } from "@/components/pwa";
 import { Suspense } from "react";
 import { MobileNav, Sidebar } from "@/components/sidebar";
 import { MeProvider } from "@/lib/me";
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={<div className="bg-nav h-14 md:hidden" />}>
               <MobileNav />
             </Suspense>
+            <OfflineBanner />
             {children}
           </div>
         </div>

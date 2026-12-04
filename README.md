@@ -9,7 +9,7 @@ Con Supabase configurato tutto è reale: login con email (e con Google, se il pr
 ## Supabase
 
 1. Applica le migrazioni di `supabase/migrations/` in ordine (SQL Editor oppure `npx supabase db push`). Creano profili, progetti, clip, versioni del reel, canali, messaggi, note, reel pubblicati e voti, tutti con Row Level Security, il bucket privato `clips` e quello pubblico `showcase`.
-2. Copia `.env.example` in `.env.local` e inserisci URL e chiave *publishable* (Project Settings → API Keys).
+2. Copia `.env.example` in `.env.local` e inserisci URL e chiave _publishable_ (Project Settings → API Keys).
 3. In Authentication → URL Configuration aggiungi `http://localhost:3000/auth/callback` (e l'URL di produzione) tra i Redirect URL.
 4. Accesso con Google (facoltativo): in Google Cloud Console crea un client OAuth "Applicazione web" con URI di reindirizzamento `https://<ref>.supabase.co/auth/v1/callback`, poi inserisci ID client e segreto in Authentication → Sign In / Providers → Google. Il pulsante "Accedi con Google" compare da solo quando il provider è attivo.
 
@@ -27,39 +27,51 @@ Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`)
 
 ## Schermate
 
-| Percorso | Contenuto |
-| --- | --- |
-| `/` | Panoramica: clip, ultimo reel, posizione in classifica |
-| `/generatore` | Clip con punteggio AI, filtri, durata del reel, "Genera reel" |
-| `/player` | Riproduce il reel generato: i video caricati, uno dopo l'altro (simulato in modalità demo) |
-| `/editor` | Montaggio in stile Premiere: monitor del programma, timeline con traccia video e audio, lama e divisione al cursore, rifilo dei bordi, eliminazione con chiusura, duplica, velocità, volume, colore, transizioni, titoli, musica, annulla/ripeti e scorciatoie da tastiera (vedi sotto) |
-| `/esporta` | Esporta il reel in un file MP4 (H.264) con titoli e musica, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev); poi pubblicalo in classifica o condividi il file |
-| `/classifica` | Reel pubblicati, voti della settimana o di sempre, per categoria |
-| `/discussioni` | Canali testuali in tempo reale, like, reel allegati, messaggi vocali (fino a 2 minuti), stanze vocali |
-| `/coworking` | Lavagna condivisa: note e testi, spostamento e cursori in tempo reale |
-| `/abbonamento` | Piani Studente, Pro, Studio (gratuiti durante il lancio) |
-| `/profilo` | Nome, ruolo, città e contatti, usati anche nei titoli del reel |
+| Percorso       | Contenuto                                                                                                                                                                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | Panoramica: clip, ultimo reel, posizione in classifica                                                                                                                                                                                                                                  |
+| `/generatore`  | Clip con punteggio AI, filtri, durata del reel, "Genera reel"                                                                                                                                                                                                                           |
+| `/player`      | Riproduce il reel generato: i video caricati, uno dopo l'altro (simulato in modalità demo)                                                                                                                                                                                              |
+| `/editor`      | Montaggio in stile Premiere: monitor del programma, timeline con traccia video e audio, lama e divisione al cursore, rifilo dei bordi, eliminazione con chiusura, duplica, velocità, volume, colore, transizioni, titoli, musica, annulla/ripeti e scorciatoie da tastiera (vedi sotto) |
+| `/esporta`     | Esporta il reel in un file MP4 (H.264) con titoli e musica, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev); poi pubblicalo in classifica o condividi il file                                                                                                    |
+| `/classifica`  | Reel pubblicati, voti della settimana o di sempre, per categoria                                                                                                                                                                                                                        |
+| `/discussioni` | Canali testuali in tempo reale, like, reel allegati, messaggi vocali (fino a 2 minuti), stanze vocali                                                                                                                                                                                   |
+| `/coworking`   | Lavagna condivisa: note e testi, spostamento e cursori in tempo reale                                                                                                                                                                                                                   |
+| `/abbonamento` | Piani Studente, Pro, Studio (gratuiti durante il lancio)                                                                                                                                                                                                                                |
+| `/profilo`     | Nome, ruolo, città e contatti, usati anche nei titoli del reel                                                                                                                                                                                                                          |
 
 ## Scorciatoie dell'Editor
 
-| Tasto | Azione |
-| --- | --- |
-| Spazio | Riproduci / pausa |
-| J · K · L | Indietro · stop · avanti (premi di nuovo per andare più veloce) |
-| ← → (Maiusc: 1 s) | Fotogramma precedente / successivo |
-| ↑ ↓ | Punto di montaggio precedente / successivo |
-| Home · Fine | Inizio · fine del reel |
-| V · C | Strumento Selezione · Lama |
-| Ctrl+K | Dividi la clip al cursore |
-| Q · W | Rifila l'inizio / la fine della clip fino al cursore |
-| Canc | Elimina la clip e chiudi lo spazio |
-| Ctrl+D | Dissolvenza in uscita sulla clip selezionata |
-| Alt+← → | Sposta la clip selezionata |
-| Ctrl+Z · Ctrl+Maiusc+Z / Ctrl+Y | Annulla · ripeti |
-| + − \\ | Zoom avanti · indietro · adatta |
-| S | Aggancio on/off |
+| Tasto                           | Azione                                                          |
+| ------------------------------- | --------------------------------------------------------------- |
+| Spazio                          | Riproduci / pausa                                               |
+| J · K · L                       | Indietro · stop · avanti (premi di nuovo per andare più veloce) |
+| ← → (Maiusc: 1 s)               | Fotogramma precedente / successivo                              |
+| ↑ ↓                             | Punto di montaggio precedente / successivo                      |
+| Home · Fine                     | Inizio · fine del reel                                          |
+| V · C                           | Strumento Selezione · Lama                                      |
+| Ctrl+K                          | Dividi la clip al cursore                                       |
+| Q · W                           | Rifila l'inizio / la fine della clip fino al cursore            |
+| Canc                            | Elimina la clip e chiudi lo spazio                              |
+| Ctrl+D                          | Dissolvenza in uscita sulla clip selezionata                    |
+| Alt+← →                         | Sposta la clip selezionata                                      |
+| Ctrl+Z · Ctrl+Maiusc+Z / Ctrl+Y | Annulla · ripeti                                                |
+| + − \\                          | Zoom avanti · indietro · adatta                                 |
+| S                               | Aggancio on/off                                                 |
 
 Ogni segmento della timeline ha attacco, stacco, velocità, volume e colore propri e la stessa clip può comparire più volte; tutto è salvato nella versione del reel e rispettato da Player ed esportazione.
+
+## Web app (PWA)
+
+Reelhub si installa come app su telefono e computer:
+
+- **Android / Chrome / Edge**: menu ☰ → "Installa l'app" (oppure l'icona di installazione nella barra dell'indirizzo).
+- **iPhone / iPad**: in Safari tocca Condividi → "Aggiungi alla schermata Home".
+
+Pezzi: `src/app/manifest.ts` (nome, colori, icone in `public/icons`), `public/sw.js` (service worker: mette in cache
+solo i file statici, mai pagine con dati personali; senza rete mostra `/offline`), `src/lib/pwa.ts` (registrazione e
+pulsante di installazione). Con `experimental.useOffline` le navigazioni senza rete restano in attesa e ripartono
+da sole; in alto compare un avviso. Quando si cambia la strategia di cache, aumentare `VERSION` in `public/sw.js`.
 
 ## Sviluppo
 
