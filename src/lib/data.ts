@@ -8,6 +8,10 @@ export type Clip = {
   seconds: number;
   /** Due colori per la miniatura segnaposto. */
   colors: [string, string];
+  /** URL temporaneo della miniatura (solo clip caricate). */
+  thumbUrl?: string;
+  /** Percorso del file nel bucket (solo clip caricate). */
+  storagePath?: string;
 };
 
 export const clips: Clip[] = [
@@ -21,14 +25,16 @@ export const clips: Clip[] = [
   { id: "c8", name: "Test luce studio", tags: "Prova · statico", score: 42, seconds: 5, colors: ["#2a2a2e", "#5e5e66"] },
 ];
 
-export const thumb = (c: { colors: [string, string] }) =>
-  `linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})`;
+export const thumb = (c: { colors: [string, string]; thumbUrl?: string }) =>
+  c.thumbUrl
+    ? `center / cover no-repeat url("${c.thumbUrl}"), linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})`
+    : `linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})`;
 
+// Pesi del punteggio: devono restare allineati a SCORE_WEIGHTS in src/lib/analysis.ts.
 export const weights = [
-  { id: "quality", label: "Qualità tecnica", value: 35 },
-  { id: "motion", label: "Movimento ed energia", value: 25 },
-  { id: "faces", label: "Volti ed emozione", value: 25 },
-  { id: "variety", label: "Varietà tra progetti", value: 15 },
+  { id: "quality", label: "Qualità tecnica", value: 50 },
+  { id: "motion", label: "Movimento ed energia", value: 30 },
+  { id: "variety", label: "Varietà tra le clip", value: 20 },
 ] as const;
 
 export type Plan = {

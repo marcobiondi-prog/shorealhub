@@ -1,7 +1,20 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { clips, type Clip } from "./data";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { clips as demoClips, type Clip } from "./data";
+import { isSupabaseConfigured } from "./supabase/env";
+import {
+  deleteClip,
+  getOrCreateProject,
+  latestReelVersion,
+  listClips,
+  saveReelVersion,
+  setClipExcluded,
+  signedUrls,
+  updateProjectLength,
+  uploadClip,
+} from "./supabase/clips";
+import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -15,19 +28,28 @@ type ReelState = {
 };
 
 type ReelContext = ReelState & {
+  /** "demo" con i dati di esempio, "live" con le clip dell'utente su Supabase. */
+  mode: "demo" | "live";
+  loading: boolean;
+  projectName: string;
   allClips: Clip[];
   selected: Clip[];
   reel: Clip[];
+  uploading: number;
+  error: string | null;
   toggleClip: (id: string) => void;
   setLength: (l: ReelLength) => void;
-  generate: () => void;
+  /** Genera una nuova versione; in modalità live si risolve quando è salvata. */
+  generate: () => Promise<void>;
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
+  uploadFiles: (files: File[]) => Promise<void>;
+  deleteClipForever: (id: string) => Promise<void>;
 };
 
 const STORAGE_KEY = "reelhub.reel.v1";
 
-const initial: ReelState = {
+const demoInitial: ReelState = {
   excluded: ["c7", "c8"],
   length: 60,
   order: ["c1", "c2", "c3", "c5", "c6", "c4"],
@@ -49,58 +71,183 @@ export function pickClips(pool: Clip[], length: number): string[] {
   return out;
 }
 
+const statusTag: Record<ClipRow["status"], string> = {
+  uploaded: "in attesa di analisi",
+  analyzing: "analisi in corso",
+  ready: "",
+  failed: "analisi non riuscita",
+};
+
+function toClip(row: ClipRow, urls: Record<string, string>): Clip {
+  const palette = row.palette.length >= 2 ? row.palette : ["#3a3c42", "#5c6478"];
+  const tags = [...row.tags, statusTag[row.status]].filter(Boolean).join(" · ");
+  return {
+    id: row.id,
+    name: row.name,
+    tags: tags || "Clip caricata",
+    score: row.score ?? 0,
+    seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
+    colors: [palette[0], palette[1]],
+    thumbUrl: row.thumbnail_path ? urls[row.thumbnail_path] : undefined,
+    storagePath: row.storage_path,
+  };
+}
+
 export function ReelProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<ReelState>(initial);
-  const [loaded, setLoaded] = useState(false);
+  const mode = isSupabaseConfigured ? "live" : "demo";
+  const [state, setState] = useState<ReelState>(
+    mode === "demo" ? demoInitial : { excluded: [], length: 60, order: [], version: 0 },
+  );
+  const [rows, setRows] = useState<ClipRow[]>([]);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [project, setProject] = useState<ProjectRow | null>(null);
+  const [loading, setLoading] = useState(mode === "live");
+  const [uploading, setUploading] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const loaded = useRef(false);
 
+  // Caricamento iniziale.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-      if (raw) setState({ ...initial, ...JSON.parse(raw) });
-    } catch {
-      /* stato salvato non valido: si riparte dai valori iniziali */
+    if (mode === "demo") {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
+        if (raw) setState({ ...demoInitial, ...JSON.parse(raw) });
+      } catch {
+        /* stato salvato non valido: si riparte dai valori iniziali */
+      }
+      loaded.current = true;
+      return;
     }
-    setLoaded(true);
-  }, []);
+    let cancelled = false;
+    (async () => {
+      try {
+        const p = await getOrCreateProject();
+        const [list, reel] = await Promise.all([listClips(p.id), latestReelVersion(p.id)]);
+        const thumbs = await signedUrls(list.map((c) => c.thumbnail_path).filter((x): x is string => !!x));
+        if (cancelled) return;
+        setProject(p);
+        setRows(list);
+        setUrls(thumbs);
+        setState({
+          excluded: list.filter((c) => c.excluded).map((c) => c.id),
+          length: p.target_seconds,
+          order: reel?.timeline.map((e) => e.clip_id) ?? [],
+          version: reel?.version ?? 0,
+        });
+      } catch (e) {
+        if (!cancelled) setError((e as Error).message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
+  // In modalità demo lo stato vive nel localStorage.
   useEffect(() => {
-    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, loaded]);
+    if (mode === "demo" && loaded.current) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }, [state, mode]);
+
+  const allClips = useMemo(() => (mode === "demo" ? demoClips : rows.map((r) => toClip(r, urls))), [mode, rows, urls]);
+
+  const report = useCallback((e: unknown) => setError((e as Error).message ?? String(e)), []);
+
+  const saveOrder = useCallback(
+    async (order: string[], version: number) => {
+      if (mode !== "live" || !project) return;
+      const byId = new Map(allClips.map((c) => [c.id, c]));
+      const timeline: TimelineEntry[] = order.map((id) => ({
+        clip_id: id,
+        in: 0,
+        out: byId.get(id)?.seconds ?? 0,
+        transition: "taglio",
+      }));
+      try {
+        await saveReelVersion(project.id, version, timeline);
+      } catch (e) {
+        report(e);
+      }
+    },
+    [mode, project, allClips, report],
+  );
 
   const value = useMemo<ReelContext>(() => {
-    const byId = new Map(clips.map((c) => [c.id, c]));
-    const selected = clips.filter((c) => !state.excluded.includes(c.id));
+    const byId = new Map(allClips.map((c) => [c.id, c]));
+    const selected = allClips.filter((c) => !state.excluded.includes(c.id));
     const reel = state.order.map((id) => byId.get(id)).filter((c): c is Clip => !!c);
+
+    const editOrder = (order: string[]) => {
+      const version = state.version + 1;
+      setState((s) => ({ ...s, order, version }));
+      return saveOrder(order, version);
+    };
+
     return {
       ...state,
-      allClips: clips,
+      mode,
+      loading,
+      projectName: project?.name ?? "Showreel 2026",
+      allClips,
       selected,
       reel,
-      toggleClip: (id) =>
+      uploading,
+      error,
+      toggleClip: (id) => {
+        const excluded = !state.excluded.includes(id);
         setState((s) => ({
           ...s,
-          excluded: s.excluded.includes(id) ? s.excluded.filter((x) => x !== id) : [...s.excluded, id],
-        })),
-      setLength: (length) => setState((s) => ({ ...s, length })),
-      generate: () =>
-        setState((s) => ({
-          ...s,
-          order: pickClips(clips.filter((c) => !s.excluded.includes(c.id)), s.length),
-          version: s.version + 1,
-        })),
-      removeFromReel: (id) => setState((s) => ({ ...s, order: s.order.filter((x) => x !== id) })),
-      moveInReel: (id, dir) =>
-        setState((s) => {
-          const i = s.order.indexOf(id);
-          const j = i + dir;
-          if (i < 0 || j < 0 || j >= s.order.length) return s;
-          const order = [...s.order];
-          [order[i], order[j]] = [order[j], order[i]];
-          return { ...s, order };
-        }),
+          excluded: excluded ? [...s.excluded, id] : s.excluded.filter((x) => x !== id),
+        }));
+        if (mode === "live") setClipExcluded(id, excluded).catch(report);
+      },
+      setLength: (length) => {
+        setState((s) => ({ ...s, length }));
+        if (mode === "live" && project) updateProjectLength(project.id, length).catch(report);
+      },
+      generate: () => editOrder(pickClips(selected, state.length)),
+      removeFromReel: (id) => void editOrder(state.order.filter((x) => x !== id)),
+      moveInReel: (id, dir) => {
+        const i = state.order.indexOf(id);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= state.order.length) return;
+        const order = [...state.order];
+        [order[i], order[j]] = [order[j], order[i]];
+        void editOrder(order);
+      },
+      uploadFiles: async (files) => {
+        if (mode !== "live" || !project) return;
+        setError(null);
+        setUploading(files.length);
+        let palettes = rows.map((r) => r.palette);
+        for (const file of files) {
+          try {
+            const row = await uploadClip(project, file, palettes);
+            palettes = [...palettes, row.palette];
+            const thumbs = row.thumbnail_path ? await signedUrls([row.thumbnail_path]) : {};
+            setRows((r) => [...r, row]);
+            setUrls((u) => ({ ...u, ...thumbs }));
+          } catch (e) {
+            setError(`${file.name}: ${(e as Error).message}`);
+          }
+          setUploading((n) => n - 1);
+        }
+      },
+      deleteClipForever: async (id) => {
+        const row = rows.find((r) => r.id === id);
+        if (!row) return;
+        try {
+          await deleteClip(row);
+          setRows((r) => r.filter((x) => x.id !== id));
+          setState((s) => ({ ...s, order: s.order.filter((x) => x !== id), excluded: s.excluded.filter((x) => x !== id) }));
+        } catch (e) {
+          report(e);
+        }
+      },
     };
-  }, [state]);
+  }, [state, mode, loading, project, allClips, uploading, error, rows, saveOrder, report]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -6,7 +6,7 @@ import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
 import { formatTime, pickClips, useReel, type ReelLength } from "@/lib/reel-store";
-import { useClipUpload } from "./upload";
+import { UploadButton } from "./upload";
 
 type Filter = "tutte" | "selezionate" | "escluse";
 
@@ -14,9 +14,10 @@ const scoreColor = (s: number) => (s >= 80 ? "bg-[#8de0a8]" : s >= 60 ? "bg-warn
 
 export function Generatore() {
   const router = useRouter();
-  const { allClips, excluded, toggleClip, length, setLength, selected, generate } = useReel();
+  const { allClips, excluded, toggleClip, length, setLength, selected, generate, mode, loading, error, projectName } =
+    useReel();
   const [filter, setFilter] = useState<Filter>("tutte");
-  const upload = useClipUpload();
+  const [generating, setGenerating] = useState(false);
 
   const visible = allClips.filter((c) => {
     const isSel = !excluded.includes(c.id);
@@ -29,21 +30,26 @@ export function Generatore() {
 
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
-      <PageTitle eyebrow="Progetto · Showreel 2026" title="Generatore">
-        {upload.button}
+      <PageTitle eyebrow={`Progetto · ${projectName}`} title="Generatore">
+        <UploadButton />
         <Button
           variant="primary"
-          disabled={selected.length === 0}
-          onClick={() => {
-            generate();
+          disabled={selected.length === 0 || generating}
+          onClick={async () => {
+            setGenerating(true);
+            await generate();
             router.push("/player");
           }}
         >
-          <IconSparkle size={16} /> Genera reel
+          <IconSparkle size={16} /> {generating ? "Generazione…" : "Genera reel"}
         </Button>
       </PageTitle>
 
-      {upload.panel}
+      {error && (
+        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-[#f5b2a6]">
+          {error}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-start gap-6">
         <section aria-label="Clip analizzate" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
@@ -65,6 +71,17 @@ export function Generatore() {
               ]}
             />
           </div>
+          {mode === "live" && !loading && allClips.length === 0 && (
+            <Card className="flex flex-col items-start gap-3 p-6">
+              <h2 className="text-lg font-semibold">Carica le tue prime clip</h2>
+              <p className="max-w-lg text-sm leading-relaxed text-muted">
+                Ogni video viene analizzato nel tuo browser: nitidezza, esposizione, movimento e colori diventano un
+                punteggio. Niente viene inviato a servizi esterni oltre al tuo spazio Reelhub.
+              </p>
+              <UploadButton variant="primary" />
+            </Card>
+          )}
+          {loading && <p className="text-sm text-faint">Caricamento delle clip…</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5">
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
@@ -131,7 +148,8 @@ export function Generatore() {
             <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">Cinematico · tagli sul beat</span>
           </div>
           <p className="text-xs leading-relaxed text-faint">
-            Il punteggio è un suggerimento: clicca una clip per includerla o escluderla prima di generare.
+            Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori. È un suggerimento:
+            clicca una clip per includerla o escluderla prima di generare.
           </p>
         </Card>
       </div>

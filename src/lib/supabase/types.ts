@@ -49,6 +49,8 @@ export type ClipRow = {
   score_breakdown: Record<string, number> | null;
   tags: string[];
   excluded: boolean;
+  thumbnail_path: string | null;
+  palette: string[];
   created_at: string;
 };
 
@@ -70,7 +72,17 @@ export type Database = {
       clips: Table<
         ClipRow,
         "project_id" | "name" | "storage_path",
-        "id" | "owner_id" | "duration_seconds" | "status" | "score" | "score_breakdown" | "tags" | "excluded" | "created_at"
+        | "id"
+        | "owner_id"
+        | "duration_seconds"
+        | "status"
+        | "score"
+        | "score_breakdown"
+        | "tags"
+        | "excluded"
+        | "thumbnail_path"
+        | "palette"
+        | "created_at"
       >;
       reel_versions: Table<
         ReelVersionRow,

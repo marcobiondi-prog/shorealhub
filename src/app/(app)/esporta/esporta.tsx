@@ -23,7 +23,7 @@ const socials = [
 type Quality = "720p" | "1080p" | "4K";
 
 export function Esporta() {
-  const { reel, version } = useReel();
+  const { reel, version, projectName } = useReel();
   const [format, setFormat] = useState(formats[0].id);
   const [quality, setQuality] = useState<Quality>("1080p");
   const [publish, setPublish] = useState<Record<string, boolean>>({ youtube: true, vimeo: true });
@@ -42,7 +42,7 @@ export function Esporta() {
 
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
-      <PageTitle eyebrow={`Showreel 2026 · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
+      <PageTitle eyebrow={`${projectName} · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
           <section className="flex flex-col gap-3">
