@@ -95,6 +95,11 @@
 }
 
 @layer base {
+  /* Niente "trascina giù per ricaricare" sui telefoni. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
   html {
     color-scheme: dark;
   }
