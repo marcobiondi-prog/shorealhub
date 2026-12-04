@@ -5,18 +5,21 @@ import { Button, ButtonLink, Card, PageTitle, Segmented } from "@/components/ui"
 import { IconArrowLeft, IconArrowRight, IconTrash } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
-
-type Transition = "taglio" | "dissolvenza" | "whip";
+import { reelTimes, TRANSITIONS, type Transition } from "@/lib/transitions";
 
 export function Editor() {
-  const { reel, version, removeFromReel, moveInReel, projectName } = useReel();
+  const { reel, version, removeFromReel, moveInReel, projectName, transitions, setTransition } = useReel();
   const [selId, setSelId] = useState<string | null>(null);
-  const [transitions, setTransitions] = useState<Record<string, Transition>>({});
 
   const sel = reel.find((c) => c.id === selId) ?? reel[0];
-  const total = reel.reduce((t, c) => t + c.seconds, 0);
+  const times = reelTimes(
+    reel.map((c) => c.seconds),
+    reel.map((c) => transitions[c.id] ?? "taglio"),
+  );
+  const total = Math.round(times.total);
   const selIndex = sel ? reel.indexOf(sel) : -1;
-  const start = reel.slice(0, selIndex).reduce((t, c) => t + c.seconds, 0);
+  const start = Math.round(times.starts[selIndex] ?? 0);
+  const isLast = selIndex === reel.length - 1;
   const ticks = Array.from({ length: 7 }, (_, i) => formatTime(Math.round((total * i) / 6)));
 
   return (
@@ -63,16 +66,16 @@ export function Editor() {
               </dl>
               <div className="flex flex-col gap-2">
                 <span className="text-xs text-muted">Transizione in uscita</span>
-                <Segmented<Transition>
-                  label="Transizione"
-                  value={transitions[sel.id] ?? "taglio"}
-                  onChange={(t) => setTransitions((s) => ({ ...s, [sel.id]: t }))}
-                  options={[
-                    { value: "taglio", label: "Taglio" },
-                    { value: "dissolvenza", label: "Dissolvenza" },
-                    { value: "whip", label: "Whip" },
-                  ]}
-                />
+                {isLast ? (
+                  <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
+                ) : (
+                  <Segmented<Transition>
+                    label="Transizione"
+                    value={transitions[sel.id] ?? "taglio"}
+                    onChange={(t) => setTransition(sel.id, t)}
+                    options={TRANSITIONS}
+                  />
+                )}
               </div>
               <div className="flex gap-2">
                 <Button className="flex-1" disabled={selIndex === 0} onClick={() => moveInReel(sel.id, -1)}>
@@ -111,19 +114,27 @@ export function Editor() {
               <div className="flex items-center gap-3">
                 <span className="w-[76px] shrink-0 text-xs font-medium text-muted">Video</span>
                 <div className="flex h-14 flex-1 gap-[3px]">
-                  {reel.map((c) => (
+                  {reel.map((c, i) => (
                     <button
                       key={c.id}
                       type="button"
                       aria-pressed={c.id === sel.id}
                       aria-label={c.name}
                       onClick={() => setSelId(c.id)}
-                      className={`min-w-0 truncate rounded-lg border-2 px-2 text-left text-[11px] font-bold ${
+                      className={`relative min-w-0 truncate rounded-lg border-2 px-2 text-left text-[11px] font-bold ${
                         c.id === sel.id ? "border-white" : "border-transparent"
                       }`}
                       style={{ flex: c.seconds, background: thumb(c) }}
                     >
                       {c.name.split(" ")[0]}
+                      {i < reel.length - 1 && transitions[c.id] && (
+                        <span
+                          title={`Transizione: ${transitions[c.id]}`}
+                          className="absolute right-1 bottom-1 rounded bg-black/60 px-1 text-[10px] font-semibold"
+                        >
+                          {transitions[c.id] === "dissolvenza" ? "Dissolv." : "Whip"}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>

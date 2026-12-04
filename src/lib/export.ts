@@ -22,6 +22,7 @@ import {
   UrlSource,
   WebMOutputFormat,
 } from "mediabunny";
+import { overlaps, transitionFrame, type Transition } from "./transitions";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
 export type Quality = "720p" | "1080p" | "4K";
@@ -72,6 +73,8 @@ export type ExportResult = {
 
 export async function renderReel(opts: {
   urls: string[];
+  /** Transizione in uscita di ogni clip, nello stesso ordine di `urls`. */
+  transitions?: Transition[];
   aspect: AspectId;
   quality: Quality;
   onProgress?: (p: ExportProgress) => void;
@@ -102,7 +105,19 @@ export async function renderReel(opts: {
         };
       }),
     );
-    const totalFrames = clips.reduce((t, c) => t + c.frames, 0);
+    // Le transizioni sovrappongono la fine di una clip all'inizio della successiva.
+    const kinds = clips.map((_, i) => opts.transitions?.[i] ?? "taglio");
+    const overlapFrames = overlaps(
+      clips.map((c) => c.frames / FPS),
+      kinds,
+    ).map((o) => Math.floor(o * FPS));
+    const offsets: number[] = [];
+    let cursor = 0;
+    clips.forEach((c, i) => {
+      offsets.push(cursor);
+      cursor += c.frames - overlapFrames[i];
+    });
+    const totalFrames = cursor;
 
     // H.264 in MP4 dove possibile (massima compatibilità), altrimenti VP9 in WebM.
     const videoCodec = await getFirstEncodableVideoCodec(
@@ -142,59 +157,126 @@ export async function renderReel(opts: {
     if (audioSource) output.addAudioTrack(audioSource);
     await output.start();
 
-    let done = 0;
-    for (const [k, clip] of clips.entries()) {
-      const seconds = clip.frames / FPS;
+    const abortIfNeeded = () => {
+      if (signal?.aborted)
+        throw new DOMException("Esportazione annullata", "AbortError");
+    };
 
-      // L'audio della clip va prima del video, così il muxer può scrivere i dati man mano.
-      if (audioSource) {
-        const length = Math.round(seconds * SAMPLE_RATE);
-        const mix = new OfflineAudioContext(2, length, SAMPLE_RATE);
-        if (clip.audio) {
-          for await (const { buffer, timestamp } of new AudioBufferSink(
-            clip.audio,
-          ).buffers(clip.start, clip.start + seconds)) {
-            const node = mix.createBufferSource();
-            node.buffer = buffer;
-            node.connect(mix.destination);
-            const at = timestamp - clip.start;
-            if (at >= 0) node.start(at);
-            else node.start(0, -at);
-          }
-        }
-        await audioSource.add(await mix.startRendering());
-      }
-
-      const sink = new CanvasSink(clip.video, {
-        width,
-        height,
-        fit: "cover",
-        poolSize: 2,
-      });
-      const times = Array.from(
-        { length: clip.frames },
-        (_, i) => clip.start + i / FPS,
+    // Audio: un unico mix dell'intero reel, con dissolvenza incrociata dove le clip si sovrappongono.
+    if (audioSource) {
+      const mix = new OfflineAudioContext(
+        2,
+        Math.round((totalFrames / FPS) * SAMPLE_RATE),
+        SAMPLE_RATE,
       );
-      let i = 0;
-      for await (const frame of sink.canvasesAtTimestamps(times)) {
-        if (signal?.aborted)
-          throw new DOMException("Esportazione annullata", "AbortError");
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, width, height);
-        if (frame) ctx.drawImage(frame.canvas, 0, 0, width, height);
-        await videoSource.add((done + i) / FPS, 1 / FPS);
-        i++;
-        if (i % 5 === 0)
-          onProgress?.({
-            phase: "rendering",
-            ratio: (done + i) / totalFrames,
-            clip: k,
-          });
+      for (const [k, clip] of clips.entries()) {
+        if (!clip.audio) continue;
+        abortIfNeeded();
+        const at = offsets[k] / FPS;
+        const seconds = clip.frames / FPS;
+        const gain = mix.createGain();
+        gain.connect(mix.destination);
+        const fadeIn = k > 0 ? overlapFrames[k - 1] / FPS : 0;
+        const fadeOut = overlapFrames[k] / FPS;
+        gain.gain.setValueAtTime(fadeIn ? 0 : 1, at);
+        if (fadeIn) gain.gain.linearRampToValueAtTime(1, at + fadeIn);
+        if (fadeOut) {
+          gain.gain.setValueAtTime(1, at + seconds - fadeOut);
+          gain.gain.linearRampToValueAtTime(0, at + seconds);
+        }
+        for await (const { buffer, timestamp } of new AudioBufferSink(
+          clip.audio,
+        ).buffers(clip.start, clip.start + seconds)) {
+          const node = mix.createBufferSource();
+          node.buffer = buffer;
+          node.connect(gain);
+          const rel = timestamp - clip.start;
+          if (rel >= 0) node.start(at + rel);
+          else node.start(at, -rel);
+          node.stop(at + seconds);
+        }
       }
+      await audioSource.add(await mix.startRendering());
+    }
+
+    // Video: fotogramma per fotogramma; durante una transizione si disegnano due clip insieme.
+    type Reader = {
+      it: AsyncIterator<{ canvas: HTMLCanvasElement | OffscreenCanvas } | null>;
+      last: CanvasImageSource | null;
+    };
+    const readers = new Map<number, Reader>();
+    const nextFrame = async (k: number) => {
+      let r = readers.get(k);
+      if (!r) {
+        const clip = clips[k];
+        const sink = new CanvasSink(clip.video, {
+          width,
+          height,
+          fit: "cover",
+          poolSize: 3,
+        });
+        const times = Array.from(
+          { length: clip.frames },
+          (_, i) => clip.start + i / FPS,
+        );
+        r = {
+          it: sink.canvasesAtTimestamps(times)[Symbol.asyncIterator](),
+          last: null,
+        };
+        readers.set(k, r);
+      }
+      const { value, done } = await r.it.next();
       // Se il decoder restituisce meno fotogrammi del previsto, si ripete l'ultimo per non perdere la sincronia.
-      for (; i < clip.frames; i++)
-        await videoSource.add((done + i) / FPS, 1 / FPS);
-      done += clip.frames;
+      if (!done && value) r.last = value.canvas;
+      return r.last;
+    };
+    const draw = (
+      img: CanvasImageSource | null,
+      x = 0,
+      alpha = 1,
+      blur = 0,
+    ) => {
+      if (!img) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (blur) ctx.filter = `blur(${blur}px)`;
+      ctx.drawImage(img, x * width, 0, width, height);
+      ctx.restore();
+    };
+
+    for (let n = 0; n < totalFrames; n++) {
+      abortIfNeeded();
+      const active = clips
+        .map((_, k) => k)
+        .filter((k) => n >= offsets[k] && n < offsets[k] + clips[k].frames);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, width, height);
+      if (active.length === 1) {
+        draw(await nextFrame(active[0]));
+      } else if (active.length >= 2) {
+        const [a, b] = active;
+        const p = (n - offsets[b] + 0.5) / overlapFrames[a];
+        const f = transitionFrame(kinds[a], p);
+        const blur = f.blur * width;
+        const imgA = await nextFrame(a);
+        const imgB = await nextFrame(b);
+        draw(imgA, f.outX, 1, blur);
+        draw(imgB, f.inX, f.inOpacity, blur);
+      }
+      // Le clip finite liberano il decoder.
+      for (const [k, r] of readers) {
+        if (n >= offsets[k] + clips[k].frames - 1) {
+          void r.it.return?.(undefined);
+          readers.delete(k);
+        }
+      }
+      await videoSource.add(n / FPS, 1 / FPS);
+      if (n % 5 === 0)
+        onProgress?.({
+          phase: "rendering",
+          ratio: n / totalFrames,
+          clip: active[active.length - 1] ?? 0,
+        });
     }
 
     onProgress?.({ phase: "finalizzazione", ratio: 1, clip: clips.length - 1 });

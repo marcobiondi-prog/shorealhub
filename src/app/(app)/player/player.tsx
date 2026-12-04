@@ -6,9 +6,10 @@ import { IconExpand, IconPause, IconPlay, IconVolume } from "@/components/icons"
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
+import { reelTimes, TRANSITION_SECONDS, transitionFrame } from "@/lib/transitions";
 
 export function Player() {
-  const { reel, version, projectName, mode } = useReel();
+  const { reel, version, projectName, mode, transitions } = useReel();
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -16,13 +17,21 @@ export function Player() {
   const [videoUrls, setVideoUrls] = useState<Record<string, string>>({});
   const [videoError, setVideoError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const nextRef = useRef<HTMLVideoElement>(null);
+  /** True quando il cambio di clip avviene da solo, alla fine di quella precedente. */
+  const autoAdvance = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const live = mode === "live";
 
-  const total = reel.reduce((t, c) => t + c.seconds, 0);
+  const times = reelTimes(
+    reel.map((c) => c.seconds),
+    reel.map((c) => transitions[c.id] ?? "taglio"),
+  );
+  const total = Math.round(times.total);
   const index = Math.min(cur, Math.max(reel.length - 1, 0));
   const clip = reel[index];
-  const start = reel.slice(0, index).reduce((t, c) => t + c.seconds, 0);
+  const start = times.starts[index] ?? 0;
+  const kind = clip ? (transitions[clip.id] ?? "taglio") : "taglio";
 
   const src = live && clip?.storagePath ? videoUrls[clip.storagePath] : undefined;
   const paths = live ? reel.map((c) => c.storagePath).filter((p): p is string => !!p) : [];
@@ -45,10 +54,53 @@ export function Player() {
     const v = videoRef.current;
     if (!v || !src) return;
     if (playing) v.play().catch(() => setPlaying(false));
-    else v.pause();
+    else {
+      v.pause();
+      nextRef.current?.pause();
+    }
   }, [playing, src]);
 
-  const goTo = (i: number) => {
+  // Se l'utente salta a una clip, si riparte dal suo inizio e senza effetti di transizione rimasti.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (!autoAdvance.current) v.currentTime = 0;
+    autoAdvance.current = false;
+    Object.assign(v.style, { transform: "", opacity: "", filter: "", visibility: "" });
+    v.volume = 1;
+  }, [index, src]);
+
+  // Transizioni: negli ultimi istanti della clip parte anche la successiva e le due si fondono.
+  useEffect(() => {
+    if (!live || !playing || kind === "taglio") return;
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const v = videoRef.current;
+      const n = nextRef.current;
+      if (!v || !n || !Number.isFinite(v.duration) || !Number.isFinite(n.duration)) return;
+      const d = Math.min(TRANSITION_SECONDS[kind], v.duration / 2, n.duration / 2);
+      const p = Math.min(1, Math.max(0, (v.currentTime - (v.duration - d)) / d));
+      if (p <= 0) return;
+      if (n.paused) n.play().catch(() => {});
+      const f = transitionFrame(kind, p);
+      const blur = f.blur * (stageRef.current?.clientWidth ?? 0);
+      Object.assign(v.style, { transform: `translateX(${f.outX * 100}%)`, filter: blur ? `blur(${blur}px)` : "" });
+      Object.assign(n.style, {
+        visibility: "visible",
+        opacity: String(f.inOpacity),
+        transform: `translateX(${f.inX * 100}%)`,
+        filter: blur ? `blur(${blur}px)` : "",
+      });
+      v.volume = 1 - p;
+      n.volume = p;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [live, playing, kind, index]);
+
+  const goTo = (i: number, auto = false) => {
+    autoAdvance.current = auto;
     setCur(i);
     setElapsed(0);
     setVideoError(null);
@@ -56,7 +108,7 @@ export function Player() {
 
   const onEnded = () => {
     // Alla fine del reel si torna alla prima clip, pronti a ripartire.
-    if (index + 1 < reel.length) goTo(index + 1);
+    if (index + 1 < reel.length) goTo(index + 1, true);
     else {
       setPlaying(false);
       goTo(0);
@@ -120,7 +172,7 @@ export function Player() {
           return (
             <video
               key={c.id}
-              ref={current ? videoRef : undefined}
+              ref={current ? videoRef : nextRef}
               src={url}
               poster={c.thumbUrl}
               muted={muted}
@@ -171,7 +223,7 @@ export function Player() {
           </div>
           <div className="flex items-center justify-between text-[13px]">
             <span className="font-medium tabular-nums">
-              {formatTime(Math.floor(start + Math.min(elapsed, clip.seconds)))} / {formatTime(total)}
+              {formatTime(Math.min(total, Math.floor(start + Math.min(elapsed, clip.seconds))))} / {formatTime(total)}
             </span>
             <div className="flex gap-1.5">
               <button
