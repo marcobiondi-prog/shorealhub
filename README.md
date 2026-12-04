@@ -32,13 +32,34 @@ Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`)
 | `/` | Panoramica: clip, ultimo reel, posizione in classifica |
 | `/generatore` | Clip con punteggio AI, filtri, durata del reel, "Genera reel" |
 | `/player` | Riproduce il reel generato: i video caricati, uno dopo l'altro (simulato in modalità demo) |
-| `/editor` | Timeline, ordine delle clip, transizioni, titoli di apertura e chiusura, musica |
+| `/editor` | Montaggio in stile Premiere: monitor del programma, timeline con traccia video e audio, lama e divisione al cursore, rifilo dei bordi, eliminazione con chiusura, duplica, velocità, volume, colore, transizioni, titoli, musica, annulla/ripeti e scorciatoie da tastiera (vedi sotto) |
 | `/esporta` | Esporta il reel in un file MP4 (H.264) con titoli e musica, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev); poi pubblicalo in classifica o condividi il file |
 | `/classifica` | Reel pubblicati, voti della settimana o di sempre, per categoria |
 | `/discussioni` | Canali testuali in tempo reale, like, reel allegati, messaggi vocali (fino a 2 minuti), stanze vocali |
 | `/coworking` | Lavagna condivisa: note e testi, spostamento e cursori in tempo reale |
 | `/abbonamento` | Piani Studente, Pro, Studio (gratuiti durante il lancio) |
 | `/profilo` | Nome, ruolo, città e contatti, usati anche nei titoli del reel |
+
+## Scorciatoie dell'Editor
+
+| Tasto | Azione |
+| --- | --- |
+| Spazio | Riproduci / pausa |
+| J · K · L | Indietro · stop · avanti (premi di nuovo per andare più veloce) |
+| ← → (Maiusc: 1 s) | Fotogramma precedente / successivo |
+| ↑ ↓ | Punto di montaggio precedente / successivo |
+| Home · Fine | Inizio · fine del reel |
+| V · C | Strumento Selezione · Lama |
+| Ctrl+K | Dividi la clip al cursore |
+| Q · W | Rifila l'inizio / la fine della clip fino al cursore |
+| Canc | Elimina la clip e chiudi lo spazio |
+| Ctrl+D | Dissolvenza in uscita sulla clip selezionata |
+| Alt+← → | Sposta la clip selezionata |
+| Ctrl+Z · Ctrl+Maiusc+Z / Ctrl+Y | Annulla · ripeti |
+| + − \\ | Zoom avanti · indietro · adatta |
+| S | Aggancio on/off |
+
+Ogni segmento della timeline ha attacco, stacco, velocità, volume e colore propri e la stessa clip può comparire più volte; tutto è salvato nella versione del reel e rispettato da Player ed esportazione.
 
 ## Sviluppo
 

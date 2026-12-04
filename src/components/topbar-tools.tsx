@@ -24,6 +24,8 @@ export function TopbarTools() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Una pagina (es. il montaggio, dove Ctrl+K divide la clip) può riservarsi la scorciatoia.
+      if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         input.current?.focus();
