@@ -378,7 +378,7 @@ export function MobileNav() {
               <div className="flex min-h-0 flex-1">
                 <nav
                   aria-label="Sezioni"
-                  className="relative z-10 flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 shadow-[8px_0_24px_rgb(0_0_0/0.65)] pt-[env(safe-area-inset-top)] pb-4"
+                  className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 pt-[env(safe-area-inset-top)] pb-4"
                 >
                   <button
                     type="button"
@@ -424,7 +424,7 @@ export function MobileNav() {
                 </nav>
                 <section
                   aria-label={active.label}
-                  className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 pt-[env(safe-area-inset-top)] pb-4"
+                  className="bg-nav relative z-10 flex min-w-0 shadow-[-8px_0_24px_rgb(0_0_0/0.65)] flex-1 flex-col overflow-y-auto px-5 pt-[env(safe-area-inset-top)] pb-4"
                 >
                   <div className="flex h-16 shrink-0 items-center gap-2">
                     <button
