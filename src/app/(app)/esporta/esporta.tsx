@@ -1,14 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
+import {
+  outputSize,
+  renderReel,
+  type AspectId,
+  type ExportProgress,
+  type Quality,
+} from "@/lib/export";
+import { signedUrls } from "@/lib/supabase/clips";
 
-const formats = [
+const formats: {
+  id: AspectId;
+  label: string;
+  hint: string;
+  w: number;
+  h: number;
+}[] = [
   { id: "16:9", label: "Orizzontale", hint: "16:9 · portfolio", w: 56, h: 32 },
-  { id: "9:16", label: "Verticale", hint: "9:16 · Reels, TikTok", w: 22, h: 40 },
+  {
+    id: "9:16",
+    label: "Verticale",
+    hint: "9:16 · Reels, TikTok",
+    w: 22,
+    h: 40,
+  },
   { id: "1:1", label: "Quadrato", hint: "1:1 · feed", w: 36, h: 36 },
   { id: "2.39:1", label: "Cinema", hint: "2.39:1 · festival", w: 60, h: 25 },
 ];
@@ -20,29 +40,104 @@ const socials = [
   { id: "linkedin", name: "LinkedIn", account: "Giulia Rinaldi" },
 ];
 
-type Quality = "720p" | "1080p" | "4K";
+type Done = { url: string; name: string; size: number; info: string };
+
+const phaseLabel: Record<ExportProgress["phase"], string> = {
+  preparazione: "Preparazione delle clip",
+  rendering: "Rendering",
+  finalizzazione: "Scrittura del file",
+};
 
 export function Esporta() {
-  const { reel, version, projectName } = useReel();
-  const [format, setFormat] = useState(formats[0].id);
+  const { reel, version, projectName, mode } = useReel();
+  const live = mode === "live";
+  const [format, setFormat] = useState<AspectId>(formats[0].id);
   const [quality, setQuality] = useState<Quality>("1080p");
-  const [publish, setPublish] = useState<Record<string, boolean>>({ youtube: true, vimeo: true });
+  const [publish, setPublish] = useState<Record<string, boolean>>({
+    youtube: true,
+    vimeo: true,
+  });
   const [progress, setProgress] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [phase, setPhase] = useState<ExportProgress | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const running = progress !== null && progress < 100;
 
+  // Il file esportato resta in memoria finché la pagina è aperta.
+  useEffect(() => () => void (done && URL.revokeObjectURL(done.url)), [done]);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const fileName = `${projectName}-v${version}`
+    .normalize("NFKD")
+    .replace(/[^\w.-]+/g, "_");
+
+  const exportLive = async () => {
+    const paths = reel
+      .map((c) => c.storagePath)
+      .filter((p): p is string => !!p);
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setError(null);
+    setDone(null);
+    setProgress(0);
+    try {
+      const urls = await signedUrls(paths);
+      const result = await renderReel({
+        urls: paths.map((p) => urls[p]).filter(Boolean),
+        aspect: format,
+        quality,
+        signal: ctrl.signal,
+        onProgress: (p) => {
+          setPhase(p);
+          setProgress(Math.min(99, Math.round(p.ratio * 100)));
+        },
+      });
+      const url = URL.createObjectURL(result.blob);
+      const name = `${fileName}.${result.extension.replace(/^\./, "")}`;
+      setDone({
+        url,
+        name,
+        size: result.blob.size,
+        info: `${result.width}×${result.height} · ${result.codec}`,
+      });
+      setProgress(100);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+    } catch (e) {
+      setProgress(null);
+      if ((e as Error).name !== "AbortError")
+        setError((e as Error).message || String(e));
+    } finally {
+      setPhase(null);
+      abort.current = null;
+    }
+  };
+
+  // In modalità demo l'esportazione è simulata.
   useEffect(() => {
-    if (progress === null || progress >= 100) return;
-    const t = setTimeout(() => setProgress((p) => Math.min(100, (p ?? 0) + 8)), 250);
+    if (live || progress === null || progress >= 100) return;
+    const t = setTimeout(
+      () => setProgress((p) => Math.min(100, (p ?? 0) + 8)),
+      250,
+    );
     return () => clearTimeout(t);
-  }, [progress]);
+  }, [live, progress]);
 
   const total = reel.reduce((t, c) => t + c.seconds, 0);
   const fmt = formats.find((f) => f.id === format)!;
+  const size = outputSize(format, quality);
   const on = socials.filter((s) => publish[s.id]).map((s) => s.name);
 
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
-      <PageTitle eyebrow={`${projectName} · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
+      <PageTitle
+        eyebrow={`${projectName} · v${version} · ${formatTime(total)}`}
+        title="Esporta e pubblica"
+      />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
           <section className="flex flex-col gap-3">
@@ -84,7 +179,10 @@ export function Esporta() {
             {quality === "4K" && (
               <p className="text-[13px] text-[#f2c99a]">
                 Il 4K è incluso nel piano Pro.{" "}
-                <Link href="/abbonamento" className="text-accent-soft underline">
+                <Link
+                  href="/abbonamento"
+                  className="text-accent-soft underline"
+                >
                   Vedi i piani
                 </Link>
               </p>
@@ -92,6 +190,12 @@ export function Esporta() {
           </section>
           <section className="flex flex-col gap-3">
             <h2 className="text-base font-semibold">Pubblica su</h2>
+            {live && (
+              <p className="text-[13px] text-muted">
+                Il collegamento ai social non è ancora attivo: per ora scarica
+                il file e caricalo tu.
+              </p>
+            )}
             {socials.map((s) => (
               <label
                 key={s.id}
@@ -103,8 +207,11 @@ export function Esporta() {
                 </span>
                 <input
                   type="checkbox"
-                  checked={!!publish[s.id]}
-                  onChange={() => setPublish((p) => ({ ...p, [s.id]: !p[s.id] }))}
+                  checked={!live && !!publish[s.id]}
+                  disabled={live}
+                  onChange={() =>
+                    setPublish((p) => ({ ...p, [s.id]: !p[s.id] }))
+                  }
                   className="size-5 accent-accent-strong"
                 />
               </label>
@@ -113,7 +220,10 @@ export function Esporta() {
         </div>
 
         <Card className="flex min-w-0 max-w-[380px] flex-[1_1_320px] flex-col gap-4 p-5">
-          <div className="h-44 rounded-lg" style={{ background: reel[0] ? thumb(reel[0]) : undefined }} />
+          <div
+            className="h-44 rounded-lg"
+            style={{ background: reel[0] ? thumb(reel[0]) : undefined }}
+          />
           <h2 className="text-[17px] font-semibold">Riepilogo</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-faint">Formato</dt>
@@ -121,38 +231,83 @@ export function Esporta() {
               {fmt.label} {fmt.id}
             </dd>
             <dt className="text-faint">Qualità</dt>
-            <dd className="text-right font-medium">{quality}</dd>
+            <dd className="text-right font-medium">
+              {quality} · {size.width}×{size.height}
+            </dd>
             <dt className="text-faint">Watermark</dt>
             <dd className="text-right font-medium">No (Pro)</dd>
             <dt className="text-faint">Pubblicazione</dt>
-            <dd className="text-right font-medium">{on.length ? on.join(", ") : "Solo download"}</dd>
+            <dd className="text-right font-medium">
+              {!live && on.length ? on.join(", ") : "Solo download"}
+            </dd>
           </dl>
-          <Button
-            variant="primary"
-            disabled={progress !== null && progress < 100}
-            onClick={() => setProgress(0)}
-          >
-            {progress === null ? "Esporta MP4" : progress < 100 ? "Esportazione in corso…" : "Esporta di nuovo"}
-          </Button>
+          {running && live ? (
+            <Button variant="secondary" onClick={() => abort.current?.abort()}>
+              Annulla
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={reel.length === 0}
+              onClick={() => (live ? void exportLive() : setProgress(0))}
+            >
+              {progress === null ? "Esporta MP4" : "Esporta di nuovo"}
+            </Button>
+          )}
           {progress !== null && (
             <div className="flex flex-col gap-1.5" aria-live="polite">
               <div className="h-1.5 rounded-full bg-white/10">
-                <div className="h-1.5 rounded-full bg-success transition-[width]" style={{ width: `${progress}%` }} />
+                <div
+                  className="h-1.5 rounded-full bg-success transition-[width]"
+                  style={{ width: `${progress}%` }}
+                />
               </div>
               <span className="text-xs text-muted">
-                {progress < 100 ? `Rendering ${progress}%` : "Pronto: il file è nei download"}
+                {running
+                  ? `${phase ? phaseLabel[phase.phase] : "Rendering"} ${progress}%${
+                      phase?.phase === "rendering"
+                        ? ` · clip ${phase.clip + 1} di ${reel.length}`
+                        : ""
+                    }`
+                  : done
+                    ? `Pronto: ${done.info} · ${(done.size / 1048576).toFixed(1)} MB`
+                    : "Pronto: il file è nei download"}
               </span>
+              {running && live && (
+                <span className="text-xs text-faint">
+                  Tieni aperta questa pagina finché l&apos;esportazione non
+                  finisce.
+                </span>
+              )}
+              {done && (
+                <a
+                  href={done.url}
+                  download={done.name}
+                  className="text-xs font-semibold text-accent-soft underline"
+                >
+                  Scarica {done.name}
+                </a>
+              )}
             </div>
           )}
-          <Button
-            variant="ghost"
-            onClick={async () => {
-              await navigator.clipboard?.writeText(`${location.origin}/player`);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Link copiato" : "Copia link condivisibile"}
-          </Button>
+          {error && (
+            <p role="alert" className="text-[13px] text-danger">
+              Esportazione non riuscita: {error}
+            </p>
+          )}
+          {!live && (
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(
+                  `${location.origin}/player`,
+                );
+                setCopied(true);
+              }}
+            >
+              {copied ? "Link copiato" : "Copia link condivisibile"}
+            </Button>
+          )}
         </Card>
       </div>
     </main>
