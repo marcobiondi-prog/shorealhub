@@ -25,12 +25,36 @@ export function startPwa() {
     installed = true;
     notify();
   });
+  keepPortrait();
   // Nell'app installata (Android) blocca lo schermo in verticale; nel browser non è consentito e si ignora.
   const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
   if (standalone()) orientation?.lock?.("portrait").catch(() => {});
   if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
   }
+}
+
+/**
+ * Telefono in orizzontale: i browser non permettono di bloccare la rotazione, quindi la pagina viene
+ * ruotata in senso opposto (vedi globals.css) e resta verticale rispetto al telefono.
+ */
+function keepPortrait() {
+  const landscapePhone = window.matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)");
+  const apply = () => {
+    const root = document.documentElement;
+    const on = landscapePhone.matches;
+    root.classList.toggle("force-portrait", on);
+    if (!on) return root.removeAttribute("data-rot");
+    const type = screen.orientation?.type ?? "";
+    const angle = screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 90;
+    // landscape-primary (telefono ruotato a sinistra): si ruota la pagina in senso antiorario.
+    const ccw = type ? type === "landscape-primary" : angle === 90;
+    root.dataset.rot = ccw ? "ccw" : "cw";
+  };
+  apply();
+  landscapePhone.addEventListener("change", apply);
+  screen.orientation?.addEventListener?.("change", apply);
+  window.addEventListener("orientationchange", apply);
 }
 
 const standalone = () =>

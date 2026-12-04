@@ -31,6 +31,69 @@
   --color-danger: #f29a8a;
 }
 
+/* Con la pagina ruotata (force-portrait) lo schermo "vero" è stretto come un telefono in verticale:
+   i breakpoint larghi si spengono e quelli stretti (max-*) si accendono. */
+@custom-variant sm {
+  @media (width >= 40rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-md {
+  @media (width < 48rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+@custom-variant lg {
+  @media (width >= 64rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-lg {
+  @media (width < 64rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+@custom-variant xl {
+  @media (width >= 80rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant max-xl {
+  @media (width < 80rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;
@@ -54,13 +117,25 @@
   background: linear-gradient(180deg, #2e5bc9, #1d3f94);
 }
 
-/* Blocco in verticale sui telefoni: in orizzontale si mostra l'avviso e si nasconde l'app.
-   I computer e i tablet grandi non sono toccati (altezza > 500px o puntatore preciso). */
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .rotate-overlay {
-    display: flex;
-  }
-  body {
-    overflow: hidden;
-  }
+/* Blocco in verticale sui telefoni: se il telefono è in orizzontale, la pagina viene ruotata
+   in senso opposto e resta verticale rispetto al telefono (la classe la mette src/lib/pwa.ts). */
+html.force-portrait body {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transform-origin: top left;
+}
+html.force-portrait[data-rot="ccw"] body {
+  transform: rotate(-90deg) translateX(-100%);
+}
+html.force-portrait[data-rot="cw"] body {
+  transform: rotate(90deg) translateY(-100%);
+}
+/* Dentro la pagina ruotata le altezze "a schermo intero" devono seguire il telefono, non la finestra. */
+html.force-portrait #menu-mobile {
+  height: 100%;
 }
