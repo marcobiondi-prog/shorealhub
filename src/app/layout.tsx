@@ -34,6 +34,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         {children}
         <PwaStart />
+        {/* Telefono in orizzontale: l'app si usa solo in verticale. */}
+        <div className="rotate-overlay bg-nav fixed inset-0 z-[2000] hidden flex-col items-center justify-center gap-3 px-6 text-center text-nav-text">
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <rect x="7" y="2" width="10" height="20" rx="2" />
+            <path d="M11 18h2" />
+          </svg>
+          <p className="text-lg font-semibold text-white">Ruota il telefono in verticale</p>
+          <p className="text-sm">Reelhub si usa con il telefono in verticale.</p>
+        </div>
       </body>
     </html>
   );
