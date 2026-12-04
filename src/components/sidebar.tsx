@@ -12,7 +12,6 @@ import {
   IconCard,
   IconClose,
   IconMenu,
-  IconSearch,
   IconChat,
   IconGrid,
   IconMonitor,
@@ -253,187 +252,187 @@ export function MobileNav() {
       </header>
 
       {open && (
-        <div
-          ref={panel}
-          id="menu-mobile"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu"
-          className="bg-nav fixed inset-0 z-[100] flex flex-col text-nav-text md:hidden"
-        >
-          {/* Barra superiore: chiudi, cerca, logo, profilo */}
-          <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
-            <button
-              type="button"
-              data-autofocus={section ? undefined : true}
-              onClick={close}
-              aria-label="Chiudi il menu"
-              className="flex size-12 items-center justify-center rounded-lg hover:bg-white/10"
-            >
-              <IconClose size={24} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                window.setTimeout(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus(), 50);
-              }}
-              aria-label="Cerca"
-              className="flex size-12 items-center justify-center rounded-lg hover:bg-white/10"
-            >
-              <IconSearch size={22} />
-            </button>
-            <Link href="/" onClick={close} aria-label="Reelhub, panoramica" className="mx-auto flex items-center gap-2">
-              <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
-                <IconPlay size={14} />
-              </span>
-              <span className="text-lg font-bold tracking-tight">Reelhub</span>
-            </Link>
-            {/* Profilo con il badge del piano; largo quanto i due pulsanti a sinistra, così il logo resta al centro. */}
-            <Link
-              href="/profilo"
-              onClick={close}
-              aria-label={me ? `Il tuo profilo, ${planLabel(me.plan)}` : "Il tuo profilo"}
-              className="flex min-w-[100px] items-center justify-end gap-2 pr-1"
-            >
-              {me && (
-                <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
-                  {planLabel(me.plan).replace(/^Piano /, "")}
-                </span>
-              )}
-              {me ? (
-                <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={36} />
-              ) : (
-                <span className="size-9 rounded-full bg-white/10" />
-              )}
-            </Link>
-          </div>
-
-          {!active ? (
-            /* Primo livello: elenco delle sezioni */
-            <nav aria-label="Sezioni" className="flex flex-1 flex-col overflow-y-auto py-4">
-              {sections.map((x) => {
-                const Icon = x.icon;
-                const direct = x.items.length === 1;
-                const cls = "flex min-h-13 items-center gap-4 px-6 text-[16px] font-medium hover:bg-white/[0.06]";
-                const inner = (
-                  <>
-                    <span className="flex w-7 justify-center text-nav-muted">
-                      <Icon size={21} />
-                    </span>
-                    <span className="flex-1">{x.label}</span>
-                    <span className="text-nav-muted">
-                      <IconArrowRight size={17} />
-                    </span>
-                  </>
-                );
-                return direct ? (
-                  <Link
-                    key={x.id}
-                    href={x.items[0].href}
-                    onClick={close}
-                    aria-current={isActive(x.items[0].href) ? "page" : undefined}
-                    className={cls}
-                  >
-                    {inner}
-                  </Link>
-                ) : (
-                  <button key={x.id} type="button" onClick={() => openSection(x)} className={`${cls} text-left`}>
-                    {inner}
-                  </button>
-                );
-              })}
-              {isSupabaseConfigured && (
-                <form action="/auth/signout" method="post" className="mt-auto pt-4">
-                  <button
-                    type="submit"
-                    className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
-                  >
-                    <span className="flex w-7 justify-center">
-                      <IconLogout size={21} />
-                    </span>
-                    Esci
-                  </button>
-                </form>
-              )}
-            </nav>
-          ) : (
-            /* Secondo livello: colonna delle sezioni + voci della sezione */
-            <div className="flex min-h-0 flex-1">
-              <nav
-                aria-label="Sezioni"
-                className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 py-4"
+        <div className="fixed inset-0 z-[100] md:hidden">
+          {/* Sfondo scurito: la pagina resta sotto il menu; toccandolo il menu si chiude. */}
+          <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-black/55" />
+          <div
+            ref={panel}
+            id="menu-mobile"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="bg-nav relative flex max-h-[100dvh] flex-col overflow-hidden rounded-b-2xl text-nav-text shadow-2xl"
+          >
+            {/* Barra superiore: chiudi, logo, profilo */}
+            <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
+              <div className="flex w-[100px]">
+                <button
+                  type="button"
+                  data-autofocus={section ? undefined : true}
+                  onClick={close}
+                  aria-label="Chiudi il menu"
+                  className="flex size-12 items-center justify-center rounded-lg hover:bg-white/10"
+                >
+                  <IconClose size={24} />
+                </button>
+              </div>
+              <Link
+                href="/"
+                onClick={close}
+                aria-label="Reelhub, panoramica"
+                className="mx-auto flex items-center gap-2"
               >
+                <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
+                  <IconPlay size={14} />
+                </span>
+                <span className="text-lg font-bold tracking-tight">Reelhub</span>
+              </Link>
+              {/* Profilo con il badge del piano; largo quanto i due pulsanti a sinistra, così il logo resta al centro. */}
+              <Link
+                href="/profilo"
+                onClick={close}
+                aria-label={me ? `Il tuo profilo, ${planLabel(me.plan)}` : "Il tuo profilo"}
+                className="flex min-w-[100px] items-center justify-end gap-2 pr-1"
+              >
+                {me && (
+                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
+                    {planLabel(me.plan).replace(/^Piano /, "")}
+                  </span>
+                )}
+                {me ? (
+                  <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={36} />
+                ) : (
+                  <span className="size-9 rounded-full bg-white/10" />
+                )}
+              </Link>
+            </div>
+
+            {!active ? (
+              /* Primo livello: elenco delle sezioni */
+              <nav aria-label="Sezioni" className="flex min-h-0 flex-col overflow-y-auto py-3">
                 {sections.map((x) => {
                   const Icon = x.icon;
-                  const on = x.id === active.id;
                   const direct = x.items.length === 1;
-                  const cls = `flex h-13 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
+                  const cls = "flex min-h-13 items-center gap-4 px-6 text-[16px] font-medium hover:bg-white/[0.06]";
+                  const inner = (
+                    <>
+                      <span className="flex w-7 justify-center text-nav-muted">
+                        <Icon size={21} />
+                      </span>
+                      <span className="flex-1">{x.label}</span>
+                      <span className="text-nav-muted">
+                        <IconArrowRight size={17} />
+                      </span>
+                    </>
+                  );
                   return direct ? (
-                    <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
-                      <Icon size={22} />
-                    </Link>
-                  ) : (
-                    <button
+                    <Link
                       key={x.id}
-                      type="button"
-                      aria-label={x.label}
-                      aria-pressed={on}
-                      onClick={() => openSection(x)}
+                      href={x.items[0].href}
+                      onClick={close}
+                      aria-current={isActive(x.items[0].href) ? "page" : undefined}
                       className={cls}
                     >
-                      <Icon size={22} />
+                      {inner}
+                    </Link>
+                  ) : (
+                    <button key={x.id} type="button" onClick={() => openSection(x)} className={`${cls} text-left`}>
+                      {inner}
                     </button>
                   );
                 })}
                 {isSupabaseConfigured && (
-                  <form action="/auth/signout" method="post" className="mt-auto pt-4">
+                  <form action="/auth/signout" method="post" className="mt-2 border-t border-white/12 pt-2">
                     <button
                       type="submit"
-                      className="flex h-14 w-full flex-col items-center justify-center gap-0.5 border-l-[3px] border-transparent text-[11px] text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                      className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
                     >
-                      <IconLogout size={19} />
+                      <span className="flex w-7 justify-center">
+                        <IconLogout size={21} />
+                      </span>
                       Esci
                     </button>
                   </form>
                 )}
               </nav>
-              <section aria-label={active.label} className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
-                <button
-                  type="button"
-                  data-autofocus
-                  onClick={() => setSection(null)}
-                  aria-label={`${active.label}: torna all'elenco delle sezioni`}
-                  className="flex min-h-11 items-center gap-3 text-[15px] text-nav-muted"
+            ) : (
+              /* Secondo livello: colonna delle sezioni + voci della sezione */
+              <div className="flex min-h-0">
+                <nav
+                  aria-label="Sezioni"
+                  className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 py-4"
                 >
-                  <IconBars size={18} />
-                  {active.label}
-                </button>
-                <div className="grid grid-cols-3 gap-x-2 gap-y-2 py-3">
-                  {active.items.map((it) => {
-                    const Icon = it.icon;
-                    const on = isActive(it.href);
-                    return (
-                      <Link
-                        key={it.href}
-                        href={it.href}
-                        onClick={close}
-                        aria-current={on ? "page" : undefined}
-                        className={`flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[13px] font-medium ${
-                          on ? "bg-white/[0.13] text-white" : "hover:bg-white/[0.06]"
-                        }`}
-                      >
-                        <span className="text-white">
-                          <Icon size={30} />
-                        </span>
-                        {it.label}
+                  {sections.map((x) => {
+                    const Icon = x.icon;
+                    const on = x.id === active.id;
+                    const direct = x.items.length === 1;
+                    const cls = `flex h-13 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
+                    return direct ? (
+                      <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
+                        <Icon size={22} />
                       </Link>
+                    ) : (
+                      <button
+                        key={x.id}
+                        type="button"
+                        aria-label={x.label}
+                        aria-pressed={on}
+                        onClick={() => openSection(x)}
+                        className={cls}
+                      >
+                        <Icon size={22} />
+                      </button>
                     );
                   })}
-                </div>
-              </section>
-            </div>
-          )}
+                  {isSupabaseConfigured && (
+                    <form action="/auth/signout" method="post" className="mt-auto pt-4">
+                      <button
+                        type="submit"
+                        className="flex h-14 w-full flex-col items-center justify-center gap-0.5 border-l-[3px] border-transparent text-[11px] text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <IconLogout size={19} />
+                        Esci
+                      </button>
+                    </form>
+                  )}
+                </nav>
+                <section aria-label={active.label} className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
+                  <button
+                    type="button"
+                    data-autofocus
+                    onClick={() => setSection(null)}
+                    aria-label={`${active.label}: torna all'elenco delle sezioni`}
+                    className="flex min-h-11 items-center gap-3 text-[15px] text-nav-muted"
+                  >
+                    <IconBars size={18} />
+                    {active.label}
+                  </button>
+                  <div className="grid grid-cols-3 gap-x-2 gap-y-2 py-3">
+                    {active.items.map((it) => {
+                      const Icon = it.icon;
+                      const on = isActive(it.href);
+                      return (
+                        <Link
+                          key={it.href}
+                          href={it.href}
+                          onClick={close}
+                          aria-current={on ? "page" : undefined}
+                          className={`flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[13px] font-medium ${
+                            on ? "bg-white/[0.13] text-white" : "hover:bg-white/[0.06]"
+                          }`}
+                        >
+                          <span className="text-white">
+                            <Icon size={30} />
+                          </span>
+                          {it.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </>
