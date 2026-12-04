@@ -32,7 +32,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const toolBtn = (on: boolean) =>
-  `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium ${
+  `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium whitespace-nowrap max-md:min-h-11 ${
     on ? "bg-accent/30 text-white" : "text-muted hover:bg-white/10 hover:text-ink"
   } disabled:opacity-40 disabled:hover:bg-transparent`;
 
@@ -62,7 +62,11 @@ export function Editor() {
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFitPps(Math.max(4, (el.clientWidth - 84 - 60) / Math.max(total, 1))));
+    const ro = new ResizeObserver(() => {
+      const section = el.firstElementChild;
+      const head = section ? parseFloat(getComputedStyle(section).getPropertyValue("--head")) || 84 : 84;
+      setFitPps(Math.max(4, (el.clientWidth - head - 60) / Math.max(total, 1)));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [total]);
@@ -197,7 +201,8 @@ export function Editor() {
         </p>
       )}
 
-      <div className="grid grid-cols-[220px_minmax(0,1fr)_300px] gap-3 max-xl:grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1 lg:h-[clamp(320px,calc(100vh-430px),560px)]">
+      {/* Sul telefono il gruppo si scioglie: monitor, strumenti, timeline, poi i controlli effetti. */}
+      <div className="grid grid-cols-[220px_minmax(0,1fr)_300px] gap-3 max-xl:grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1 max-md:contents lg:h-[clamp(320px,calc(100vh-430px),560px)]">
         {/* Progetto: tutte le clip caricate */}
         <section
           aria-label="Progetto"
@@ -240,10 +245,10 @@ export function Editor() {
           music={music}
         >
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-            <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums">
+            <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
               {timecode(t)} <span className="font-normal text-faint">/ {timecode(total)}</span>
             </span>
-            <div className="flex flex-1 items-center justify-center gap-1">
+            <div className="flex flex-1 items-center justify-center gap-1 max-md:order-last max-md:basis-full max-md:justify-between max-md:border-t max-md:border-white/10 max-md:pt-2">
               <button
                 type="button"
                 className={toolBtn(false)}
@@ -267,7 +272,7 @@ export function Editor() {
                 onClick={play.toggle}
                 aria-label={play.playing ? "Pausa" : "Riproduci"}
                 title="Riproduci / pausa (Spazio)"
-                className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+                className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 max-md:size-12"
               >
                 {play.playing ? <IconPause size={16} /> : <IconPlay size={16} />}
               </button>
@@ -295,7 +300,7 @@ export function Editor() {
                 </span>
               )}
             </div>
-            <div className="flex gap-1">
+            <div className="flex gap-1 max-md:ml-auto">
               <button
                 type="button"
                 className={toolBtn(false)}
@@ -329,7 +334,7 @@ export function Editor() {
             onDelete={rippleDelete}
           />
         ) : (
-          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted">
+          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted max-md:order-4 max-md:p-3">
             <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>
             <p>
               Seleziona una clip nella timeline per regolare attacco, stacco, velocità, volume, colore e transizione.
@@ -342,7 +347,7 @@ export function Editor() {
       <div
         role="toolbar"
         aria-label="Strumenti di montaggio"
-        className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-card px-2 py-1.5"
+        className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-card px-2 py-1.5 max-md:order-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none]"
       >
         <button
           type="button"
@@ -351,7 +356,7 @@ export function Editor() {
           onClick={() => setTool("select")}
           title="Selezione (V): seleziona, sposta e rifila trascinando i bordi"
         >
-          <IconCursor size={15} /> Selezione <kbd className="text-[10px] text-faint">V</kbd>
+          <IconCursor size={15} /> Selezione <kbd className="text-[10px] text-faint max-md:hidden">V</kbd>
         </button>
         <button
           type="button"
@@ -360,9 +365,9 @@ export function Editor() {
           onClick={() => setTool("razor")}
           title="Lama (C): clicca su una clip per tagliarla in due"
         >
-          <IconScissors size={15} /> Lama <kbd className="text-[10px] text-faint">C</kbd>
+          <IconScissors size={15} /> Lama <kbd className="text-[10px] text-faint max-md:hidden">C</kbd>
         </button>
-        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
           className={toolBtn(false)}
@@ -394,7 +399,7 @@ export function Editor() {
         >
           Duplica
         </button>
-        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
           className={toolBtn(false)}
@@ -413,7 +418,7 @@ export function Editor() {
         >
           ↷ Ripeti
         </button>
-        <span className="mx-1 h-5 w-px bg-line-strong" />
+        <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
           aria-pressed={snap}
@@ -423,7 +428,7 @@ export function Editor() {
         >
           🧲 Aggancio
         </button>
-        <span className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
+        <span className="ml-auto flex min-w-0 flex-wrap items-center gap-1 max-md:flex-nowrap">
           <button
             type="button"
             className={toolBtn(false)}
@@ -440,7 +445,7 @@ export function Editor() {
             max={400}
             value={Math.round(pps)}
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-28 min-w-0 accent-accent max-sm:w-20"
+            className="w-28 min-w-0 accent-accent max-md:hidden"
           />
           <button
             type="button"
@@ -459,7 +464,7 @@ export function Editor() {
           >
             Adatta
           </button>
-          <span className="relative">
+          <span className="relative max-md:hidden">
             <button type="button" aria-expanded={help} className={toolBtn(help)} onClick={() => setHelp((x) => !x)}>
               ⌨ Scorciatoie
             </button>
@@ -487,7 +492,7 @@ export function Editor() {
         </span>
       </div>
 
-      <div ref={wrap}>
+      <div ref={wrap} className="max-md:order-3">
         <Timeline
           reel={reel}
           starts={times.starts}

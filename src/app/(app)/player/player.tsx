@@ -206,7 +206,7 @@ export function Player() {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:px-4">
+    <main className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:gap-4 max-md:px-4 max-md:py-4">
       <PageTitle eyebrow={`${reel.length} clip · ${formatTime(total)}`} title={`${projectName} · versione ${version}`}>
         <ButtonLink href="/editor">Apri nell&apos;Editor</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
@@ -214,97 +214,102 @@ export function Player() {
         </ButtonLink>
       </PageTitle>
 
+      {/* Sul telefono i comandi stanno sotto il video, così non coprono l'immagine e i titoli. */}
       <div
         ref={stageRef}
-        className="relative min-h-[420px] flex-1 overflow-hidden rounded-2xl bg-black"
-        style={src ? undefined : { background: thumb(clip) }}
+        className="relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[420px] max-md:flex-none"
       >
-        {/* Clip corrente e successiva: la successiva resta nascosta e si precarica, così il passaggio non ha pause. */}
-        {[clip, reel[index + 1]].map((c, k) => {
-          const url = c?.storagePath ? videoUrls[c.storagePath] : undefined;
-          if (!live || !c || !url) return null;
-          const current = k === 0;
-          return (
-            <video
-              key={c.id}
-              ref={current ? videoRef : nextRef}
-              src={url}
-              poster={c.thumbUrl}
-              muted={muted}
-              playsInline
-              preload="auto"
-              aria-hidden={!current}
-              className={`absolute inset-0 size-full object-contain ${current ? "" : "invisible"}`}
-              onClick={current ? () => setPlaying((p) => !p) : undefined}
-              onLoadedData={(e) => {
-                if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
-              }}
-              onLoadedMetadata={(e) => {
-                // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
-                if (!current) {
-                  e.currentTarget.currentTime = c.seg.in;
-                  e.currentTarget.playbackRate = c.seg.speed;
-                  e.currentTarget.style.filter = colorFilter(c.seg.color);
-                }
-              }}
-              onTimeUpdate={
-                current
-                  ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
-                  : undefined
-              }
-              onEnded={current ? onEnded : undefined}
-              onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
-            />
-          );
-        })}
-        {live && clip.storagePath && !src && !videoError && (
-          <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">
-            Caricamento video…
-          </span>
-        )}
-        {videoError && (
-          <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
-        )}
-        {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
-        {titles.enabled && fades.open > 0 && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
-            style={{ opacity: fades.open }}
-          >
-            <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
-              {titles.title.toUpperCase()}
-            </span>
-            <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
-              {titles.subtitle.toUpperCase()}
-            </span>
-          </div>
-        )}
-        {titles.enabled && fades.close > 0 && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
-            style={{ opacity: fades.close }}
-          >
-            <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
-            <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
-          </div>
-        )}
-        <div className="absolute top-5 left-6 flex gap-2 text-xs">
-          <span className="rounded-md bg-black/50 px-2.5 py-1 font-bold backdrop-blur">
-            Clip {index + 1} di {reel.length}
-          </span>
-          <span className="rounded-md bg-black/50 px-2.5 py-1 font-medium backdrop-blur">{clip.name}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? "Pausa" : "Riproduci"}
-          className={`absolute top-1/2 left-1/2 flex size-20 -translate-1/2 items-center justify-center rounded-full border border-white/35 bg-black/40 text-white backdrop-blur-md transition-opacity ${src && playing ? "opacity-0 hover:opacity-100 focus-visible:opacity-100" : ""}`}
+        <div
+          className="relative flex-1 max-md:aspect-[4/5] max-md:flex-none"
+          style={src ? undefined : { background: thumb(clip) }}
         >
-          {playing ? <IconPause size={30} /> : <IconPlay size={30} />}
-        </button>
-        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-black/85 to-transparent px-5 pt-10 pb-4">
+          {/* Clip corrente e successiva: la successiva resta nascosta e si precarica, così il passaggio non ha pause. */}
+          {[clip, reel[index + 1]].map((c, k) => {
+            const url = c?.storagePath ? videoUrls[c.storagePath] : undefined;
+            if (!live || !c || !url) return null;
+            const current = k === 0;
+            return (
+              <video
+                key={c.id}
+                ref={current ? videoRef : nextRef}
+                src={url}
+                poster={c.thumbUrl}
+                muted={muted}
+                playsInline
+                preload="auto"
+                aria-hidden={!current}
+                className={`absolute inset-0 size-full object-contain ${current ? "" : "invisible"}`}
+                onClick={current ? () => setPlaying((p) => !p) : undefined}
+                onLoadedData={(e) => {
+                  if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
+                }}
+                onLoadedMetadata={(e) => {
+                  // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
+                  if (!current) {
+                    e.currentTarget.currentTime = c.seg.in;
+                    e.currentTarget.playbackRate = c.seg.speed;
+                    e.currentTarget.style.filter = colorFilter(c.seg.color);
+                  }
+                }}
+                onTimeUpdate={
+                  current
+                    ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
+                    : undefined
+                }
+                onEnded={current ? onEnded : undefined}
+                onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
+              />
+            );
+          })}
+          {live && clip.storagePath && !src && !videoError && (
+            <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">
+              Caricamento video…
+            </span>
+          )}
+          {videoError && (
+            <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
+          )}
+          {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
+          {titles.enabled && fades.open > 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
+              style={{ opacity: fades.open }}
+            >
+              <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
+                {titles.title.toUpperCase()}
+              </span>
+              <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
+                {titles.subtitle.toUpperCase()}
+              </span>
+            </div>
+          )}
+          {titles.enabled && fades.close > 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
+              style={{ opacity: fades.close }}
+            >
+              <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
+              <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
+            </div>
+          )}
+          <div className="absolute top-5 left-6 flex max-w-[calc(100%-2rem)] gap-2 text-xs max-md:top-3 max-md:left-3">
+            <span className="rounded-md bg-black/50 px-2.5 py-1 font-bold backdrop-blur">
+              Clip {index + 1} di {reel.length}
+            </span>
+            <span className="truncate rounded-md bg-black/50 px-2.5 py-1 font-medium backdrop-blur">{clip.name}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPlaying((p) => !p)}
+            aria-label={playing ? "Pausa" : "Riproduci"}
+            className={`absolute top-1/2 left-1/2 flex size-20 -translate-1/2 max-md:size-16 items-center justify-center rounded-full border border-white/35 bg-black/40 text-white backdrop-blur-md transition-opacity ${src && playing ? "opacity-0 hover:opacity-100 focus-visible:opacity-100" : ""}`}
+          >
+            {playing ? <IconPause size={30} /> : <IconPlay size={30} />}
+          </button>
+        </div>
+        <div className="flex flex-col gap-3 px-5 pb-4 md:absolute md:inset-x-0 md:bottom-0 md:bg-gradient-to-t md:from-black/85 md:to-transparent md:pt-10 max-md:px-4 max-md:pt-3 max-md:pb-3">
           <div className="flex h-1.5 gap-1">
             {reel.map((c, i) => {
               const fill = i < index ? 1 : i === index ? Math.min(1, elapsed / Math.max(1, c.seconds)) : 0;
@@ -342,14 +347,14 @@ export function Player() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 max-md:-mx-4 max-md:flex max-md:snap-x max-md:scroll-px-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none]">
         {reel.map((c, i) => (
           <button
             key={c.id}
             type="button"
             aria-current={i === index}
             onClick={() => goTo(i)}
-            className={`overflow-hidden rounded-xl border-2 bg-card text-left ${i === index ? "border-accent" : "border-transparent"}`}
+            className={`overflow-hidden rounded-xl border-2 bg-card text-left max-md:w-36 max-md:shrink-0 max-md:snap-start ${i === index ? "border-accent" : "border-transparent"}`}
           >
             <div className="h-16" style={{ background: thumb(c) }} />
             <div className="flex justify-between gap-1.5 px-2.5 py-2 text-xs">

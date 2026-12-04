@@ -75,7 +75,7 @@ export function Monitor({
   return (
     <section
       aria-label="Monitor del programma"
-      className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-black"
+      className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-black max-md:order-1"
     >
       <div
         className="relative aspect-video w-full overflow-hidden lg:aspect-auto lg:min-h-0 lg:flex-1"
