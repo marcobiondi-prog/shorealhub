@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import { currentUser } from "@/lib/data";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   IconCard,
   IconChat,
@@ -123,6 +124,13 @@ export function Sidebar() {
           </span>
         )}
       </div>
+      {isSupabaseConfigured && !collapsed && (
+        <form action="/auth/signout" method="post" className="px-1.5 pt-2">
+          <button type="submit" className="min-h-9 text-[13px] text-nav-muted hover:text-white">
+            Esci
+          </button>
+        </form>
+      )}
     </nav>
   );
 }

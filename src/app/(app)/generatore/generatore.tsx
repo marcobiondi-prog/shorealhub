@@ -6,6 +6,7 @@ import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
 import { formatTime, pickClips, useReel, type ReelLength } from "@/lib/reel-store";
+import { useClipUpload } from "./upload";
 
 type Filter = "tutte" | "selezionate" | "escluse";
 
@@ -15,6 +16,7 @@ export function Generatore() {
   const router = useRouter();
   const { allClips, excluded, toggleClip, length, setLength, selected, generate } = useReel();
   const [filter, setFilter] = useState<Filter>("tutte");
+  const upload = useClipUpload();
 
   const visible = allClips.filter((c) => {
     const isSel = !excluded.includes(c.id);
@@ -28,7 +30,7 @@ export function Generatore() {
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
       <PageTitle eyebrow="Progetto · Showreel 2026" title="Generatore">
-        <Button>Carica clip</Button>
+        {upload.button}
         <Button
           variant="primary"
           disabled={selected.length === 0}
@@ -40,6 +42,8 @@ export function Generatore() {
           <IconSparkle size={16} /> Genera reel
         </Button>
       </PageTitle>
+
+      {upload.panel}
 
       <div className="flex flex-wrap items-start gap-6">
         <section aria-label="Clip analizzate" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
