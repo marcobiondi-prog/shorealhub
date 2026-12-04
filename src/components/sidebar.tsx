@@ -223,6 +223,27 @@ export function MobileNav() {
     setSection(x.id);
   };
 
+  /** Foto profilo con il badge del piano: porta al Profilo. */
+  const profile = (cls: string) => (
+    <Link
+      href="/profilo"
+      onClick={close}
+      aria-label={me ? `Il tuo profilo, ${planLabel(me.plan)}` : "Il tuo profilo"}
+      className={`flex items-center justify-end gap-2 pr-1 ${cls}`}
+    >
+      {me && (
+        <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
+          {planLabel(me.plan).replace(/^Piano /, "")}
+        </span>
+      )}
+      {me ? (
+        <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={36} />
+      ) : (
+        <span className="size-9 rounded-full bg-white/10" />
+      )}
+    </Link>
+  );
+
   return (
     <>
       <header className="bg-nav sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/10 px-3 pt-[env(safe-area-inset-top)] text-white md:hidden">
@@ -262,49 +283,34 @@ export function MobileNav() {
             aria-label="Menu"
             className="bg-nav fixed inset-0 z-[1000] flex h-[100dvh] flex-col overflow-hidden text-nav-text md:hidden"
           >
-            {/* Barra superiore: chiudi, logo, profilo */}
-            <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
-              <div className="flex w-[100px]">
-                <button
-                  type="button"
-                  data-autofocus={section ? undefined : true}
+            {/* Barra superiore (solo nell'elenco): chiudi, logo, profilo */}
+            {!active && (
+              <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
+                <div className="flex w-[100px]">
+                  <button
+                    type="button"
+                    data-autofocus={section ? undefined : true}
+                    onClick={close}
+                    aria-label="Chiudi il menu"
+                    className="flex size-12 items-center justify-center rounded-lg hover:bg-white/10"
+                  >
+                    <IconClose size={24} />
+                  </button>
+                </div>
+                <Link
+                  href="/"
                   onClick={close}
-                  aria-label="Chiudi il menu"
-                  className="flex size-12 items-center justify-center rounded-lg hover:bg-white/10"
+                  aria-label="Reelhub, panoramica"
+                  className="mx-auto flex items-center gap-2"
                 >
-                  <IconClose size={24} />
-                </button>
-              </div>
-              <Link
-                href="/"
-                onClick={close}
-                aria-label="Reelhub, panoramica"
-                className="mx-auto flex items-center gap-2"
-              >
-                <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
-                  <IconPlay size={14} />
-                </span>
-                <span className="text-lg font-bold tracking-tight">Reelhub</span>
-              </Link>
-              {/* Profilo con il badge del piano; largo quanto i due pulsanti a sinistra, così il logo resta al centro. */}
-              <Link
-                href="/profilo"
-                onClick={close}
-                aria-label={me ? `Il tuo profilo, ${planLabel(me.plan)}` : "Il tuo profilo"}
-                className="flex min-w-[100px] items-center justify-end gap-2 pr-1"
-              >
-                {me && (
-                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
-                    {planLabel(me.plan).replace(/^Piano /, "")}
+                  <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
+                    <IconPlay size={14} />
                   </span>
-                )}
-                {me ? (
-                  <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={36} />
-                ) : (
-                  <span className="size-9 rounded-full bg-white/10" />
-                )}
-              </Link>
-            </div>
+                  <span className="text-lg font-bold tracking-tight">Reelhub</span>
+                </Link>
+                {profile("min-w-[100px]")}
+              </div>
+            )}
 
             {!active ? (
               /* Primo livello: elenco delle sezioni */
@@ -359,8 +365,16 @@ export function MobileNav() {
               <div className="flex min-h-0 flex-1">
                 <nav
                   aria-label="Sezioni"
-                  className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 py-4"
+                  className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 pt-[env(safe-area-inset-top)] pb-4"
                 >
+                  <button
+                    type="button"
+                    onClick={close}
+                    aria-label="Chiudi il menu"
+                    className="mb-2 flex h-16 shrink-0 items-center justify-center text-white hover:bg-white/[0.06]"
+                  >
+                    <IconClose size={22} />
+                  </button>
                   {sections.map((x) => {
                     const Icon = x.icon;
                     const on = x.id === active.id;
@@ -395,17 +409,23 @@ export function MobileNav() {
                     </form>
                   )}
                 </nav>
-                <section aria-label={active.label} className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
-                  <button
-                    type="button"
-                    data-autofocus
-                    onClick={() => setSection(null)}
-                    aria-label={`${active.label}: torna all'elenco delle sezioni`}
-                    className="flex min-h-11 items-center gap-3 text-[15px] text-nav-muted"
-                  >
-                    <IconBars size={18} />
-                    {active.label}
-                  </button>
+                <section
+                  aria-label={active.label}
+                  className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 pt-[env(safe-area-inset-top)] pb-4"
+                >
+                  <div className="flex h-16 shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      data-autofocus
+                      onClick={() => setSection(null)}
+                      aria-label={`${active.label}: torna all'elenco delle sezioni`}
+                      className="flex min-h-11 flex-1 items-center gap-3 text-[15px] text-nav-muted"
+                    >
+                      <IconBars size={18} />
+                      {active.label}
+                    </button>
+                    {profile("")}
+                  </div>
                   <div className="grid grid-cols-3 gap-x-2 gap-y-2 py-3">
                     {active.items.map((it) => {
                       const Icon = it.icon;
