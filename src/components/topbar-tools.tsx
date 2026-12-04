@@ -67,9 +67,9 @@ export function TopbarTools() {
   };
 
   return (
-    <div className="flex items-center gap-3.5">
-      <div className="relative">
-        <label className="flex min-h-10 w-[300px] items-center gap-2.5 rounded-[10px] border border-line-strong bg-field pr-2 pl-3.5 max-sm:w-44">
+    <div className="flex items-center gap-3.5 max-md:w-full">
+      <div className="relative max-md:flex-1">
+        <label className="flex min-h-10 w-[300px] items-center gap-2.5 rounded-[10px] border border-line-strong bg-field pr-2 pl-3.5 max-md:w-full">
           <IconSearch size={16} className="text-faint" />
           <span className="sr-only">Cerca</span>
           <input
@@ -136,7 +136,8 @@ export function TopbarTools() {
           </ul>
         )}
       </div>
-      <Link href="/profilo" aria-label="Il tuo profilo">
+      {/* Sul telefono il profilo è nel menu ☰. */}
+      <Link href="/profilo" aria-label="Il tuo profilo" className="max-md:hidden">
         {me ? (
           <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
