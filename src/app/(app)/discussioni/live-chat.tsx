@@ -389,7 +389,7 @@ export function LiveChat() {
               {recentAuthors.map((id, k) => {
                 const p = personOf(id);
                 return (
-                  <span key={id} className={`rounded-full border-2 border-base ${k ? "-ml-2" : ""}`}>
+                  <span key={id} className={`rounded-full border-2 border-canvas ${k ? "-ml-2" : ""}`}>
                     <Avatar name={p.name} initials={p.initials} color={p.color} size={28} />
                   </span>
                 );

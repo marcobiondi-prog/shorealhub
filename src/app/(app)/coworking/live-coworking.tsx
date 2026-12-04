@@ -162,7 +162,7 @@ export function LiveCoworking() {
       >
         <div className="flex items-center">
           {Object.values(peers).map((p, i) => (
-            <span key={p.id} title={p.name} className={`rounded-full border-2 border-base ${i ? "-ml-2" : ""}`}>
+            <span key={p.id} title={p.name} className={`rounded-full border-2 border-canvas ${i ? "-ml-2" : ""}`}>
               <Avatar name={p.name} color={colorOf(p.id)} size={34} />
             </span>
           ))}

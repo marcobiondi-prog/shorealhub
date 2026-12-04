@@ -51,7 +51,7 @@ export function DemoCoworking() {
             <span
               key={p.initials}
               title={p.name}
-              className={`flex size-9 items-center justify-center rounded-full border-2 border-base text-xs font-bold ${i ? "-ml-2" : ""}`}
+              className={`flex size-9 items-center justify-center rounded-full border-2 border-canvas text-xs font-bold ${i ? "-ml-2" : ""}`}
               style={{ background: p.color }}
             >
               {p.initials}

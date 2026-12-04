@@ -97,7 +97,7 @@ export function DemoChat() {
               ].map(([i, c], k) => (
                 <span
                   key={i}
-                  className={`flex size-8 items-center justify-center rounded-full border-2 border-base text-[11px] font-bold ${k ? "-ml-2" : ""}`}
+                  className={`flex size-8 items-center justify-center rounded-full border-2 border-canvas text-[11px] font-bold ${k ? "-ml-2" : ""}`}
                   style={{ background: c }}
                 >
                   {i}

@@ -6,9 +6,9 @@
   --color-ink: #f1f3f7;
   --color-ink-soft: #d3d7df;
   --color-muted: #b7bdc9;
-  --color-faint: #8e95a3;
+  --color-faint: #979eac;
 
-  --color-base: #26282d;
+  --color-canvas: #26282d;
   --color-bar: #2a2c31;
   --color-card: #2d2f34;
   --color-field: #24262b;
@@ -36,7 +36,7 @@
     color-scheme: dark;
   }
   body {
-    background: var(--color-base);
+    background: var(--color-canvas);
     color: var(--color-ink);
     letter-spacing: 0.005em;
   }
