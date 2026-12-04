@@ -4,11 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
+import { InstallApp } from "@/components/pwa";
 import { Avatar, planLabel, useMe } from "@/lib/me";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   IconArrowRight,
   IconBars,
+  IconDownload,
   IconLogout,
   IconCard,
   IconClose,
@@ -147,6 +149,11 @@ export function Sidebar() {
           </span>
         )}
       </Link>
+      {!collapsed && (
+        <InstallApp className="mx-1.5 mt-2 flex min-h-9 items-center gap-2 text-[13px] text-nav-muted hover:text-white">
+          <IconDownload size={16} /> Installa l&apos;app
+        </InstallApp>
+      )}
       {isSupabaseConfigured && !collapsed && (
         <form action="/auth/signout" method="post" className="px-1.5 pt-2">
           <button type="submit" className="min-h-9 text-[13px] text-nav-muted hover:text-white">
@@ -346,6 +353,12 @@ export function MobileNav() {
                     </button>
                   );
                 })}
+                <InstallApp className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-white hover:bg-white/[0.06]">
+                  <span className="flex w-7 justify-center text-nav-muted">
+                    <IconDownload size={24} />
+                  </span>
+                  Installa l&apos;app
+                </InstallApp>
                 {isSupabaseConfigured && (
                   <form action="/auth/signout" method="post" className="mt-auto pt-4">
                     <button
