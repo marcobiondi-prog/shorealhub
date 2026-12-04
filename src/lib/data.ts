@@ -1,0 +1,146 @@
+// Dati di esempio usati finché non c'è un backend.
+
+export type Clip = {
+  id: string;
+  name: string;
+  tags: string;
+  score: number;
+  seconds: number;
+  /** Due colori per la miniatura segnaposto. */
+  colors: [string, string];
+};
+
+export const clips: Clip[] = [
+  { id: "c1", name: "Drone sulle Dolomiti", tags: "Paesaggio · 4K", score: 94, seconds: 12, colors: ["#2e5a7a", "#9cc3d9"] },
+  { id: "c2", name: "Spot Caffè Nero", tags: "Commercial · volto", score: 91, seconds: 8, colors: ["#5a3a2a", "#c58a5a"] },
+  { id: "c3", name: "Backstage concerto", tags: "Live · movimento", score: 88, seconds: 10, colors: ["#3a1e4f", "#c1527a"] },
+  { id: "c4", name: "Intervista atelier", tags: "Doc · volto", score: 83, seconds: 6, colors: ["#3d3a33", "#b8a98a"] },
+  { id: "c5", name: "Gara ciclismo", tags: "Sport · movimento", score: 81, seconds: 9, colors: ["#20402a", "#7bb36a"] },
+  { id: "c6", name: "Matrimonio Lago", tags: "Evento · volto", score: 77, seconds: 11, colors: ["#4a4a52", "#d6d2c4"] },
+  { id: "c7", name: "Timelapse Milano", tags: "Città · notte", score: 64, seconds: 7, colors: ["#141c3a", "#5d74c9"] },
+  { id: "c8", name: "Test luce studio", tags: "Prova · statico", score: 42, seconds: 5, colors: ["#2a2a2e", "#5e5e66"] },
+];
+
+export const thumb = (c: { colors: [string, string] }) =>
+  `linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})`;
+
+export const weights = [
+  { id: "quality", label: "Qualità tecnica", value: 35 },
+  { id: "motion", label: "Movimento ed energia", value: 25 },
+  { id: "faces", label: "Volti ed emozione", value: 25 },
+  { id: "variety", label: "Varietà tra progetti", value: 15 },
+] as const;
+
+export type Plan = {
+  id: "studente" | "pro" | "studio";
+  name: string;
+  yearly: number;
+  monthly: number;
+  description: string;
+  cta: string;
+  features: string[];
+  featured?: boolean;
+};
+
+export const plans: Plan[] = [
+  {
+    id: "studente",
+    name: "Studente",
+    yearly: 4,
+    monthly: 5,
+    description: "Per iniziare a costruire il portfolio.",
+    cta: "Inizia",
+    features: ["3 showreel al mese", "Export fino a 1080p", "Accesso alla community"],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    yearly: 12,
+    monthly: 15,
+    description: "Per freelance che cercano clienti e visibilità.",
+    cta: "Passa a Pro",
+    featured: true,
+    features: [
+      "Showreel illimitati",
+      "Export 4K, tutti i formati",
+      "Editor e motion graphics",
+      "Classifica e recensioni",
+      "Pubblicazione sui social",
+    ],
+  },
+  {
+    id: "studio",
+    name: "Studio",
+    yearly: 39,
+    monthly: 49,
+    description: "Per team e studi che collaborano su progetti.",
+    cta: "Contatta il team",
+    features: ["Tutto il piano Pro", "Fino a 10 postazioni", "Stanze di coworking illimitate", "Branding personalizzato"],
+  },
+];
+
+export const leaderboard = [
+  { name: "Marco Bellini", title: "Reel commercial 2026", votes: 1284, colors: ["#5a3a2a", "#c58a5a"] as [string, string], trend: "+2", category: "Commercial" },
+  { name: "Sara Okafor", title: "Documentari brevi", votes: 1167, colors: ["#20402a", "#7bb36a"] as [string, string], trend: "=", category: "Documentario" },
+  { name: "Luca Ferri", title: "Music video", votes: 1093, colors: ["#3a1e4f", "#c1527a"] as [string, string], trend: "+1", category: "Commercial" },
+  { name: "Elena Conti", title: "Wedding film", votes: 912, colors: ["#4a4a52", "#d6d2c4"] as [string, string], trend: "+3", category: "Documentario" },
+  { name: "Davide Russo", title: "Sport e outdoor", votes: 874, colors: ["#20402a", "#7bb36a"] as [string, string], trend: "−1", category: "Commercial" },
+  { name: "Giulia Rinaldi", title: "Showreel 2026", votes: 821, colors: ["#2e5a7a", "#9cc3d9"] as [string, string], trend: "+6", category: "Commercial" },
+  { name: "Tommaso Greco", title: "Fashion", votes: 790, colors: ["#3d3a33", "#b8a98a"] as [string, string], trend: "=", category: "Studenti" },
+  { name: "Aya Nakamura", title: "Motion e 3D", votes: 755, colors: ["#141c3a", "#5d74c9"] as [string, string], trend: "−2", category: "Studenti" },
+];
+
+export const channels = [
+  { id: "generale", topic: "Presentati e chiacchiera con la community", unread: 0 },
+  { id: "feedback-showreel", topic: "Condividi il tuo reel e ricevi critiche costruttive", unread: 4 },
+  { id: "modellazione-3d", topic: "Tecniche, software e render", unread: 0 },
+  { id: "motion-design", topic: "Animazione, titoli e transizioni", unread: 0 },
+  { id: "opportunità-lavoro", topic: "Offerte, call e collaborazioni", unread: 0 },
+];
+
+export const voiceRooms = [
+  { id: "review-live", name: "Review live", people: 3 },
+  { id: "lounge", name: "Lounge", people: 5 },
+];
+
+export type Message = {
+  id: string;
+  author: string;
+  initials: string;
+  color: string;
+  time: string;
+  text: string;
+  likes?: number;
+  reel?: { title: string; meta: string; duration: string };
+};
+
+export const initialMessages: Message[] = [
+  {
+    id: "m1",
+    author: "Marco Leone",
+    initials: "ML",
+    color: "#9c5468",
+    time: "10:42",
+    text: "Ho rigenerato il reel con più peso sulla dinamicità. Il secondo stacco vi convince?",
+    reel: { title: "Neon District · v4", meta: "8 clip · 1080p", duration: "1:30" },
+  },
+  {
+    id: "m2",
+    author: "Giulia Rinaldi",
+    initials: "GR",
+    color: "#5c6478",
+    time: "10:45",
+    text: "Il passaggio dalla luce al colore funziona bene. Accorcerei l'intro di circa due secondi.",
+    likes: 6,
+  },
+  {
+    id: "m3",
+    author: "Studio Bluehour",
+    initials: "SB",
+    color: "#3e7f6a",
+    time: "10:47",
+    text: "Alle 15:00 facciamo una review live nel canale vocale: chi vuole può portare il proprio reel.",
+  },
+];
+
+export const currentUser = { name: "Giulia Rinaldi", initials: "GR", role: "Videomaker", plan: "Piano Pro" };
