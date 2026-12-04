@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
 import { Avatar, planLabel, useMe } from "@/lib/me";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -251,17 +252,15 @@ export function MobileNav() {
         </Link>
       </header>
 
-      {open && (
-        <div className="fixed inset-0 z-[100] md:hidden">
-          {/* Sfondo scurito: la pagina resta sotto il menu; toccandolo il menu si chiude. */}
-          <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-black/55" />
+      {open &&
+        createPortal(
           <div
             ref={panel}
             id="menu-mobile"
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="bg-nav relative flex max-h-[100dvh] flex-col overflow-hidden rounded-b-2xl text-nav-text shadow-2xl"
+            className="bg-nav fixed inset-0 z-[1000] flex h-[100dvh] flex-col overflow-hidden text-nav-text md:hidden"
           >
             {/* Barra superiore: chiudi, logo, profilo */}
             <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
@@ -309,7 +308,7 @@ export function MobileNav() {
 
             {!active ? (
               /* Primo livello: elenco delle sezioni */
-              <nav aria-label="Sezioni" className="flex min-h-0 flex-col overflow-y-auto py-3">
+              <nav aria-label="Sezioni" className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const direct = x.items.length === 1;
@@ -342,7 +341,7 @@ export function MobileNav() {
                   );
                 })}
                 {isSupabaseConfigured && (
-                  <form action="/auth/signout" method="post" className="mt-2 border-t border-white/12 pt-2">
+                  <form action="/auth/signout" method="post" className="mt-auto pt-4">
                     <button
                       type="submit"
                       className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
@@ -357,7 +356,7 @@ export function MobileNav() {
               </nav>
             ) : (
               /* Secondo livello: colonna delle sezioni + voci della sezione */
-              <div className="flex min-h-0">
+              <div className="flex min-h-0 flex-1">
                 <nav
                   aria-label="Sezioni"
                   className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 py-4"
@@ -432,9 +431,9 @@ export function MobileNav() {
                 </section>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
