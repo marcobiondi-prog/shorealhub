@@ -288,8 +288,24 @@ export function MobileNav() {
               </span>
               <span className="text-lg font-bold tracking-tight">Reelhub</span>
             </Link>
-            {/* Spazio a destra per tenere il logo al centro. */}
-            <span className="w-[100px]" aria-hidden="true" />
+            {/* Profilo con il badge del piano; largo quanto i due pulsanti a sinistra, così il logo resta al centro. */}
+            <Link
+              href="/profilo"
+              onClick={close}
+              aria-label={me ? `Il tuo profilo, ${planLabel(me.plan)}` : "Il tuo profilo"}
+              className="flex min-w-[100px] items-center justify-end gap-2 pr-1"
+            >
+              {me && (
+                <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
+                  {planLabel(me.plan).replace(/^Piano /, "")}
+                </span>
+              )}
+              {me ? (
+                <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={36} />
+              ) : (
+                <span className="size-9 rounded-full bg-white/10" />
+              )}
+            </Link>
           </div>
 
           {!active ? (
@@ -393,31 +409,17 @@ export function MobileNav() {
               </section>
             </div>
           )}
-          {/* In fondo, come nella barra laterale: profilo e uscita. */}
-          <div className="flex shrink-0 items-center gap-3 border-t border-white/12 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <Link href="/profilo" onClick={close} className="flex min-h-14 min-w-0 flex-1 items-center gap-3">
-              {me ? (
-                <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={44} />
-              ) : (
-                <span className="size-[44px] shrink-0 rounded-full bg-white/10" />
-              )}
-              {me && (
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[17px] font-semibold text-white">{me.name}</span>
-                  <span className="truncate text-sm text-[#b4c1da]">
-                    {[me.role, planLabel(me.plan)].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              )}
-            </Link>
-            {isSupabaseConfigured && (
-              <form action="/auth/signout" method="post">
-                <button type="submit" className="min-h-11 px-2 text-[15px] text-nav-muted hover:text-white">
-                  Esci
-                </button>
-              </form>
-            )}
-          </div>
+          {isSupabaseConfigured && (
+            <form
+              action="/auth/signout"
+              method="post"
+              className="shrink-0 border-t border-white/12 px-6 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            >
+              <button type="submit" className="min-h-11 text-[15px] text-nav-muted hover:text-white">
+                Esci
+              </button>
+            </form>
+          )}
         </div>
       )}
     </>
