@@ -423,7 +423,7 @@ export function Editor() {
         >
           🧲 Aggancio
         </button>
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
           <button
             type="button"
             className={toolBtn(false)}
@@ -440,7 +440,7 @@ export function Editor() {
             max={400}
             value={Math.round(pps)}
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-28 accent-accent"
+            className="w-28 min-w-0 accent-accent max-sm:w-20"
           />
           <button
             type="button"

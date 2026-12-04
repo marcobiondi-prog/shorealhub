@@ -49,7 +49,11 @@ export function Segmented<T extends string | number>({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={`flex gap-1 rounded-[10px] bg-white/5 p-1 ${className}`}>
+    <div
+      role="group"
+      aria-label={label}
+      className={`flex max-w-full gap-1 overflow-x-auto rounded-[10px] bg-white/5 p-1 [scrollbar-width:none] ${className}`}
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (
