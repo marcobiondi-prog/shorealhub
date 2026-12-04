@@ -21,6 +21,8 @@ Chat, like, presenza online, voti e lavagna usano Supabase Realtime. I canali vo
 
 Il punteggio si calcola **nel browser**, senza servizi esterni a pagamento (`src/lib/analysis.ts`): si campionano 8 fotogrammi e si misurano nitidezza (varianza del Laplaciano), esposizione, contrasto, risoluzione e movimento tra fotogrammi; la varietà confronta i colori dominanti con quelli delle altre clip. Pesi: qualità 50%, movimento 30%, varietà 20%. I volti non sono ancora rilevati. Si salvano anche una miniatura JPEG e i tag (orientamento, risoluzione, movimento, luminosità).
 
+Lo spazio Supabase gratuito accetta file fino a 50 MB: i video più grandi vengono compressi nel browser (H.264, bitrate calcolato sulla durata, `src/lib/compress.ts`) prima del caricamento.
+
 Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`) e "Carica clip" nel Generatore analizza i video e li carica nel bucket, in `<id utente>/<id progetto>/`. Il Generatore mostra le clip dell'utente e ogni "Genera reel" o modifica nell'Editor salva una nuova versione in `reel_versions`.
 
 ## Schermate
@@ -33,7 +35,7 @@ Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`)
 | `/editor` | Timeline, ordine delle clip, transizioni, titoli di apertura e chiusura, musica |
 | `/esporta` | Esporta il reel in un file MP4 (H.264) con titoli e musica, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev); poi pubblicalo in classifica o condividi il file |
 | `/classifica` | Reel pubblicati, voti della settimana o di sempre, per categoria |
-| `/discussioni` | Canali testuali in tempo reale, like, reel allegati, stanze vocali |
+| `/discussioni` | Canali testuali in tempo reale, like, reel allegati, messaggi vocali (fino a 2 minuti), stanze vocali |
 | `/coworking` | Lavagna condivisa: note e testi, spostamento e cursori in tempo reale |
 | `/abbonamento` | Piani Studente, Pro, Studio (gratuiti durante il lancio) |
 | `/profilo` | Nome, ruolo, città e contatti, usati anche nei titoli del reel |
