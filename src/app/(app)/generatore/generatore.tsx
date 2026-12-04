@@ -6,7 +6,7 @@ import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
 import { formatTime, pickClips, useReel, type ReelLength } from "@/lib/reel-store";
-import { UploadButton } from "./upload";
+import { UploadButton, UploadProgressBar } from "./upload";
 
 type Filter = "tutte" | "selezionate" | "escluse";
 
@@ -26,7 +26,6 @@ export function Generatore() {
     loading,
     error,
     dismissError,
-    uploadNote,
     projectName,
   } = useReel();
   const [filter, setFilter] = useState<Filter>("tutte");
@@ -74,11 +73,7 @@ export function Generatore() {
           </button>
         </div>
       )}
-      {uploadNote && (
-        <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-ink-soft">
-          {uploadNote}
-        </p>
-      )}
+      <UploadProgressBar />
 
       <div className="flex flex-wrap items-start gap-6">
         <section aria-label="Clip analizzate" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">

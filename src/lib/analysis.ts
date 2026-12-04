@@ -108,7 +108,7 @@ function frameStats(data: Uint8ClampedArray) {
   };
 }
 
-export async function analyzeVideo(file: File): Promise<Analysis> {
+export async function analyzeVideo(file: File, onProgress?: (p: number) => void): Promise<Analysis> {
   const { video, url } = await loadVideo(file);
   try {
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
@@ -127,6 +127,7 @@ export async function analyzeVideo(file: File): Promise<Analysis> {
       ctx.drawImage(video, 0, 0, SAMPLE_W, SAMPLE_H);
       stats.push(frameStats(ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data));
       if (k === Math.floor(SAMPLES / 3)) thumbnail = await captureThumbnail(video, width, height);
+      onProgress?.((k + 1) / SAMPLES);
     }
 
     const avg = (f: (s: (typeof stats)[number]) => number) => stats.reduce((a, s) => a + f(s), 0) / stats.length;
