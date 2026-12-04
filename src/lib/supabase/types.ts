@@ -24,6 +24,8 @@ export type ProfileRow = {
   display_name: string;
   role: string;
   plan: Plan | null;
+  city: string;
+  contacts: string;
   created_at: string;
 };
 
@@ -33,6 +35,13 @@ export type ProjectRow = {
   name: string;
   target_seconds: 30 | 60 | 90;
   style: string;
+  titles_enabled: boolean;
+  title_text: string;
+  subtitle_text: string;
+  contacts_text: string;
+  music_path: string | null;
+  music_name: string | null;
+  music_volume: number;
   created_at: string;
   updated_at: string;
 };
@@ -64,11 +73,70 @@ export type ReelVersionRow = {
   created_at: string;
 };
 
+export type ChannelRow = { id: string; topic: string; position: number };
+
+export type ShowcaseCategory = "Commercial" | "Documentario" | "Motion e 3D" | "Studenti";
+
+export type ShowcaseRow = {
+  id: string;
+  owner_id: string;
+  title: string;
+  category: ShowcaseCategory;
+  video_path: string;
+  thumbnail_path: string | null;
+  duration_seconds: number;
+  width: number;
+  height: number;
+  created_at: string;
+};
+
+export type ShowcaseRankingRow = ShowcaseRow & {
+  author_name: string;
+  author_role: string;
+  votes: number;
+  votes_week: number;
+};
+
+export type VoteRow = { showcase_id: string; user_id: string; created_at: string };
+
+export type MessageRow = {
+  id: string;
+  channel_id: string;
+  author_id: string;
+  body: string;
+  showcase_id: string | null;
+  created_at: string;
+};
+
+export type MessageLikeRow = { message_id: string; user_id: string };
+
+export type NoteRow = {
+  id: string;
+  room: string;
+  author_id: string;
+  body: string;
+  color: string;
+  x: number;
+  y: number;
+  updated_at: string;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
-      profiles: Table<ProfileRow, "id", "display_name" | "role" | "plan" | "created_at">;
-      projects: Table<ProjectRow, "name", "id" | "owner_id" | "target_seconds" | "style" | "created_at" | "updated_at">;
+      profiles: Table<ProfileRow, "id", "display_name" | "role" | "plan" | "city" | "contacts" | "created_at">;
+      projects: Table<ProjectRow, "name", Exclude<keyof ProjectRow, "name">>;
+      channels: Table<ChannelRow, "id" | "topic", "position">;
+      showcase: Table<
+        ShowcaseRow,
+        "title" | "category" | "video_path",
+        Exclude<keyof ShowcaseRow, "title" | "category" | "video_path">
+      >;
+      votes: Table<VoteRow, "showcase_id", "user_id" | "created_at">;
+      messages: Table<MessageRow, "channel_id" | "body", "id" | "author_id" | "showcase_id" | "created_at">;
+      message_likes: Table<MessageLikeRow, "message_id", "user_id">;
+      notes: Table<NoteRow, never, Exclude<keyof NoteRow, never>>;
       clips: Table<
         ClipRow,
         "project_id" | "name" | "storage_path",
@@ -90,7 +158,7 @@ export type Database = {
         "id" | "owner_id" | "timeline" | "duration_seconds" | "created_at"
       >;
     };
-    Views: Record<never, never>;
+    Views: { showcase_ranking: { Row: ShowcaseRankingRow; Relationships: [] } };
     Functions: Record<never, never>;
     Enums: { plan: Plan; clip_status: ClipStatus };
     CompositeTypes: Record<never, never>;

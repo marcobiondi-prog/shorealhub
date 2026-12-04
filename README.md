@@ -4,13 +4,18 @@ Web app per generare showreel video con l'aiuto dell'AI: carichi le clip, l'AI d
 
 ## Stato
 
-Frontend con **dati di esempio** (`src/lib/data.ts`) e prima parte del backend su Supabase: login, schema del database e caricamento delle clip. Senza variabili d'ambiente l'app gira in **modalità demo** (nessun login, reel salvato nel `localStorage`). Il Player riproduce i video veri e l'esportazione crea un vero file MP4 nel browser; le transizioni (taglio, dissolvenza, whip) si vedono sia nel Player sia nel file; la pubblicazione sui social e la chat in tempo reale sono ancora simulate.
+Con Supabase configurato tutto è reale: login con email (e con Google, se il provider è attivo), profilo, clip analizzate nel browser, reel con transizioni, titoli e musica, Player, esportazione MP4, pubblicazione in classifica con voti, chat e vocali, lavagna condivisa. Senza variabili d'ambiente l'app gira in **modalità demo** con dati di esempio (`src/lib/data.ts`), senza login. Restano non collegati i pagamenti (tutti i piani sono gratuiti durante il lancio) e la pubblicazione diretta su YouTube, Vimeo e LinkedIn: dall'Esporta il file si condivide con la condivisione del sistema o si scarica.
 
 ## Supabase
 
-1. Applica lo schema: esegui `supabase/migrations/20261204120000_init.sql` nel SQL Editor del progetto, oppure `npx supabase db push` con la CLI collegata al progetto. Crea le tabelle `profiles`, `projects`, `clips`, `reel_versions` con Row Level Security e il bucket privato `clips`.
+1. Applica le migrazioni di `supabase/migrations/` in ordine (SQL Editor oppure `npx supabase db push`). Creano profili, progetti, clip, versioni del reel, canali, messaggi, note, reel pubblicati e voti, tutti con Row Level Security, il bucket privato `clips` e quello pubblico `showcase`.
 2. Copia `.env.example` in `.env.local` e inserisci URL e chiave *publishable* (Project Settings → API Keys).
 3. In Authentication → URL Configuration aggiungi `http://localhost:3000/auth/callback` (e l'URL di produzione) tra i Redirect URL.
+4. Accesso con Google (facoltativo): in Google Cloud Console crea un client OAuth "Applicazione web" con URI di reindirizzamento `https://<ref>.supabase.co/auth/v1/callback`, poi inserisci ID client e segreto in Authentication → Sign In / Providers → Google. Il pulsante "Accedi con Google" compare da solo quando il provider è attivo.
+
+### Tempo reale
+
+Chat, like, presenza online, voti e lavagna usano Supabase Realtime. I canali vocali sono WebRTC peer-to-peer (segnalazione via Realtime, server STUN pubblico di Google): su alcune reti aziendali senza un server TURN la connessione può non riuscire.
 
 ### Analisi delle clip
 
@@ -22,15 +27,16 @@ Con le variabili impostate, tutte le pagine richiedono il login (`src/proxy.ts`)
 
 | Percorso | Contenuto |
 | --- | --- |
-| `/` | Panoramica del progetto |
+| `/` | Panoramica: clip, ultimo reel, posizione in classifica |
 | `/generatore` | Clip con punteggio AI, filtri, durata del reel, "Genera reel" |
 | `/player` | Riproduce il reel generato: i video caricati, uno dopo l'altro (simulato in modalità demo) |
-| `/editor` | Timeline, ordine delle clip, transizioni |
-| `/esporta` | Esporta il reel in un file MP4 (H.264) nel formato e nella qualità scelti, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev) |
-| `/classifica` | Classifica della community per categoria |
-| `/discussioni` | Canali testuali e vocali |
-| `/coworking` | Lavagna condivisa con note adesive |
-| `/abbonamento` | Piani Studente, Pro, Studio |
+| `/editor` | Timeline, ordine delle clip, transizioni, titoli di apertura e chiusura, musica |
+| `/esporta` | Esporta il reel in un file MP4 (H.264) con titoli e musica, tutto nel browser con WebCodecs e [Mediabunny](https://mediabunny.dev); poi pubblicalo in classifica o condividi il file |
+| `/classifica` | Reel pubblicati, voti della settimana o di sempre, per categoria |
+| `/discussioni` | Canali testuali in tempo reale, like, reel allegati, stanze vocali |
+| `/coworking` | Lavagna condivisa: note e testi, spostamento e cursori in tempo reale |
+| `/abbonamento` | Piani Studente, Pro, Studio (gratuiti durante il lancio) |
+| `/profilo` | Nome, ruolo, città e contatti, usati anche nei titoli del reel |
 
 ## Sviluppo
 

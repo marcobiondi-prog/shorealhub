@@ -143,3 +143,37 @@ export async function updateProjectLength(projectId: string, target_seconds: 30 
   const { error } = await db().from("projects").update({ target_seconds }).eq("id", projectId);
   if (error) throw error;
 }
+
+export type ProjectPatch = Partial<
+  Pick<
+    ProjectRow,
+    "titles_enabled" | "title_text" | "subtitle_text" | "contacts_text" | "music_path" | "music_name" | "music_volume"
+  >
+>;
+
+export async function updateProject(projectId: string, patch: ProjectPatch): Promise<ProjectRow> {
+  const { data, error } = await db().from("projects").update(patch).eq("id", projectId).select().single();
+  if (error) throw error;
+  return data;
+}
+
+/** Carica la traccia musicale del progetto, sostituendo quella precedente. */
+export async function uploadMusic(project: ProjectRow, file: File): Promise<ProjectRow> {
+  if (!file.type.startsWith("audio/")) throw new Error("Scegli un file audio (MP3, M4A, WAV…)");
+  const supabase = db();
+  const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
+  const path = `${project.owner_id}/${project.id}/musica-${crypto.randomUUID()}-${safeName}`;
+  const { error } = await supabase.storage
+    .from(CLIPS_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  const updated = await updateProject(project.id, { music_path: path, music_name: file.name.replace(/\.[^.]+$/, "") });
+  if (project.music_path) await supabase.storage.from(CLIPS_BUCKET).remove([project.music_path]);
+  return updated;
+}
+
+export async function removeMusic(project: ProjectRow): Promise<ProjectRow> {
+  const updated = await updateProject(project.id, { music_path: null, music_name: null });
+  if (project.music_path) await db().storage.from(CLIPS_BUCKET).remove([project.music_path]);
+  return updated;
+}

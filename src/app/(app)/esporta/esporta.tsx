@@ -5,15 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
-import {
-  outputSize,
-  renderReel,
-  type AspectId,
-  type ExportProgress,
-  type Quality,
-} from "@/lib/export";
+import { outputSize, renderReel, type AspectId, type ExportProgress, type Quality } from "@/lib/export";
 import { signedUrls } from "@/lib/supabase/clips";
 import { reelTimes } from "@/lib/transitions";
+import { PublishPanel, type ExportedFile } from "./publish-panel";
 
 const formats: {
   id: AspectId;
@@ -41,7 +36,7 @@ const socials = [
   { id: "linkedin", name: "LinkedIn", account: "Giulia Rinaldi" },
 ];
 
-type Done = { url: string; name: string; size: number; info: string };
+type Done = { url: string; name: string; size: number; info: string; file: ExportedFile };
 
 const phaseLabel: Record<ExportProgress["phase"], string> = {
   preparazione: "Preparazione delle clip",
@@ -50,7 +45,7 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, mode, transitions } = useReel();
+  const { reel, version, projectName, mode, transitions, titles, music } = useReel();
   const live = mode === "live";
   const [format, setFormat] = useState<AspectId>(formats[0].id);
   const [quality, setQuality] = useState<Quality>("1080p");
@@ -70,9 +65,7 @@ export function Esporta() {
   useEffect(() => () => void (done && URL.revokeObjectURL(done.url)), [done]);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const fileName = `${projectName}-v${version}`
-    .normalize("NFKD")
-    .replace(/[^\w.-]+/g, "_");
+  const fileName = `${projectName}-v${version}`.normalize("NFKD").replace(/[^\w.-]+/g, "_");
 
   const exportLive = async () => {
     const withVideo = reel.filter((c) => !!c.storagePath);
@@ -87,6 +80,8 @@ export function Esporta() {
       const result = await renderReel({
         urls: paths.map((p) => urls[p]).filter(Boolean),
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
+        titles,
+        music: music?.url ? { url: music.url, volume: music.volume } : null,
         aspect: format,
         quality,
         signal: ctrl.signal,
@@ -102,6 +97,14 @@ export function Esporta() {
         name,
         size: result.blob.size,
         info: `${result.width}×${result.height} · ${result.codec}`,
+        file: {
+          blob: result.blob,
+          name,
+          extension: result.extension,
+          width: result.width,
+          height: result.height,
+          duration: result.duration,
+        },
       });
       setProgress(100);
       const a = document.createElement("a");
@@ -110,8 +113,7 @@ export function Esporta() {
       a.click();
     } catch (e) {
       setProgress(null);
-      if ((e as Error).name !== "AbortError")
-        setError((e as Error).message || String(e));
+      if ((e as Error).name !== "AbortError") setError((e as Error).message || String(e));
     } finally {
       setPhase(null);
       abort.current = null;
@@ -121,10 +123,7 @@ export function Esporta() {
   // In modalità demo l'esportazione è simulata.
   useEffect(() => {
     if (live || progress === null || progress >= 100) return;
-    const t = setTimeout(
-      () => setProgress((p) => Math.min(100, (p ?? 0) + 8)),
-      250,
-    );
+    const t = setTimeout(() => setProgress((p) => Math.min(100, (p ?? 0) + 8)), 250);
     return () => clearTimeout(t);
   }, [live, progress]);
 
@@ -140,10 +139,7 @@ export function Esporta() {
 
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
-      <PageTitle
-        eyebrow={`${projectName} · v${version} · ${formatTime(total)}`}
-        title="Esporta e pubblica"
-      />
+      <PageTitle eyebrow={`${projectName} · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
           <section className="flex flex-col gap-3">
@@ -182,54 +178,43 @@ export function Esporta() {
                 { value: "4K", label: "4K" },
               ]}
             />
-            {quality === "4K" && (
+            {quality === "4K" && !live && (
               <p className="text-[13px] text-[#f2c99a]">
                 Il 4K è incluso nel piano Pro.{" "}
-                <Link
-                  href="/abbonamento"
-                  className="text-accent-soft underline"
-                >
+                <Link href="/abbonamento" className="text-accent-soft underline">
                   Vedi i piani
                 </Link>
               </p>
             )}
           </section>
-          <section className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold">Pubblica su</h2>
-            {live && (
-              <p className="text-[13px] text-muted">
-                Il collegamento ai social non è ancora attivo: per ora scarica
-                il file e caricalo tu.
-              </p>
-            )}
-            {socials.map((s) => (
-              <label
-                key={s.id}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4"
-              >
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-sm font-semibold">{s.name}</span>
-                  <span className="text-xs text-faint">{s.account}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={!live && !!publish[s.id]}
-                  disabled={live}
-                  onChange={() =>
-                    setPublish((p) => ({ ...p, [s.id]: !p[s.id] }))
-                  }
-                  className="size-5 accent-accent-strong"
-                />
-              </label>
-            ))}
-          </section>
+          {live ? (
+            <PublishPanel key={done?.url ?? "vuoto"} file={done?.file ?? null} defaultTitle={projectName} />
+          ) : (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-base font-semibold">Pubblica su</h2>
+              {socials.map((s) => (
+                <label
+                  key={s.id}
+                  className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4"
+                >
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold">{s.name}</span>
+                    <span className="text-xs text-faint">{s.account}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={!!publish[s.id]}
+                    onChange={() => setPublish((p) => ({ ...p, [s.id]: !p[s.id] }))}
+                    className="size-5 accent-accent-strong"
+                  />
+                </label>
+              ))}
+            </section>
+          )}
         </div>
 
         <Card className="flex min-w-0 max-w-[380px] flex-[1_1_320px] flex-col gap-4 p-5">
-          <div
-            className="h-44 rounded-lg"
-            style={{ background: reel[0] ? thumb(reel[0]) : undefined }}
-          />
+          <div className="h-44 rounded-lg" style={{ background: reel[0] ? thumb(reel[0]) : undefined }} />
           <h2 className="text-[17px] font-semibold">Riepilogo</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-faint">Formato</dt>
@@ -240,12 +225,14 @@ export function Esporta() {
             <dd className="text-right font-medium">
               {quality} · {size.width}×{size.height}
             </dd>
-            <dt className="text-faint">Watermark</dt>
-            <dd className="text-right font-medium">No (Pro)</dd>
-            <dt className="text-faint">Pubblicazione</dt>
-            <dd className="text-right font-medium">
-              {!live && on.length ? on.join(", ") : "Solo download"}
-            </dd>
+            <dt className="text-faint">Durata</dt>
+            <dd className="text-right font-medium">{formatTime(total)}</dd>
+            {!live && (
+              <>
+                <dt className="text-faint">Pubblicazione</dt>
+                <dd className="text-right font-medium">{on.length ? on.join(", ") : "Solo download"}</dd>
+              </>
+            )}
           </dl>
           {running && live ? (
             <Button variant="secondary" onClick={() => abort.current?.abort()}>
@@ -263,17 +250,12 @@ export function Esporta() {
           {progress !== null && (
             <div className="flex flex-col gap-1.5" aria-live="polite">
               <div className="h-1.5 rounded-full bg-white/10">
-                <div
-                  className="h-1.5 rounded-full bg-success transition-[width]"
-                  style={{ width: `${progress}%` }}
-                />
+                <div className="h-1.5 rounded-full bg-success transition-[width]" style={{ width: `${progress}%` }} />
               </div>
               <span className="text-xs text-muted">
                 {running
                   ? `${phase ? phaseLabel[phase.phase] : "Rendering"} ${progress}%${
-                      phase?.phase === "rendering"
-                        ? ` · clip ${phase.clip + 1} di ${reel.length}`
-                        : ""
+                      phase?.phase === "rendering" ? ` · clip ${phase.clip + 1} di ${reel.length}` : ""
                     }`
                   : done
                     ? `Pronto: ${done.info} · ${(done.size / 1048576).toFixed(1)} MB`
@@ -281,16 +263,11 @@ export function Esporta() {
               </span>
               {running && live && (
                 <span className="text-xs text-faint">
-                  Tieni aperta questa pagina finché l&apos;esportazione non
-                  finisce.
+                  Tieni aperta questa pagina finché l&apos;esportazione non finisce.
                 </span>
               )}
               {done && (
-                <a
-                  href={done.url}
-                  download={done.name}
-                  className="text-xs font-semibold text-accent-soft underline"
-                >
+                <a href={done.url} download={done.name} className="text-xs font-semibold text-accent-soft underline">
                   Scarica {done.name}
                 </a>
               )}
@@ -305,9 +282,7 @@ export function Esporta() {
             <Button
               variant="ghost"
               onClick={async () => {
-                await navigator.clipboard?.writeText(
-                  `${location.origin}/player`,
-                );
+                await navigator.clipboard?.writeText(`${location.origin}/player`);
                 setCopied(true);
               }}
             >

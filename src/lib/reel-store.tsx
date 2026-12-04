@@ -8,6 +8,9 @@ import {
   getOrCreateProject,
   latestReelVersion,
   listClips,
+  removeMusic as removeMusicFile,
+  updateProject,
+  uploadMusic as uploadMusicFile,
   saveReelVersion,
   setClipExcluded,
   signedUrls,
@@ -16,6 +19,8 @@ import {
 } from "./supabase/clips";
 import type { ClipRow, ProjectRow, TimelineEntry } from "./supabase/types";
 import type { Transition } from "./transitions";
+import type { Titles } from "./titles";
+import { useMe } from "./me";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -47,6 +52,13 @@ type ReelContext = ReelState & {
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
   setTransition: (id: string, t: Transition) => void;
+  /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
+  titles: Titles;
+  setTitles: (patch: Partial<Titles>) => Promise<void>;
+  music: { name: string; path: string; url?: string; volume: number } | null;
+  uploadMusic: (file: File) => Promise<void>;
+  removeMusic: () => Promise<void>;
+  setMusicVolume: (v: number) => void;
   uploadFiles: (files: File[]) => Promise<void>;
   deleteClipForever: (id: string) => Promise<void>;
 };
@@ -110,6 +122,9 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
+  const { me } = useMe();
+  const [demoTitles, setDemoTitles] = useState<Partial<Titles>>({});
+  const [musicUrl, setMusicUrl] = useState<string | undefined>();
 
   // Caricamento iniziale.
   useEffect(() => {
@@ -182,6 +197,38 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     [mode, project, allClips, report],
   );
 
+  // URL firmato della traccia musicale.
+  const musicPath = project?.music_path ?? null;
+  useEffect(() => {
+    if (!musicPath) return;
+    let cancelled = false;
+    void signedUrls([musicPath]).then((u) => !cancelled && setMusicUrl(u[musicPath]));
+    return () => {
+      cancelled = true;
+    };
+  }, [musicPath]);
+
+  const titles = useMemo<Titles>(() => {
+    const p = mode === "live" ? project : null;
+    const defaults = {
+      title: me?.name ?? "",
+      subtitle: [me?.role, me?.city].filter(Boolean).join(" · "),
+      contacts: me?.contacts ?? "",
+    };
+    if (mode === "demo")
+      return {
+        enabled: true,
+        ...defaults,
+        ...Object.fromEntries(Object.entries(demoTitles).filter(([, v]) => v !== "")),
+      };
+    return {
+      enabled: p?.titles_enabled ?? true,
+      title: p?.title_text || defaults.title,
+      subtitle: p?.subtitle_text || defaults.subtitle,
+      contacts: p?.contacts_text || defaults.contacts,
+    };
+  }, [mode, project, me, demoTitles]);
+
   const value = useMemo<ReelContext>(() => {
     const byId = new Map(allClips.map((c) => [c.id, c]));
     const selected = allClips.filter((c) => !state.excluded.includes(c.id));
@@ -225,6 +272,57 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         [order[i], order[j]] = [order[j], order[i]];
         void editOrder(order);
       },
+      titles,
+      setTitles: async (patch) => {
+        if (mode !== "live" || !project) {
+          setDemoTitles((t) => ({ ...t, ...patch }));
+          return;
+        }
+        const map: Record<keyof Titles, string> = {
+          enabled: "titles_enabled",
+          title: "title_text",
+          subtitle: "subtitle_text",
+          contacts: "contacts_text",
+        };
+        const row = Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k as keyof Titles], v]));
+        setProject({ ...project, ...row });
+        try {
+          setProject(await updateProject(project.id, row));
+        } catch (e) {
+          report(e);
+        }
+      },
+      music: project?.music_path
+        ? {
+            name: project.music_name ?? "Traccia",
+            path: project.music_path,
+            url: musicUrl,
+            volume: project.music_volume,
+          }
+        : null,
+      uploadMusic: async (file) => {
+        if (mode !== "live" || !project) return;
+        setError(null);
+        try {
+          setProject(await uploadMusicFile(project, file));
+        } catch (e) {
+          report(e);
+        }
+      },
+      removeMusic: async () => {
+        if (!project) return;
+        try {
+          setProject(await removeMusicFile(project));
+          setMusicUrl(undefined);
+        } catch (e) {
+          report(e);
+        }
+      },
+      setMusicVolume: (v) => {
+        if (!project) return;
+        setProject({ ...project, music_volume: v });
+        updateProject(project.id, { music_volume: v }).catch(report);
+      },
       setTransition: (id, t) => {
         if ((state.transitions[id] ?? "taglio") === t) return;
         const transitions = { ...state.transitions };
@@ -256,13 +354,17 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         try {
           await deleteClip(row);
           setRows((r) => r.filter((x) => x.id !== id));
-          setState((s) => ({ ...s, order: s.order.filter((x) => x !== id), excluded: s.excluded.filter((x) => x !== id) }));
+          setState((s) => ({
+            ...s,
+            order: s.order.filter((x) => x !== id),
+            excluded: s.excluded.filter((x) => x !== id),
+          }));
         } catch (e) {
           report(e);
         }
       },
     };
-  }, [state, mode, loading, project, allClips, uploading, error, rows, saveOrder, report]);
+  }, [state, mode, loading, project, allClips, uploading, error, rows, saveOrder, report, titles, musicUrl]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

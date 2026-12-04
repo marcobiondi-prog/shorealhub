@@ -7,9 +7,11 @@ import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
 import { reelTimes, TRANSITION_SECONDS, transitionFrame } from "@/lib/transitions";
+import { titleOpacity } from "@/lib/titles";
 
 export function Player() {
-  const { reel, version, projectName, mode, transitions } = useReel();
+  const { reel, version, projectName, mode, transitions, titles, music } = useReel();
+  const musicRef = useRef<HTMLAudioElement>(null);
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -32,6 +34,22 @@ export function Player() {
   const clip = reel[index];
   const start = times.starts[index] ?? 0;
   const kind = clip ? (transitions[clip.id] ?? "taglio") : "taglio";
+  const now = start + Math.min(elapsed, clip?.seconds ?? 0);
+  const fades = titleOpacity(now, times.total);
+
+  // Musica: segue la posizione nel reel e sfuma negli ultimi due secondi.
+  useEffect(() => {
+    const a = musicRef.current;
+    if (!a || !music?.url) return;
+    if (!playing) {
+      a.pause();
+      return;
+    }
+    if (Math.abs(a.currentTime - now) > 0.35 && now < (a.duration || Infinity)) a.currentTime = now;
+    const fade = Math.max(0, Math.min(1, (times.total - now) / 2));
+    a.volume = muted ? 0 : music.volume * fade;
+    if (a.paused) void a.play().catch(() => {});
+  }, [playing, now, music, muted, times.total]);
 
   const src = live && clip?.storagePath ? videoUrls[clip.storagePath] : undefined;
   const paths = live ? reel.map((c) => c.storagePath).filter((p): p is string => !!p) : [];
@@ -149,10 +167,7 @@ export function Player() {
 
   return (
     <main className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:px-4">
-      <PageTitle
-        eyebrow={`${reel.length} clip · ${formatTime(total)}`}
-        title={`${projectName} · versione ${version}`}
-      >
+      <PageTitle eyebrow={`${reel.length} clip · ${formatTime(total)}`} title={`${projectName} · versione ${version}`}>
         <ButtonLink href="/editor">Apri nell&apos;Editor</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
           Esporta
@@ -191,10 +206,37 @@ export function Player() {
           );
         })}
         {live && clip.storagePath && !src && !videoError && (
-          <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">Caricamento video…</span>
+          <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">
+            Caricamento video…
+          </span>
         )}
         {videoError && (
           <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
+        )}
+        {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
+        {titles.enabled && fades.open > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
+            style={{ opacity: fades.open }}
+          >
+            <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
+              {titles.title.toUpperCase()}
+            </span>
+            <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
+              {titles.subtitle.toUpperCase()}
+            </span>
+          </div>
+        )}
+        {titles.enabled && fades.close > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
+            style={{ opacity: fades.close }}
+          >
+            <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
+            <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
+          </div>
         )}
         <div className="absolute top-5 left-6 flex gap-2 text-xs">
           <span className="rounded-md bg-black/50 px-2.5 py-1 font-bold backdrop-blur">

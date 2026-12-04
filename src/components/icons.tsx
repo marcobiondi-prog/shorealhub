@@ -44,9 +44,7 @@ export const IconPlay = make("M6 4l14 8-14 8z", { fill: true });
 export const IconPause = make("M6 5h4v14H6z M14 5h4v14h-4z", { fill: true });
 export const IconMic = make("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3");
 export const IconPlus = make("M12 5v14 M5 12h14");
-export const IconThumb = make(
-  "M7 10v11H3V10z M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7",
-);
+export const IconThumb = make("M7 10v11H3V10z M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7");
 export const IconArrowLeft = make("M15 18l-6-6 6-6");
 export const IconArrowRight = make("M9 18l6-6-6-6");
 export const IconTrash = make("M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13");
@@ -57,3 +55,6 @@ export const IconNote = make("M4 4h16v10l-6 6H4z M14 20v-6h6");
 export const IconText = make("M5 5h14 M12 5v14");
 export const IconPen = make("M3 21l4-1L19 8l-3-3L4 17z");
 export const IconFilm = make("M3 5h18v14H3z M10 9l5 3-5 3z");
+export const IconUser = make("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4 21a8 8 0 0 1 16 0");
+export const IconMusic = make("M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z");
+export const IconShare = make("M4 12v8h16v-8 M12 3v13 M7 8l5-5 5 5");

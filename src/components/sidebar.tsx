@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType } from "react";
-import { currentUser } from "@/lib/data";
+import { Avatar, planLabel, useMe } from "@/lib/me";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   IconCard,
@@ -16,9 +16,15 @@ import {
   IconSparkle,
   IconTrophy,
   IconUpload,
+  IconUser,
 } from "./icons";
 
-type Item = { href: string; label: string; icon: ComponentType<{ size?: number }>; badge?: string };
+type Item = {
+  href: string;
+  label: string;
+  icon: ComponentType<{ size?: number }>;
+  badge?: string;
+};
 
 const groups: { label?: string; items: Item[] }[] = [
   { items: [{ href: "/", label: "Panoramica", icon: IconGrid }] },
@@ -34,20 +40,31 @@ const groups: { label?: string; items: Item[] }[] = [
     label: "Community",
     items: [
       { href: "/classifica", label: "Classifica", icon: IconTrophy },
-      { href: "/discussioni", label: "Discussioni", icon: IconChat, badge: "12" },
+      { href: "/discussioni", label: "Discussioni", icon: IconChat },
       { href: "/coworking", label: "Coworking", icon: IconMonitor },
     ],
   },
-  { label: "Account", items: [{ href: "/abbonamento", label: "Abbonamento", icon: IconCard }] },
+  {
+    label: "Account",
+    items: [
+      { href: "/profilo", label: "Profilo", icon: IconUser },
+      { href: "/abbonamento", label: "Abbonamento", icon: IconCard },
+    ],
+  },
 ];
+
+/** Voci di navigazione, usate anche dalla ricerca. */
+export const navItems = groups.flatMap((g) => g.items);
 
 export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { me } = useMe();
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/") ||
-      (href === "/generatore" && pathname === "/player");
+    href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(href + "/") || (href === "/generatore" && pathname === "/player");
 
   return (
     <nav
@@ -92,9 +109,7 @@ export function Sidebar() {
                 title={collapsed ? it.label : undefined}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-[9px] border-l-[3px] px-3 text-[15px] font-medium ${
-                  active
-                    ? "border-accent-soft bg-white/[0.13] text-white"
-                    : "border-transparent hover:bg-white/[0.06]"
+                  active ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent hover:bg-white/[0.06]"
                 }`}
               >
                 <Icon size={19} />
@@ -111,19 +126,21 @@ export function Sidebar() {
         </div>
       ))}
 
-      <div className="mt-auto flex items-center gap-3 border-t border-white/12 px-1.5 pt-4">
-        <span className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-[#5c6478] text-[13px] font-bold text-white">
-          {currentUser.initials}
-        </span>
-        {!collapsed && (
+      <Link href="/profilo" className="mt-auto flex items-center gap-3 border-t border-white/12 px-1.5 pt-4">
+        {me ? (
+          <Avatar name={me.name} initials={me.initials} color={me.color} />
+        ) : (
+          <span className="size-[38px] shrink-0 rounded-full bg-white/10" />
+        )}
+        {!collapsed && me && (
           <span className="flex min-w-0 flex-col">
-            <span className="text-[15px] font-semibold text-white">{currentUser.name}</span>
-            <span className="text-xs text-[#b4c1da]">
-              {currentUser.role} · {currentUser.plan}
+            <span className="truncate text-[15px] font-semibold text-white">{me.name}</span>
+            <span className="truncate text-xs text-[#b4c1da]">
+              {[me.role, planLabel(me.plan)].filter(Boolean).join(" · ")}
             </span>
           </span>
         )}
-      </div>
+      </Link>
       {isSupabaseConfigured && !collapsed && (
         <form action="/auth/signout" method="post" className="px-1.5 pt-2">
           <button type="submit" className="min-h-9 text-[13px] text-nav-muted hover:text-white">

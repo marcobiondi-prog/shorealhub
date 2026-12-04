@@ -70,7 +70,9 @@ function frameStats(data: Uint8ClampedArray) {
   const top = [0, 0, 0];
   const bottom = [0, 0, 0];
   for (let i = 0; i < n; i++) {
-    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const r = data[i * 4],
+      g = data[i * 4 + 1],
+      b = data[i * 4 + 2];
     const y = 0.299 * r + 0.587 * g + 0.114 * b;
     gray[i] = y;
     sum += y;
@@ -83,7 +85,9 @@ function frameStats(data: Uint8ClampedArray) {
   let varSum = 0;
   for (let i = 0; i < n; i++) varSum += (gray[i] - mean) ** 2;
 
-  let lapSum = 0, lapSq = 0, count = 0;
+  let lapSum = 0,
+    lapSq = 0,
+    count = 0;
   for (let y = 1; y < SAMPLE_H - 1; y++) {
     for (let x = 1; x < SAMPLE_W - 1; x++) {
       const i = y * SAMPLE_W + x;
@@ -139,7 +143,8 @@ export async function analyzeVideo(file: File): Promise<Analysis> {
     // Movimento: differenza media tra fotogrammi consecutivi. Troppo caotico penalizza.
     let diff = 0;
     for (let k = 1; k < stats.length; k++) {
-      const a = stats[k - 1].gray, b = stats[k].gray;
+      const a = stats[k - 1].gray,
+        b = stats[k].gray;
       let d = 0;
       for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
       diff += d / a.length / 255;
@@ -195,5 +200,7 @@ export function varietyScore(palette: string[], others: string[][]): number {
 }
 
 export function totalScore(b: Breakdown): number {
-  return Math.round(b.quality * SCORE_WEIGHTS.quality + b.motion * SCORE_WEIGHTS.motion + b.variety * SCORE_WEIGHTS.variety);
+  return Math.round(
+    b.quality * SCORE_WEIGHTS.quality + b.motion * SCORE_WEIGHTS.motion + b.variety * SCORE_WEIGHTS.variety,
+  );
 }

@@ -23,6 +23,7 @@ import {
   WebMOutputFormat,
 } from "mediabunny";
 import { overlaps, transitionFrame, type Transition } from "./transitions";
+import { drawTitles, type Titles } from "./titles";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
 export type Quality = "720p" | "1080p" | "4K";
@@ -65,6 +66,8 @@ export type ExportProgress = {
 
 export type ExportResult = {
   blob: Blob;
+  /** Durata in secondi. */
+  duration: number;
   extension: string;
   codec: string;
   width: number;
@@ -75,6 +78,10 @@ export async function renderReel(opts: {
   urls: string[];
   /** Transizione in uscita di ogni clip, nello stesso ordine di `urls`. */
   transitions?: Transition[];
+  /** Titoli di apertura e chiusura. */
+  titles?: Titles;
+  /** Traccia musicale (URL leggibile dal browser) e suo volume 0-1. */
+  music?: { url: string; volume: number } | null;
   aspect: AspectId;
   quality: Quality;
   onProgress?: (p: ExportProgress) => void;
@@ -85,9 +92,7 @@ export async function renderReel(opts: {
   const { width, height } = outputSize(opts.aspect, opts.quality);
   onProgress?.({ phase: "preparazione", ratio: 0, clip: 0 });
 
-  const inputs = urls.map(
-    (url) => new Input({ source: new UrlSource(url), formats: ALL_FORMATS }),
-  );
+  const inputs = urls.map((url) => new Input({ source: new UrlSource(url), formats: ALL_FORMATS }));
   let output: Output | null = null;
   try {
     const clips = await Promise.all(
@@ -120,19 +125,17 @@ export async function renderReel(opts: {
     const totalFrames = cursor;
 
     // H.264 in MP4 dove possibile (massima compatibilità), altrimenti VP9 in WebM.
-    const videoCodec = await getFirstEncodableVideoCodec(
-      ["avc", "vp9", "av1"],
-      { width, height },
-    );
-    if (!videoCodec)
-      throw new Error(
-        `Questo browser non riesce a codificare video ${width}×${height}`,
-      );
-    const format =
-      videoCodec === "avc"
-        ? new Mp4OutputFormat({ fastStart: "in-memory" })
-        : new WebMOutputFormat();
-    const withAudio = clips.some((c) => c.audio);
+    const videoCodec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1"], { width, height });
+    if (!videoCodec) throw new Error(`Questo browser non riesce a codificare video ${width}×${height}`);
+    const format = videoCodec === "avc" ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat();
+    // La musica si scarica subito: senza, inutile preparare la traccia audio.
+    let musicData: ArrayBuffer | null = null;
+    if (opts.music?.url) {
+      const res = await fetch(opts.music.url);
+      if (!res.ok) throw new Error("Traccia musicale non disponibile");
+      musicData = await res.arrayBuffer();
+    }
+    const withAudio = clips.some((c) => c.audio) || !!musicData;
     const audioCodec = withAudio
       ? await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(), {
           numberOfChannels: 2,
@@ -151,24 +154,17 @@ export async function renderReel(opts: {
       keyFrameInterval: 2,
     });
     output.addVideoTrack(videoSource, { frameRate: FPS });
-    const audioSource = audioCodec
-      ? new AudioBufferSource({ codec: audioCodec, bitrate: QUALITY_HIGH })
-      : null;
+    const audioSource = audioCodec ? new AudioBufferSource({ codec: audioCodec, bitrate: QUALITY_HIGH }) : null;
     if (audioSource) output.addAudioTrack(audioSource);
     await output.start();
 
     const abortIfNeeded = () => {
-      if (signal?.aborted)
-        throw new DOMException("Esportazione annullata", "AbortError");
+      if (signal?.aborted) throw new DOMException("Esportazione annullata", "AbortError");
     };
 
     // Audio: un unico mix dell'intero reel, con dissolvenza incrociata dove le clip si sovrappongono.
     if (audioSource) {
-      const mix = new OfflineAudioContext(
-        2,
-        Math.round((totalFrames / FPS) * SAMPLE_RATE),
-        SAMPLE_RATE,
-      );
+      const mix = new OfflineAudioContext(2, Math.round((totalFrames / FPS) * SAMPLE_RATE), SAMPLE_RATE);
       for (const [k, clip] of clips.entries()) {
         if (!clip.audio) continue;
         abortIfNeeded();
@@ -184,9 +180,10 @@ export async function renderReel(opts: {
           gain.gain.setValueAtTime(1, at + seconds - fadeOut);
           gain.gain.linearRampToValueAtTime(0, at + seconds);
         }
-        for await (const { buffer, timestamp } of new AudioBufferSink(
-          clip.audio,
-        ).buffers(clip.start, clip.start + seconds)) {
+        for await (const { buffer, timestamp } of new AudioBufferSink(clip.audio).buffers(
+          clip.start,
+          clip.start + seconds,
+        )) {
           const node = mix.createBufferSource();
           node.buffer = buffer;
           node.connect(gain);
@@ -195,6 +192,17 @@ export async function renderReel(opts: {
           else node.start(at, -rel);
           node.stop(at + seconds);
         }
+      }
+      if (musicData && opts.music) {
+        const end = totalFrames / FPS;
+        const track = mix.createBufferSource();
+        track.buffer = await mix.decodeAudioData(musicData);
+        const gain = mix.createGain();
+        gain.gain.setValueAtTime(opts.music.volume, 0);
+        gain.gain.setValueAtTime(opts.music.volume, Math.max(0, end - 2));
+        gain.gain.linearRampToValueAtTime(0, end);
+        track.connect(gain).connect(mix.destination);
+        track.start(0);
       }
       await audioSource.add(await mix.startRendering());
     }
@@ -215,10 +223,7 @@ export async function renderReel(opts: {
           fit: "cover",
           poolSize: 3,
         });
-        const times = Array.from(
-          { length: clip.frames },
-          (_, i) => clip.start + i / FPS,
-        );
+        const times = Array.from({ length: clip.frames }, (_, i) => clip.start + i / FPS);
         r = {
           it: sink.canvasesAtTimestamps(times)[Symbol.asyncIterator](),
           last: null,
@@ -230,12 +235,7 @@ export async function renderReel(opts: {
       if (!done && value) r.last = value.canvas;
       return r.last;
     };
-    const draw = (
-      img: CanvasImageSource | null,
-      x = 0,
-      alpha = 1,
-      blur = 0,
-    ) => {
+    const draw = (img: CanvasImageSource | null, x = 0, alpha = 1, blur = 0) => {
       if (!img) return;
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -246,9 +246,7 @@ export async function renderReel(opts: {
 
     for (let n = 0; n < totalFrames; n++) {
       abortIfNeeded();
-      const active = clips
-        .map((_, k) => k)
-        .filter((k) => n >= offsets[k] && n < offsets[k] + clips[k].frames);
+      const active = clips.map((_, k) => k).filter((k) => n >= offsets[k] && n < offsets[k] + clips[k].frames);
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, width, height);
       if (active.length === 1) {
@@ -270,6 +268,7 @@ export async function renderReel(opts: {
           readers.delete(k);
         }
       }
+      if (opts.titles) drawTitles(ctx, width, height, n / FPS, totalFrames / FPS, opts.titles);
       await videoSource.add(n / FPS, 1 / FPS);
       if (n % 5 === 0)
         onProgress?.({
@@ -283,6 +282,7 @@ export async function renderReel(opts: {
     await output.finalize();
     const buffer = (output.target as BufferTarget).buffer!;
     return {
+      duration: totalFrames / FPS,
       blob: new Blob([buffer], { type: format.mimeType }),
       extension: format.fileExtension,
       codec: videoCodec === "avc" ? "H.264" : videoCodec.toUpperCase(),
@@ -290,8 +290,7 @@ export async function renderReel(opts: {
       height,
     };
   } catch (e) {
-    if (output && output.state !== "finalized" && output.state !== "canceled")
-      await output.cancel().catch(() => {});
+    if (output && output.state !== "finalized" && output.state !== "canceled") await output.cancel().catch(() => {});
     throw e;
   } finally {
     inputs.forEach((i) => i.dispose());

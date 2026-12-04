@@ -4,16 +4,31 @@ import { useState } from "react";
 import { IconCheck } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { plans } from "@/lib/data";
+import { planLabel, useMe } from "@/lib/me";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export function Pricing() {
   const [yearly, setYearly] = useState(true);
+  const { me } = useMe();
+  // Finché i pagamenti non sono collegati, tutte le funzioni sono disponibili a tutti.
+  const live = isSupabaseConfigured;
 
   return (
     <>
       <header className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-[34px] font-bold tracking-tight">Scegli il piano adatto al tuo lavoro</h1>
         <p className="text-base text-muted">Per studenti, freelance e studi creativi. Disdici quando vuoi.</p>
-        <div role="group" aria-label="Fatturazione" className="mt-4 flex overflow-hidden rounded-[9px] border border-line-strong">
+        {live && (
+          <p className="mt-2 max-w-xl rounded-lg border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm text-ink-soft">
+            Sei sul {planLabel(me?.plan ?? null)}. Durante la fase di lancio tutte le funzioni sono gratuite: i piani a
+            pagamento si attiveranno più avanti.
+          </p>
+        )}
+        <div
+          role="group"
+          aria-label="Fatturazione"
+          className="mt-4 flex overflow-hidden rounded-[9px] border border-line-strong"
+        >
           {[
             { v: false, label: "Mensile" },
             { v: true, label: "Annuale" },
@@ -55,8 +70,13 @@ export function Pricing() {
               <span className="text-[15px] text-faint">/mese</span>
             </div>
             <p className="min-h-[45px] text-[15px] leading-normal text-muted">{p.description}</p>
-            <Button variant={p.featured ? "primary" : "secondary"} className="text-[15px]">
-              {p.cta}
+            <Button
+              variant={p.featured ? "primary" : "secondary"}
+              className="text-[15px]"
+              disabled={live}
+              title={live ? "I pagamenti non sono ancora attivi" : undefined}
+            >
+              {live ? (me?.plan === p.id ? "Il tuo piano" : "In arrivo") : p.cta}
             </Button>
             <hr className="border-line" />
             <ul className="flex flex-col gap-3 text-[15px] text-ink-soft">

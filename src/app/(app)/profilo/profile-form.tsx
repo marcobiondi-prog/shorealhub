@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Card, PageTitle } from "@/components/ui";
+import { Avatar, planLabel, useMe, type Me } from "@/lib/me";
+
+const field =
+  "min-h-11 rounded-[10px] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
+
+export function ProfileForm() {
+  const { me, loading } = useMe();
+  if (loading) return <main className="px-8 py-7 text-muted">Caricamento…</main>;
+  if (!me) return <main className="px-8 py-7 text-muted">Accedi per vedere il tuo profilo.</main>;
+  // La chiave azzera il modulo quando il profilo viene ricaricato.
+  return <Form key={me.id} me={me} />;
+}
+
+function Form({ me }: { me: Me }) {
+  const { updateProfile } = useMe();
+  const [name, setName] = useState(me.name);
+  const [role, setRole] = useState(me.role);
+  const [city, setCity] = useState(me.city);
+  const [contacts, setContacts] = useState(me.contacts);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [error, setError] = useState("");
+
+  const dirty = name !== me.name || role !== me.role || city !== me.city || contacts !== me.contacts;
+
+  return (
+    <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
+      <PageTitle eyebrow={me.email} title="Profilo" />
+      <Card className="flex max-w-2xl flex-col gap-5 p-6">
+        <div className="flex items-center gap-4">
+          <Avatar name={name || me.name} color={me.color} size={64} />
+          <div className="flex flex-col gap-0.5">
+            <span className="text-lg font-semibold">{name || me.name}</span>
+            <span className="text-sm text-muted">{planLabel(me.plan)}</span>
+          </div>
+        </div>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setStatus("saving");
+            try {
+              await updateProfile({
+                display_name: name.trim(),
+                role: role.trim(),
+                city: city.trim(),
+                contacts: contacts.trim(),
+              });
+              setStatus("saved");
+            } catch (err) {
+              setError((err as Error).message);
+              setStatus("error");
+            }
+          }}
+        >
+          <label className="flex flex-col gap-1.5 text-sm text-ink-soft">
+            Nome visibile
+            <input className={field} value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+          </label>
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+            <label className="flex flex-col gap-1.5 text-sm text-ink-soft">
+              Ruolo
+              <input
+                className={field}
+                value={role}
+                maxLength={80}
+                placeholder="Videomaker, motion designer…"
+                onChange={(e) => setRole(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm text-ink-soft">
+              Città
+              <input className={field} value={city} maxLength={80} onChange={(e) => setCity(e.target.value)} />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1.5 text-sm text-ink-soft">
+            Contatti
+            <input
+              className={field}
+              value={contacts}
+              maxLength={160}
+              placeholder="email · sito · @instagram"
+              aria-describedby="contatti-aiuto"
+              onChange={(e) => setContacts(e.target.value)}
+            />
+          </label>
+          <span id="contatti-aiuto" className="-mt-2.5 text-xs text-faint">
+            Nome, ruolo, città e contatti sono i testi predefiniti dei titoli del reel.
+          </span>
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="primary" disabled={!dirty || status === "saving"}>
+              {status === "saving" ? "Salvataggio…" : "Salva"}
+            </Button>
+            {status === "saved" && !dirty && <span className="text-sm text-success">Salvato</span>}
+            {status === "error" && (
+              <span role="alert" className="text-sm text-danger">
+                Non salvato: {error}
+              </span>
+            )}
+          </div>
+        </form>
+      </Card>
+    </main>
+  );
+}

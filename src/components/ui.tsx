@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
-import { currentUser } from "@/lib/data";
-import { IconSearch } from "./icons";
+import { TopbarTools } from "./topbar-tools";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -77,26 +76,7 @@ export function Topbar({ crumb }: { crumb: string }) {
       <nav aria-label="Percorso" className="text-base text-faint">
         Workspace <span aria-hidden="true">/</span> <span className="font-semibold text-ink">{crumb}</span>
       </nav>
-      <div className="flex items-center gap-3.5">
-        <label className="flex min-h-10 w-[300px] items-center gap-2.5 rounded-[10px] border border-line-strong bg-field pr-2 pl-3.5 max-sm:w-44">
-          <IconSearch size={16} className="text-faint" />
-          <span className="sr-only">Cerca</span>
-          <input
-            type="search"
-            placeholder="Cerca progetti, artisti…"
-            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
-          />
-          <kbd className="rounded-[5px] border border-white/20 px-1.5 py-0.5 font-sans text-[11px] text-faint max-sm:hidden">
-            Ctrl K
-          </kbd>
-        </label>
-        <span
-          className="flex size-[38px] items-center justify-center rounded-full bg-[#c0566b] text-[13px] font-bold text-white"
-          aria-label={currentUser.name}
-        >
-          {currentUser.initials}
-        </span>
-      </div>
+      <TopbarTools />
     </header>
   );
 }
