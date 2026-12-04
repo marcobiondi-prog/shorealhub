@@ -322,7 +322,7 @@ export function MobileNav() {
                   const inner = (
                     <>
                       <span className="flex w-7 justify-center text-nav-muted">
-                        <Icon size={21} />
+                        <Icon size={24} />
                       </span>
                       <span className="flex-1">{x.label}</span>
                       <span className="text-nav-muted">
@@ -353,7 +353,7 @@ export function MobileNav() {
                       className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
                     >
                       <span className="flex w-7 justify-center">
-                        <IconLogout size={21} />
+                        <IconLogout size={24} />
                       </span>
                       Esci
                     </button>
@@ -373,7 +373,7 @@ export function MobileNav() {
                     aria-label="Chiudi il menu"
                     className="mb-2 flex h-16 shrink-0 items-center justify-center text-white hover:bg-white/[0.06]"
                   >
-                    <IconClose size={22} />
+                    <IconClose size={24} />
                   </button>
                   {sections.map((x) => {
                     const Icon = x.icon;
@@ -382,7 +382,7 @@ export function MobileNav() {
                     const cls = `flex h-13 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
                     return direct ? (
                       <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
-                        <Icon size={22} />
+                        <Icon size={25} />
                       </Link>
                     ) : (
                       <button
@@ -393,7 +393,7 @@ export function MobileNav() {
                         onClick={() => openSection(x)}
                         className={cls}
                       >
-                        <Icon size={22} />
+                        <Icon size={25} />
                       </button>
                     );
                   })}
@@ -403,7 +403,7 @@ export function MobileNav() {
                         type="submit"
                         className="flex h-14 w-full flex-col items-center justify-center gap-0.5 border-l-[3px] border-transparent text-[11px] text-nav-muted hover:bg-white/[0.06] hover:text-white"
                       >
-                        <IconLogout size={19} />
+                        <IconLogout size={22} />
                         Esci
                       </button>
                     </form>
@@ -441,7 +441,7 @@ export function MobileNav() {
                           }`}
                         >
                           <span className="text-white">
-                            <Icon size={30} />
+                            <Icon size={36} />
                           </span>
                           {it.label}
                         </Link>
