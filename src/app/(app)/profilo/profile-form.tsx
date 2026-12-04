@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, PageTitle } from "@/components/ui";
 import { Avatar, planLabel, useMe, type Me } from "@/lib/me";
@@ -8,9 +9,29 @@ const field =
   "min-h-11 rounded-[10px] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
 
 export function ProfileForm() {
-  const { me, loading } = useMe();
-  if (loading) return <main className="px-8 py-7 text-muted">Caricamento…</main>;
-  if (!me) return <main className="px-8 py-7 text-muted">Accedi per vedere il tuo profilo.</main>;
+  const { me, loading, status, reload } = useMe();
+  if (loading) return <main className="px-8 py-7 text-muted max-md:px-4">Caricamento del profilo…</main>;
+  if (!me)
+    return (
+      <main className="flex flex-col items-start gap-3 px-8 py-7 max-md:px-4">
+        {status === "signed-out" ? (
+          <>
+            <p className="text-muted">La sessione è scaduta: accedi di nuovo per vedere il tuo profilo.</p>
+            <Link
+              href="/login?next=/profilo"
+              className="inline-flex min-h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white"
+            >
+              Accedi
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="text-muted">Non riesco a caricare il profilo: controlla la connessione.</p>
+            <Button onClick={reload}>Riprova</Button>
+          </>
+        )}
+      </main>
+    );
   // La chiave azzera il modulo quando il profilo viene ricaricato.
   return <Form key={me.id} me={me} />;
 }

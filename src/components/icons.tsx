@@ -59,3 +59,5 @@ export const IconFilm = make("M3 5h18v14H3z M10 9l5 3-5 3z");
 export const IconUser = make("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4 21a8 8 0 0 1 16 0");
 export const IconMusic = make("M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z");
 export const IconShare = make("M4 12v8h16v-8 M12 3v13 M7 8l5-5 5 5");
+export const IconMenu = make("M4 6h16 M4 12h16 M4 18h16");
+export const IconClose = make("M6 6l12 12 M18 6L6 18");
