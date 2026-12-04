@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #f1f3f7;
+  --color-ink-soft: #d3d7df;
+  --color-muted: #b7bdc9;
+  --color-faint: #8e95a3;
+
+  --color-base: #26282d;
+  --color-bar: #2a2c31;
+  --color-card: #2d2f34;
+  --color-field: #24262b;
+  --color-raised: #3a3c42;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.14);
+
+  --color-navy-900: #1a2a52;
+  --color-navy-800: #1c3266;
+  --color-navy-700: #22428a;
+  --color-nav-text: #dce4f3;
+  --color-nav-muted: #9fb0d0;
+
+  --color-accent: #6f97ee;
+  --color-accent-soft: #8fb1f5;
+  --color-accent-strong: #2e5bc9;
+  --color-accent-deep: #1d3f94;
+  --color-success: #3fbf7f;
+  --color-warning: #f2c46b;
+  --color-danger: #f29a8a;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-base);
+    color: var(--color-ink);
+    letter-spacing: 0.005em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent-soft);
+    outline-offset: 2px;
+  }
+}
+
+@utility bg-nav {
+  background: linear-gradient(180deg, #1a2a52 0%, #1c3266 55%, #22428a 100%);
+}
+
+@utility bg-primary {
+  background: linear-gradient(180deg, #2e5bc9, #1d3f94);
+}

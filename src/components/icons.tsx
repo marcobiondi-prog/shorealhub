@@ -1,0 +1,59 @@
+import type { SVGProps } from "react";
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+function make(d: string, opts: { fill?: boolean } = {}) {
+  return function Icon({ size = 20, ...rest }: IconProps) {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill={opts.fill ? "currentColor" : "none"}
+        stroke={opts.fill ? "none" : "currentColor"}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        {...rest}
+      >
+        <path d={d} />
+      </svg>
+    );
+  };
+}
+
+export const IconGrid = make("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
+export const IconSparkle = make(
+  "M12 2v4 M12 18v4 M4.9 4.9l2.8 2.8 M16.3 16.3l2.8 2.8 M2 12h4 M18 12h4 M4.9 19.1l2.8-2.8 M16.3 7.7l2.8-2.8",
+);
+export const IconScissors = make(
+  "M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M8.1 8.1L20 20 M8.1 15.9L20 4",
+);
+export const IconUpload = make("M12 15V3 M7 8l5-5 5 5 M4 15v5h16v-5");
+export const IconTrophy = make(
+  "M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M7 6H4v1a3 3 0 0 0 3 3 M17 6h3v1a3 3 0 0 1-3 3",
+);
+export const IconChat = make("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z");
+export const IconMonitor = make("M3 4h18v12H3z M8 20h8 M12 16v4");
+export const IconCard = make("M3 5h18v14H3z M3 10h18");
+export const IconPanel = make("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 4v16");
+export const IconSearch = make("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-3.5-3.5");
+export const IconCheck = make("M5 12l5 5 9-10");
+export const IconPlay = make("M6 4l14 8-14 8z", { fill: true });
+export const IconPause = make("M6 5h4v14H6z M14 5h4v14h-4z", { fill: true });
+export const IconMic = make("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3");
+export const IconPlus = make("M12 5v14 M5 12h14");
+export const IconThumb = make(
+  "M7 10v11H3V10z M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7",
+);
+export const IconArrowLeft = make("M15 18l-6-6 6-6");
+export const IconArrowRight = make("M9 18l6-6-6-6");
+export const IconTrash = make("M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13");
+export const IconVolume = make("M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6");
+export const IconExpand = make("M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5");
+export const IconCursor = make("M4 3l16 8-7 2-3 7z");
+export const IconNote = make("M4 4h16v10l-6 6H4z M14 20v-6h6");
+export const IconText = make("M5 5h14 M12 5v14");
+export const IconPen = make("M3 21l4-1L19 8l-3-3L4 17z");
+export const IconFilm = make("M3 5h18v14H3z M10 9l5 3-5 3z");
