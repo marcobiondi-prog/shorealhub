@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
@@ -30,6 +30,20 @@ export function Generatore() {
   } = useReel();
   const [filter, setFilter] = useState<Filter>("tutte");
   const [generating, setGenerating] = useState(false);
+  /** Carosello del telefono: clip in vista. */
+  const strip = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(0);
+  const slideWidth = () => {
+    const el = strip.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    return first ? first.offsetWidth + parseFloat(getComputedStyle(el!).columnGap || "0") : 1;
+  };
+  const goToSlide = (i: number) => strip.current?.scrollTo({ left: i * slideWidth(), behavior: "smooth" });
+  const changeFilter = (f: Filter) => {
+    setFilter(f);
+    setSlide(0);
+    strip.current?.scrollTo({ left: 0 });
+  };
 
   const visible = allClips.filter((c) => {
     const isSel = !excluded.includes(c.id);
@@ -108,7 +122,7 @@ export function Generatore() {
               className="max-md:w-full"
               label="Filtro"
               value={filter}
-              onChange={setFilter}
+              onChange={changeFilter}
               options={[
                 { value: "tutte", label: "Tutte" },
                 { value: "selezionate", label: "Selezionate" },
@@ -127,7 +141,17 @@ export function Generatore() {
             </Card>
           )}
           {loading && <p className="text-sm text-faint">Caricamento delle clip…</p>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5 max-md:grid-cols-2 max-md:gap-2.5">
+          {/* Telefono: carosello da scorrere col dito, la clip successiva si intravede a destra. */}
+          <div
+            ref={strip}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              // In fondo l'ultima clip non può allinearsi a sinistra: conta come raggiunta.
+              const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 2;
+              setSlide(atEnd ? visible.length - 1 : Math.round(el.scrollLeft / slideWidth()));
+            }}
+            className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+          >
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
               return (
@@ -136,11 +160,14 @@ export function Generatore() {
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => toggleClip(c.id)}
-                  className={`flex flex-col overflow-hidden rounded-xl border-2 bg-card text-left ${
+                  className={`flex flex-col overflow-hidden rounded-xl border-2 bg-card text-left max-md:w-[68%] max-md:shrink-0 max-md:snap-start ${
                     isSel ? "border-accent" : "border-transparent opacity-70"
                   }`}
                 >
-                  <div className="relative h-[118px] max-md:h-24" style={{ background: thumb(c) }}>
+                  <div
+                    className="relative h-[118px] max-md:aspect-square max-md:h-auto"
+                    style={{ background: thumb(c) }}
+                  >
                     <span
                       className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(c.score)}`}
                     >
@@ -155,14 +182,39 @@ export function Generatore() {
                       </span>
                     )}
                   </div>
-                  <div className="flex min-w-0 flex-col gap-0.5 px-3 pt-2.5 pb-3 max-md:px-2.5 max-md:pt-2 max-md:pb-2.5">
-                    <span className="truncate text-sm font-semibold max-md:text-[13px]">{c.name}</span>
+                  <div className="flex min-w-0 flex-col gap-0.5 px-3 pt-2.5 pb-3">
+                    <span className="truncate text-sm font-semibold max-md:text-[15px]">{c.name}</span>
                     <span className="truncate text-xs text-faint">{c.tags}</span>
                   </div>
                 </button>
               );
             })}
           </div>
+          {visible.length > 1 && (
+            <div className="flex items-center justify-center gap-3 md:hidden">
+              {visible.length <= 12 && (
+                <div className="flex gap-1.5">
+                  {visible.map((c, i) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-label={`Vai alla clip ${i + 1}`}
+                      aria-current={i === slide}
+                      onClick={() => goToSlide(i)}
+                      className="flex size-6 items-center justify-center"
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full transition-all ${i === slide ? "w-4 bg-accent" : "w-1.5 bg-white/30"}`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <span className="text-xs text-faint tabular-nums">
+                {Math.min(slide + 1, visible.length)} / {visible.length}
+              </span>
+            </div>
+          )}
         </section>
 
         <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
