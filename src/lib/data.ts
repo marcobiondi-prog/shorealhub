@@ -68,7 +68,7 @@ export const weights = [
 ] as const;
 
 export type Plan = {
-  id: "studente" | "pro" | "studio";
+  id: "free" | "studente" | "pro" | "studio";
   name: string;
   yearly: number;
   monthly: number;
@@ -78,7 +78,17 @@ export type Plan = {
   featured?: boolean;
 };
 
+// Le restrizioni vere stanno in src/lib/plans.ts e nel database (public.plan_limits).
 export const plans: Plan[] = [
+  {
+    id: "free",
+    name: "Free",
+    yearly: 0,
+    monthly: 0,
+    description: "Per provare Reelhub.",
+    cta: "Inizia gratis",
+    features: ["1 showreel al mese", "Export fino a 720p", "Community: leggi, voti e mi piace"],
+  },
   {
     id: "studente",
     name: "Studente",
@@ -86,7 +96,7 @@ export const plans: Plan[] = [
     monthly: 5,
     description: "Per iniziare a costruire il portfolio.",
     cta: "Inizia",
-    features: ["3 showreel al mese", "Export fino a 1080p", "Accesso alla community"],
+    features: ["3 showreel al mese", "Export fino a 1080p", "Scrivi nelle discussioni", "1 lavagna di coworking tua"],
   },
   {
     id: "pro",
@@ -99,9 +109,9 @@ export const plans: Plan[] = [
     features: [
       "Showreel illimitati",
       "Export 4K, tutti i formati",
-      "Editor e motion graphics",
-      "Classifica e recensioni",
-      "Pubblicazione sui social",
+      "Editor: timeline, titoli e musica",
+      "Pubblicazione in classifica",
+      "3 lavagne di coworking tue",
     ],
   },
   {
@@ -111,12 +121,7 @@ export const plans: Plan[] = [
     monthly: 49,
     description: "Per team e studi che collaborano su progetti.",
     cta: "Contatta il team",
-    features: [
-      "Tutto il piano Pro",
-      "Fino a 10 postazioni",
-      "Stanze di coworking illimitate",
-      "Branding personalizzato",
-    ],
+    features: ["Tutto il piano Pro", "Lavagne di coworking illimitate"],
   },
 ];
 

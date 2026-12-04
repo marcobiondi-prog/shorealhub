@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconMic, IconPlay, IconPlus, IconThumb, IconTrash } from "@/components/icons";
+import { PlanNotice } from "@/components/plan-notice";
 import { Avatar, useMe } from "@/lib/me";
+import { limitsOf } from "@/lib/plans";
 import { formatTime } from "@/lib/reel-store";
 import { dayLabel, db, formatClock, loadPeople, loadShowcase, personOf, showcaseUrl } from "@/lib/supabase/community";
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
@@ -489,71 +491,82 @@ export function LiveChat() {
             {error}
           </p>
         )}
-        <form
-          className="relative px-7 pt-2 pb-6 max-md:px-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          {attach && (
-            <div className="mb-2 flex items-center gap-2 text-[13px] text-muted">
-              Allegato: <strong className="text-ink">{attach.title}</strong>
-              <button type="button" onClick={() => setAttach(null)} className="text-faint underline">
-                rimuovi
+        {me && !limitsOf(me.plan).post ? (
+          <div className="px-7 pt-2 pb-6 max-md:px-4">
+            <div className="rounded-xl border border-line bg-card px-4 py-3">
+              <PlanNotice>
+                Con il piano Free puoi leggere le discussioni e mettere &quot;mi piace&quot;; per scrivere serve un
+                piano Studente, Pro o Studio.
+              </PlanNotice>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="relative px-7 pt-2 pb-6 max-md:px-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            {attach && (
+              <div className="mb-2 flex items-center gap-2 text-[13px] text-muted">
+                Allegato: <strong className="text-ink">{attach.title}</strong>
+                <button type="button" onClick={() => setAttach(null)} className="text-faint underline">
+                  rimuovi
+                </button>
+              </div>
+            )}
+            {menu && (
+              <div className="absolute bottom-[84px] left-7 z-10 flex w-80 flex-col rounded-xl border border-line-strong bg-raised p-1.5 shadow-2xl">
+                <span className="px-2.5 py-1.5 text-xs text-faint">Allega un tuo reel pubblicato</span>
+                {myReels.length === 0 ? (
+                  <span className="px-2.5 py-2 text-sm text-muted">
+                    Nessun reel pubblicato.{" "}
+                    <Link href="/esporta" className="text-accent-soft underline">
+                      Pubblicalo da Esporta
+                    </Link>
+                  </span>
+                ) : (
+                  myReels.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setAttach(r);
+                        setMenu(false);
+                      }}
+                      className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-white/10"
+                    >
+                      <span className="truncate">{r.title}</span>
+                      <span className="text-xs text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+            <VoiceComposer onRecorded={sendVoice} sending={sendingVoice}>
+              <button
+                type="button"
+                aria-label="Allega un reel"
+                aria-expanded={menu}
+                onClick={() => setMenu((x) => !x)}
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
+              >
+                <IconPlus size={16} />
               </button>
-            </div>
-          )}
-          {menu && (
-            <div className="absolute bottom-[84px] left-7 z-10 flex w-80 flex-col rounded-xl border border-line-strong bg-raised p-1.5 shadow-2xl">
-              <span className="px-2.5 py-1.5 text-xs text-faint">Allega un tuo reel pubblicato</span>
-              {myReels.length === 0 ? (
-                <span className="px-2.5 py-2 text-sm text-muted">
-                  Nessun reel pubblicato.{" "}
-                  <Link href="/esporta" className="text-accent-soft underline">
-                    Pubblicalo da Esporta
-                  </Link>
-                </span>
-              ) : (
-                myReels.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      setAttach(r);
-                      setMenu(false);
-                    }}
-                    className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-white/10"
-                  >
-                    <span className="truncate">{r.title}</span>
-                    <span className="text-xs text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-          <VoiceComposer onRecorded={sendVoice} sending={sendingVoice}>
-            <button
-              type="button"
-              aria-label="Allega un reel"
-              aria-expanded={menu}
-              onClick={() => setMenu((x) => !x)}
-              className="flex size-8 shrink-0 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
-            >
-              <IconPlus size={16} />
-            </button>
-            <label className="flex min-w-0 flex-1">
-              <span className="sr-only">Messaggio</span>
-              <input
-                value={draft}
-                maxLength={4000}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Scrivi in #${channelId}`}
-                className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
-              />
-            </label>
-          </VoiceComposer>
-        </form>
+              <label className="flex min-w-0 flex-1">
+                <span className="sr-only">Messaggio</span>
+                <input
+                  value={draft}
+                  maxLength={4000}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Scrivi in #${channelId}`}
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+                />
+              </label>
+            </VoiceComposer>
+          </form>
+        )}
       </main>
     </div>
   );

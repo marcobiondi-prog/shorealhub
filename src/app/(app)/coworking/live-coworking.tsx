@@ -6,6 +6,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button, PageTitle } from "@/components/ui";
 import { IconCursor, IconNote, IconText, IconTrash } from "@/components/icons";
 import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
+import { limitsOf } from "@/lib/plans";
 import { db, loadPeople, personOf } from "@/lib/supabase/community";
 import type { NoteRow } from "@/lib/supabase/types";
 
@@ -170,7 +171,12 @@ export function LiveCoworking() {
       .insert({ room, body: "", color, x: clampX(x - 100), y: clampY(y - 30) })
       .select()
       .single();
-    if (e) return setError(e.message);
+    if (e)
+      return setError(
+        e.code === "42501"
+          ? `Con il tuo piano non puoi aprire altre lavagne nuove: scrivi in una lavagna esistente oppure passa a un piano superiore (Abbonamento).`
+          : e.message,
+      );
     setNotes((ns) => (ns.some((n) => n.id === data.id) ? ns : [...ns, data]));
     setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-note="${data.id}"]`)?.focus(), 50);
   };
@@ -219,6 +225,10 @@ export function LiveCoworking() {
           </select>
         </label>
         <Button
+          disabled={!!me && limitsOf(me.plan).ownRooms === 0}
+          title={
+            !!me && limitsOf(me.plan).ownRooms === 0 ? "Con il piano Free si usano le lavagne esistenti" : undefined
+          }
           onClick={() => {
             const name = prompt("Nome della nuova lavagna")?.trim().slice(0, 60);
             if (name) {

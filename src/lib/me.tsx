@@ -17,6 +17,8 @@ export type Me = {
   city: string;
   contacts: string;
   plan: Plan | null;
+  /** Può assegnare i piani agli utenti (pagina /admin). */
+  isAdmin: boolean;
   email: string;
 };
 
@@ -64,6 +66,7 @@ const demoMe: Me = {
   city: "Milano",
   contacts: "giulia@esempio.it · @giuliarinaldi.video",
   plan: "pro",
+  isAdmin: false,
   email: "giulia@esempio.it",
 };
 
@@ -79,6 +82,7 @@ function toMe(row: ProfileRow, email: string): Me {
     city: row.city,
     contacts: row.contacts,
     plan: row.plan,
+    isAdmin: !!row.is_admin,
     email,
   };
 }

@@ -33,7 +33,20 @@ export type ProfileRow = {
   contacts: string;
   /** Foto dell'account Google, scritta solo dal database. */
   avatar_url: string | null;
+  /** Amministratore: assegna i piani. Scritto solo dal database. */
+  is_admin: boolean;
   created_at: string;
+};
+
+export type ExportUsage = { plan: Plan | "free"; used: number; limit: number | null };
+export type AdminUserRow = {
+  id: string;
+  display_name: string;
+  email: string;
+  plan: Plan | "free";
+  is_admin: boolean;
+  created_at: string;
+  last_sign_in_at: string | null;
 };
 
 export type ProjectRow = {
@@ -134,7 +147,7 @@ export type NoteRow = {
 export type Database = {
   public: {
     Tables: {
-      profiles: Table<ProfileRow, "id", "display_name" | "role" | "plan" | "city" | "contacts" | "avatar_url" | "created_at">;
+      profiles: Table<ProfileRow, "id", "display_name" | "role" | "plan" | "city" | "contacts" | "avatar_url" | "is_admin" | "created_at">;
       projects: Table<ProjectRow, "name", Exclude<keyof ProjectRow, "name">>;
       channels: Table<ChannelRow, "id" | "topic", "position">;
       showcase: Table<
@@ -172,7 +185,13 @@ export type Database = {
       >;
     };
     Views: { showcase_ranking: { Row: ShowcaseRankingRow; Relationships: [] } };
-    Functions: Record<never, never>;
+    Functions: {
+      export_usage: { Args: Record<string, never>; Returns: ExportUsage };
+      start_export: { Args: { p_project: string; p_version: number; p_quality: string }; Returns: ExportUsage };
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+      admin_list_users: { Args: Record<string, never>; Returns: AdminUserRow[] };
+      admin_set_plan: { Args: { p_user: string; p_plan: string }; Returns: undefined };
+    };
     Enums: { plan: Plan; clip_status: ClipStatus };
     CompositeTypes: Record<never, never>;
   };
