@@ -22,6 +22,16 @@ const TEXT_COLOR = "#1a1d23";
 
 type Peer = { id: string; name: string; x?: number; y?: number };
 
+/**
+ * La lavagna ha la stessa misura su ogni dispositivo: le note restano nello stesso punto sul computer e sul
+ * telefono (dove la lavagna si scorre con il dito).
+ */
+const BOARD_W = 1800;
+const BOARD_H = 1100;
+const NOTE_W = 210;
+const clampX = (x: number) => Math.min(Math.max(0, x), BOARD_W - NOTE_W);
+const clampY = (y: number) => Math.min(Math.max(0, y), BOARD_H - 130);
+
 export function LiveCoworking() {
   const params = useSearchParams();
   const router = useRouter();
@@ -78,14 +88,27 @@ export function LiveCoworking() {
     if (!me) return;
     const supabase = db();
     let cancelled = false;
-    (async () => {
+    const load = async () => {
       const { data, error: e } = await supabase.from("notes").select("*").eq("room", room).order("created_at");
       if (cancelled) return;
-      if (e) setError(e.message);
-      await loadPeople((data ?? []).map((n) => n.author_id));
-      setPeopleVersion((v) => v + 1);
-      setNotes(data ?? []);
-    })();
+      if (e) return setError(e.message);
+      setError(null);
+      // Le note che si stanno spostando o scrivendo qui mantengono la versione locale.
+      setNotes((cur) =>
+        (data ?? []).map((row) =>
+          drag.current?.id === row.id || saveTimers.current.has(row.id)
+            ? (cur.find((n) => n.id === row.id) ?? row)
+            : row,
+        ),
+      );
+      // I nomi degli autori arrivano subito dopo, senza far aspettare le note.
+      void loadPeople((data ?? []).map((n) => n.author_id)).then(() => !cancelled && setPeopleVersion((v) => v + 1));
+    };
+    void load();
+    // Telefono in secondo piano o rete persa: al ritorno si recupera quello che è cambiato nel frattempo.
+    const onVisible = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", load);
 
     const ch = supabase.channel(`coworking:${room}`, {
       config: { presence: { key: me.id }, broadcast: { self: false } },
@@ -122,11 +145,16 @@ export function LiveCoworking() {
         void loadPeople(Object.keys(state)).then(() => setPeopleVersion((v) => v + 1));
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void ch.track({ name: me.name });
+        if (status !== "SUBSCRIBED") return;
+        void ch.track({ name: me.name });
+        // Anche dopo una riconnessione automatica.
+        void load();
       });
     channel.current = ch;
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", load);
       channel.current = null;
       void supabase.removeChannel(ch);
     };
@@ -139,7 +167,7 @@ export function LiveCoworking() {
     const color = kind === "text" ? TEXT_COLOR : NOTE_COLORS[notes.length % NOTE_COLORS.length];
     const { data, error: e } = await db()
       .from("notes")
-      .insert({ room, body: "", color, x: Math.max(0, x - 100), y: Math.max(0, y - 30) })
+      .insert({ room, body: "", color, x: clampX(x - 100), y: clampY(y - 30) })
       .select()
       .single();
     if (e) return setError(e.message);
@@ -151,6 +179,14 @@ export function LiveCoworking() {
     setNotes((ns) => ns.filter((n) => n.id !== id));
     const { error: e } = await db().from("notes").delete().eq("id", id);
     if (e) setError(e.message);
+  };
+
+  const endDrag = () => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    const n = notes.find((m) => m.id === d.id);
+    if (n) save(n.id, { x: n.x, y: n.y });
   };
 
   const others = Object.values(peers).filter((p) => p.id !== me?.id);
@@ -175,7 +211,7 @@ export function LiveCoworking() {
             onChange={(e) => router.replace(`/coworking?stanza=${encodeURIComponent(e.target.value)}`)}
             className="min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink"
           >
-            {rooms.map((r) => (
+            {(rooms.includes(room) ? rooms : [...rooms, room]).map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
@@ -211,40 +247,135 @@ export function LiveCoworking() {
         </p>
       )}
 
-      <div
-        ref={board}
-        className={`relative min-h-[620px] flex-1 touch-none overflow-hidden rounded-2xl border border-line bg-[#1a1d23] bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
-          tool !== "select" ? "cursor-copy" : ""
-        }`}
-        onPointerDown={(e) => {
-          if (tool === "select" || e.target !== e.currentTarget) return;
-          const { x, y } = local(e);
-          void addNote(x, y, tool);
-          setTool("select");
-        }}
-        onPointerMove={(e: PointerEvent) => {
-          if (!me) return;
-          const { x, y } = local(e);
-          const now = e.timeStamp;
-          if (now - lastCursor.current > 50) {
-            lastCursor.current = now;
-            broadcast("cursor", { id: me.id, name: me.name, x, y });
-          }
-          const d = drag.current;
-          if (!d) return;
-          const nx = Math.max(0, x - d.dx);
-          const ny = Math.max(0, y - d.dy);
-          patchLocal(d.id, { x: nx, y: ny });
-          broadcast("move", { id: d.id, x: nx, y: ny });
-        }}
-        onPointerUp={() => {
-          const d = drag.current;
-          if (!d) return;
-          drag.current = null;
-          const n = notes.find((m) => m.id === d.id);
-          if (n) save(n.id, { x: n.x, y: n.y });
-        }}
-      >
+      <div className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
+        <div className="absolute inset-0 overflow-auto overscroll-contain">
+          <div
+            ref={board}
+            className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
+              tool !== "select" ? "cursor-copy" : ""
+            }`}
+            style={{ width: BOARD_W, height: BOARD_H }}
+            onPointerDown={(e) => {
+              if (tool === "select" || e.target !== e.currentTarget) return;
+              const { x, y } = local(e);
+              void addNote(x, y, tool);
+              setTool("select");
+            }}
+            onPointerMove={(e: PointerEvent) => {
+              if (!me) return;
+              const { x, y } = local(e);
+              const now = e.timeStamp;
+              if (now - lastCursor.current > 50) {
+                lastCursor.current = now;
+                broadcast("cursor", { id: me.id, name: me.name, x, y });
+              }
+              const d = drag.current;
+              if (!d) return;
+              const nx = clampX(x - d.dx);
+              const ny = clampY(y - d.dy);
+              patchLocal(d.id, { x: nx, y: ny });
+              broadcast("move", { id: d.id, x: nx, y: ny });
+            }}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+          >
+            {notes.map((n, i) => {
+              const isText = n.color === TEXT_COLOR;
+              const author = personOf(n.author_id);
+              return (
+                <div
+                  key={n.id}
+                  className={`group absolute flex w-[210px] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
+                  style={{
+                    left: n.x,
+                    top: n.y,
+                    background: isText ? "transparent" : n.color,
+                    rotate: isText ? undefined : `${((n.id.charCodeAt(0) % 3) - 1) * 1.2}deg`,
+                  }}
+                >
+                  <div
+                    className={`flex h-7 cursor-grab touch-none items-center justify-between gap-1 px-2 text-[10px] font-semibold active:cursor-grabbing ${
+                      isText
+                        ? "text-faint opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                        : "text-black/50"
+                    }`}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      // Con il dito, gli eventi seguono la nota anche fuori dall'intestazione.
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                      const { x, y } = local(e);
+                      drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
+                    }}
+                    title="Trascina per spostare"
+                  >
+                    <span className="truncate">{author.name}</span>
+                    <span className="flex gap-1">
+                      {!isText && (
+                        <button
+                          type="button"
+                          aria-label="Cambia colore"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => {
+                            const color = NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length];
+                            patchLocal(n.id, { color });
+                            save(n.id, { color });
+                          }}
+                          className="size-3.5 rounded-full border border-black/30"
+                          style={{ background: NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length] }}
+                        />
+                      )}
+                      {n.author_id === me?.id && (
+                        <button
+                          type="button"
+                          aria-label="Elimina nota"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => void remove(n.id)}
+                          className="p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                        >
+                          <IconTrash size={14} />
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  <textarea
+                    data-note={n.id}
+                    aria-label={`${isText ? "Testo" : "Nota"} ${i + 1} di ${author.name}`}
+                    value={n.body}
+                    maxLength={500}
+                    placeholder={isText ? "Scrivi…" : "Nuova nota"}
+                    onChange={(e) => {
+                      patchLocal(n.id, { body: e.target.value });
+                      save(n.id, { body: e.target.value }, 400);
+                    }}
+                    className={`h-24 resize-none bg-transparent px-3 pb-3 text-sm leading-snug font-semibold outline-none ${
+                      isText ? "text-lg text-ink placeholder:text-faint" : "text-[#1b1d22] placeholder:text-black/40"
+                    }`}
+                  />
+                </div>
+              );
+            })}
+
+            {others
+              .filter((p) => p.x !== undefined)
+              .map((p) => (
+                <div
+                  key={p.id}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-20 flex items-start gap-1 transition-[left,top] duration-75"
+                  style={{ left: p.x, top: p.y }}
+                >
+                  <IconCursor size={16} className="text-white" />
+                  <span
+                    className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                    style={{ background: colorOf(p.id) }}
+                  >
+                    {p.name || initialsOf(p.name)}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
         <div
           role="toolbar"
           aria-label="Strumenti lavagna"
@@ -267,103 +398,13 @@ export function LiveCoworking() {
 
         {notes.length === 0 && (
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-faint">
-            Lavagna vuota: scegli la nota adesiva a sinistra e clicca dove vuoi aggiungerla.
+            Lavagna vuota: scegli la nota adesiva a sinistra e tocca dove vuoi aggiungerla.
           </p>
         )}
 
-        {notes.map((n, i) => {
-          const isText = n.color === TEXT_COLOR;
-          const author = personOf(n.author_id);
-          return (
-            <div
-              key={n.id}
-              className={`group absolute flex w-[210px] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
-              style={{
-                left: n.x,
-                top: n.y,
-                background: isText ? "transparent" : n.color,
-                rotate: isText ? undefined : `${((n.id.charCodeAt(0) % 3) - 1) * 1.2}deg`,
-              }}
-            >
-              <div
-                className={`flex h-6 cursor-grab items-center justify-between gap-1 px-2 text-[10px] font-semibold active:cursor-grabbing ${
-                  isText ? "text-faint opacity-0 group-hover:opacity-100" : "text-black/50"
-                }`}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  const { x, y } = local(e);
-                  drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
-                }}
-                title="Trascina per spostare"
-              >
-                <span className="truncate">{author.name}</span>
-                <span className="flex gap-1">
-                  {!isText && (
-                    <button
-                      type="button"
-                      aria-label="Cambia colore"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => {
-                        const color = NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length];
-                        patchLocal(n.id, { color });
-                        save(n.id, { color });
-                      }}
-                      className="size-3.5 rounded-full border border-black/30"
-                      style={{ background: NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length] }}
-                    />
-                  )}
-                  {n.author_id === me?.id && (
-                    <button
-                      type="button"
-                      aria-label="Elimina nota"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => void remove(n.id)}
-                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    >
-                      <IconTrash size={12} />
-                    </button>
-                  )}
-                </span>
-              </div>
-              <textarea
-                data-note={n.id}
-                aria-label={`${isText ? "Testo" : "Nota"} ${i + 1} di ${author.name}`}
-                value={n.body}
-                maxLength={500}
-                placeholder={isText ? "Scrivi…" : "Nuova nota"}
-                onChange={(e) => {
-                  patchLocal(n.id, { body: e.target.value });
-                  save(n.id, { body: e.target.value }, 400);
-                }}
-                className={`h-24 resize-none bg-transparent px-3 pb-3 text-sm leading-snug font-semibold outline-none ${
-                  isText ? "text-lg text-ink placeholder:text-faint" : "text-[#1b1d22] placeholder:text-black/40"
-                }`}
-              />
-            </div>
-          );
-        })}
-
-        {others
-          .filter((p) => p.x !== undefined)
-          .map((p) => (
-            <div
-              key={p.id}
-              aria-hidden="true"
-              className="pointer-events-none absolute z-20 flex items-start gap-1 transition-[left,top] duration-75"
-              style={{ left: p.x, top: p.y }}
-            >
-              <IconCursor size={16} className="text-white" />
-              <span
-                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
-                style={{ background: colorOf(p.id) }}
-              >
-                {p.name || initialsOf(p.name)}
-              </span>
-            </div>
-          ))}
-
-        <p className="absolute right-4 bottom-3 text-xs text-faint">
-          Le modifiche si salvano da sole e le vedono tutti · trascina una nota dalla sua intestazione
+        <p className="pointer-events-none absolute right-4 bottom-3 text-xs text-faint max-md:hidden">
+          Le modifiche si salvano da sole e le vedono tutti, su ogni dispositivo · trascina una nota dalla sua
+          intestazione
         </p>
       </div>
     </main>
