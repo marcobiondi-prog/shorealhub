@@ -1,0 +1,2 @@
+# shorealhub
+shoreal automatico
