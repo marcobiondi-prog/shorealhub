@@ -74,6 +74,8 @@ type ReelContext = ReelState & {
   mode: "demo" | "live";
   loading: boolean;
   projectName: string;
+  /** Id del progetto salvato (solo in modalità live). */
+  projectId: string | null;
   allClips: Clip[];
   selected: Clip[];
   reel: ReelItem[];
@@ -476,6 +478,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       mode,
       loading,
       projectName: project?.name ?? "Showreel 2026",
+      projectId: project?.id ?? null,
       allClips,
       selected,
       reel,

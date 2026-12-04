@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { IconCheck } from "@/components/icons";
 import { Button } from "@/components/ui";
@@ -10,8 +11,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 export function Pricing() {
   const [yearly, setYearly] = useState(true);
   const { me } = useMe();
-  // Finché i pagamenti non sono collegati, tutte le funzioni sono disponibili a tutti.
+  // I pagamenti non sono collegati: i piani li assegna un amministratore.
   const live = isSupabaseConfigured;
+  const current = me?.plan ?? "free";
 
   return (
     <>
@@ -20,9 +22,14 @@ export function Pricing() {
         <p className="text-base text-muted">Per studenti, freelance e studi creativi. Disdici quando vuoi.</p>
         {live && (
           <p className="mt-2 max-w-xl rounded-lg border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm text-ink-soft">
-            Sei sul {planLabel(me?.plan ?? null)}. Durante la fase di lancio tutte le funzioni sono gratuite: i piani a
-            pagamento si attiveranno più avanti.
+            Sei sul {planLabel(me?.plan ?? null)}. Per cambiare piano scrivi all&apos;amministratore di Reelhub: i
+            pagamenti online arriveranno più avanti.
           </p>
+        )}
+        {live && me?.isAdmin && (
+          <Link href="/admin" className="text-sm font-semibold text-accent-soft underline">
+            Gestisci i piani degli utenti
+          </Link>
         )}
         <div
           role="group"
@@ -49,7 +56,7 @@ export function Pricing() {
         </div>
       </header>
 
-      <div className="grid w-full max-w-[940px] grid-cols-[repeat(auto-fit,minmax(250px,1fr))] items-start gap-4.5">
+      <div className="grid w-full max-w-[1200px] grid-cols-[repeat(auto-fit,minmax(230px,1fr))] items-start gap-4.5">
         {plans.map((p) => (
           <section
             key={p.id}
@@ -74,9 +81,9 @@ export function Pricing() {
               variant={p.featured ? "primary" : "secondary"}
               className="text-[15px]"
               disabled={live}
-              title={live ? "I pagamenti non sono ancora attivi" : undefined}
+              title={live ? "Il piano lo assegna l'amministratore" : undefined}
             >
-              {live ? (me?.plan === p.id ? "Il tuo piano" : "In arrivo") : p.cta}
+              {live ? (current === p.id ? "Il tuo piano" : "Su richiesta") : p.cta}
             </Button>
             <hr className="border-line" />
             <ul className="flex flex-col gap-3 text-[15px] text-ink-soft">

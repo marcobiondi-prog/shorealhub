@@ -2,12 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PlanNotice } from "@/components/plan-notice";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { colorFilter } from "@/lib/segments";
 import { outputSize, renderReel, type AspectId, type ExportProgress, type Quality } from "@/lib/export";
+import { useMe } from "@/lib/me";
+import { PLAN_NAMES, limitsOf, planOf, qualityAllowed } from "@/lib/plans";
 import { signedUrls } from "@/lib/supabase/clips";
+import { getBrowserSupabase } from "@/lib/supabase/client";
+import type { ExportUsage } from "@/lib/supabase/types";
 import { reelTimes } from "@/lib/transitions";
 import { PublishPanel, type ExportedFile } from "./publish-panel";
 
@@ -46,10 +51,17 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, mode, transitions, titles, music } = useReel();
+  const { reel, version, projectName, projectId, mode, transitions, titles, music } = useReel();
   const live = mode === "live";
+  const { me } = useMe();
+  const limits = limitsOf(me?.plan);
+  const planName = PLAN_NAMES[planOf(me?.plan)];
   const [format, setFormat] = useState<AspectId>(formats[0].id);
-  const [quality, setQuality] = useState<Quality>("1080p");
+  const [chosenQuality, setQuality] = useState<Quality | null>(null);
+  // Finché non si sceglie, la qualità proposta è 1080p o il massimo consentito dal piano.
+  const quality: Quality = chosenQuality ?? (!live || qualityAllowed(me?.plan, "1080p") ? "1080p" : limits.maxQuality);
+  const allowed = !live || qualityAllowed(me?.plan, quality);
+  const [usage, setUsage] = useState<ExportUsage | null>(null);
   const [publish, setPublish] = useState<Record<string, boolean>>({
     youtube: true,
     vimeo: true,
@@ -59,12 +71,27 @@ export function Esporta() {
   const [phase, setPhase] = useState<ExportProgress | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const running = progress !== null && progress < 100;
 
   // Il file esportato resta in memoria finché la pagina è aperta.
   useEffect(() => () => void (done && URL.revokeObjectURL(done.url)), [done]);
   useEffect(() => () => abort.current?.abort(), []);
+
+  // Showreel esportati questo mese, per mostrare quanti ne restano.
+  const plan = me?.plan;
+  useEffect(() => {
+    const supabase = live ? getBrowserSupabase() : null;
+    if (!supabase) return;
+    let off = false;
+    supabase.rpc("export_usage").then(({ data }) => {
+      if (!off && data) setUsage(data);
+    });
+    return () => {
+      off = true;
+    };
+  }, [live, plan]);
 
   const fileName = `${projectName}-v${version}`.normalize("NFKD").replace(/[^\w.-]+/g, "_");
 
@@ -74,9 +101,21 @@ export function Esporta() {
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError(null);
+    setPlanError(null);
     setDone(null);
     setProgress(0);
     try {
+      // Il database controlla piano e quota mensile prima di ogni nuovo showreel.
+      const supabase = getBrowserSupabase();
+      if (supabase && projectId) {
+        const { data, error: e } = await supabase.rpc("start_export", {
+          p_project: projectId,
+          p_version: version,
+          p_quality: quality,
+        });
+        if (e) throw Object.assign(new Error(e.message), { name: e.hint === "piano" ? "PlanError" : "Error" });
+        setUsage(data);
+      }
       const urls = await signedUrls(paths);
       const result = await renderReel({
         clips: withVideo
@@ -123,7 +162,8 @@ export function Esporta() {
       a.click();
     } catch (e) {
       setProgress(null);
-      if ((e as Error).name !== "AbortError") setError((e as Error).message || String(e));
+      if ((e as Error).name === "PlanError") setPlanError((e as Error).message);
+      else if ((e as Error).name !== "AbortError") setError((e as Error).message || String(e));
     } finally {
       setPhase(null);
       abort.current = null;
@@ -188,6 +228,11 @@ export function Esporta() {
                 { value: "4K", label: "4K" },
               ]}
             />
+            {live && !allowed && (
+              <PlanNotice>
+                Il piano {planName} esporta al massimo in {limits.maxQuality}.
+              </PlanNotice>
+            )}
             {quality === "4K" && !live && (
               <p className="text-[13px] text-[#f2c99a]">
                 Il 4K è incluso nel piano Pro.{" "}
@@ -251,11 +296,17 @@ export function Esporta() {
           ) : (
             <Button
               variant="primary"
-              disabled={reel.length === 0}
+              disabled={reel.length === 0 || !allowed}
               onClick={() => (live ? void exportLive() : setProgress(0))}
             >
               {progress === null ? "Esporta MP4" : "Esporta di nuovo"}
             </Button>
+          )}
+          {live && usage && usage.limit !== null && (
+            <span className="text-xs text-muted">
+              Showreel esportati questo mese: {usage.used} di {usage.limit} (piano {planName}). Riesportare la stessa
+              versione non ne consuma un altro.
+            </span>
           )}
           {progress !== null && (
             <div className="flex flex-col gap-1.5" aria-live="polite">
@@ -283,6 +334,7 @@ export function Esporta() {
               )}
             </div>
           )}
+          {planError && <PlanNotice>{planError}</PlanNotice>}
           {error && (
             <p role="alert" className="text-[13px] text-danger">
               Esportazione non riuscita: {error}
