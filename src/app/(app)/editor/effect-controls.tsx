@@ -68,7 +68,7 @@ export function EffectControls({
   return (
     <section
       aria-label="Controlli effetti"
-      className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-card p-4 max-lg:max-h-[70vh]"
+      className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-card p-4 max-lg:max-h-[70vh] max-md:order-4 max-md:max-h-none"
     >
       <div className="flex flex-col gap-0.5">
         <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>

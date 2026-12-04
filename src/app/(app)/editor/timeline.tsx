@@ -8,7 +8,8 @@ import type { Transition } from "@/lib/transitions";
 
 export type Tool = "select" | "razor";
 
-const HEAD = 84;
+/** Larghezza della colonna con i nomi delle tracce: più stretta sul telefono (variabile CSS --head). */
+const HEAD = "var(--head)";
 /** Distanza (px) entro cui il cursore e i bordi si agganciano ai punti di montaggio. */
 const SNAP_PX = 8;
 const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
@@ -137,9 +138,12 @@ export function Timeline({
   const playheadLeft = t * pps;
 
   return (
-    <section aria-label="Timeline" className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card">
+    <section
+      aria-label="Timeline"
+      className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card [--head:84px] max-md:[--head:44px]"
+    >
       <div className="overflow-x-auto">
-        <div className="relative flex flex-col pb-2" style={{ width: width + HEAD + 40 }}>
+        <div className="relative flex flex-col pb-2" style={{ width: `calc(${width + 40}px + ${HEAD})` }}>
           {/* Righello */}
           <div className="flex h-7 border-b border-line">
             <div className="sticky left-0 z-20 shrink-0 bg-card" style={{ width: HEAD }} />
@@ -168,7 +172,7 @@ export function Timeline({
 
           <div className="relative flex flex-col gap-1.5 pt-2">
             {/* Tracce */}
-            <Lane label="V1 · Video">
+            <Lane label="V1 · Video" short="V1">
               {reel.map((c, i) => {
                 const sel = c.id === selId;
                 const moving = drag?.kind === "move" && drag.id === c.id && drag.active;
@@ -222,7 +226,7 @@ export function Timeline({
               })}
             </Lane>
 
-            <Lane label="A1 · Audio" small>
+            <Lane label="A1 · Audio" short="A1" small>
               {reel.map((c, i) => (
                 <div
                   key={c.id}
@@ -246,7 +250,7 @@ export function Timeline({
               ))}
             </Lane>
 
-            <Lane label="Titoli" small>
+            <Lane label="Titoli" short="T" small>
               {titles.enabled ? (
                 <>
                   <a
@@ -269,7 +273,7 @@ export function Timeline({
               )}
             </Lane>
 
-            <Lane label="Musica" small>
+            <Lane label="Musica" short="♪" small>
               {music ? (
                 <a
                   href="#titoli-musica"
@@ -341,14 +345,28 @@ function PointerBridge({
   );
 }
 
-function Lane({ label, small, children }: { label: string; small?: boolean; children: ReactNode }) {
+function Lane({
+  label,
+  short,
+  small,
+  children,
+}: {
+  label: string;
+  /** Nome breve per il telefono. */
+  short: string;
+  small?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex items-stretch">
       <span
-        className="sticky left-0 z-20 flex shrink-0 items-center bg-card px-3 text-xs font-medium text-muted"
+        className="sticky left-0 z-20 flex shrink-0 items-center bg-card px-3 text-xs font-medium text-muted max-md:justify-center max-md:px-0"
         style={{ width: HEAD }}
       >
-        {label}
+        <span className="max-md:hidden">{label}</span>
+        <span aria-label={label} className="md:hidden">
+          {short}
+        </span>
       </span>
       <div className={`relative flex-1 ${small ? "h-[30px]" : "h-16"}`}>{children}</div>
     </div>

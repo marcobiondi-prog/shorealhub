@@ -33,43 +33,16 @@
 
 /* Con la pagina ruotata (force-portrait) lo schermo "vero" è stretto come un telefono in verticale:
    i breakpoint larghi si spengono e quelli stretti (max-*) si accendono. */
-@custom-variant sm {
-  @media (width >= 40rem) {
-    &:where(html:not(.force-portrait) *) {
-      @slot;
-    }
-  }
-}
-@custom-variant max-sm {
-  @media (width < 40rem) {
+/* L'ordine conta: i max-* dal più largo al più stretto, poi i min-* dal più stretto al più largo. */
+@custom-variant max-xl {
+  @media (width < 80rem) {
     @slot;
   }
   &:where(html.force-portrait *) {
     @slot;
   }
 }
-@custom-variant md {
-  @media (width >= 48rem) {
-    &:where(html:not(.force-portrait) *) {
-      @slot;
-    }
-  }
-}
-@custom-variant max-md {
-  @media (width < 48rem) {
-    @slot;
-  }
-  &:where(html.force-portrait *) {
-    @slot;
-  }
-}
-@custom-variant lg {
-  @media (width >= 64rem) {
-    &:where(html:not(.force-portrait) *) {
-      @slot;
-    }
-  }
-}
+
 @custom-variant max-lg {
   @media (width < 64rem) {
     @slot;
@@ -78,19 +51,54 @@
     @slot;
   }
 }
-@custom-variant xl {
-  @media (width >= 80rem) {
+
+@custom-variant max-md {
+  @media (width < 48rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    @slot;
+  }
+  &:where(html.force-portrait *) {
+    @slot;
+  }
+}
+
+@custom-variant sm {
+  @media (width >= 40rem) {
     &:where(html:not(.force-portrait) *) {
       @slot;
     }
   }
 }
-@custom-variant max-xl {
-  @media (width < 80rem) {
-    @slot;
+
+@custom-variant md {
+  @media (width >= 48rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
   }
-  &:where(html.force-portrait *) {
-    @slot;
+}
+
+@custom-variant lg {
+  @media (width >= 64rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant xl {
+  @media (width >= 80rem) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
   }
 }
 

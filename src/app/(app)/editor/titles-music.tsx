@@ -38,7 +38,7 @@ export function TitlesMusic() {
     <section
       id="titoli-musica"
       aria-label="Titoli e musica"
-      className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4 max-md:order-5"
     >
       <Card className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">

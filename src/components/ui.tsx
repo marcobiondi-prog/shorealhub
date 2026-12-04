@@ -90,9 +90,14 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; titl
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
         {eyebrow && <span className="text-[13px] text-faint">{eyebrow}</span>}
-        <h1 className="text-[28px] font-bold tracking-tight">{title}</h1>
+        <h1 className="text-[28px] font-bold tracking-tight max-sm:text-2xl">{title}</h1>
       </div>
-      {children && <div className="flex flex-wrap gap-2.5">{children}</div>}
+      {/* Sul telefono i pulsanti si dividono la larghezza. */}
+      {children && (
+        <div className="flex flex-wrap gap-2.5 max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
