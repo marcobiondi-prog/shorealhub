@@ -6,7 +6,8 @@ import { IconExpand, IconPause, IconPlay, IconVolume } from "@/components/icons"
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
-import { reelTimes, TRANSITION_SECONDS, transitionFrame } from "@/lib/transitions";
+import { reelTimes, transitionFrame } from "@/lib/transitions";
+import { colorFilter } from "@/lib/segments";
 import { titleOpacity } from "@/lib/titles";
 
 export function Player() {
@@ -20,6 +21,9 @@ export function Player() {
   const [videoError, setVideoError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const nextRef = useRef<HTMLVideoElement>(null);
+  /** Indice del segmento per cui è già stato gestito lo stacco (evita doppi passaggi). */
+  const endedFor = useRef(-1);
+  const onEndedRef = useRef<() => void>(() => {});
   /** True quando il cambio di clip avviene da solo, alla fine di quella precedente. */
   const autoAdvance = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -78,53 +82,85 @@ export function Player() {
     }
   }, [playing, src]);
 
-  // Se l'utente salta a una clip, si riparte dal suo inizio e senza effetti di transizione rimasti.
+  const seg = clip?.seg;
+  const segIn = seg?.in ?? 0;
+  const segOut = seg?.out ?? 0;
+  const speed = seg?.speed ?? 1;
+  const segVolume = seg?.volume ?? 1;
+  const color = seg ? colorFilter(seg.color) : "";
+
+  // Se l'utente salta a una clip, si riparte dal suo attacco e senza effetti di transizione rimasti.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (!autoAdvance.current) v.currentTime = 0;
+    if (!autoAdvance.current) v.currentTime = segIn;
     autoAdvance.current = false;
-    Object.assign(v.style, { transform: "", opacity: "", filter: "", visibility: "" });
-    v.volume = 1;
-  }, [index, src]);
+    Object.assign(v.style, { transform: "", opacity: "", filter: color, visibility: "" });
+    v.playbackRate = speed;
+    v.volume = segVolume;
+  }, [index, src, segIn, speed, segVolume, color]);
 
-  // Transizioni: negli ultimi istanti della clip parte anche la successiva e le due si fondono.
+  // Fine del segmento: allo stacco si passa al successivo (il video può continuare oltre).
   useEffect(() => {
-    if (!live || !playing || kind === "taglio") return;
+    if (!live || !playing) return;
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const v = videoRef.current;
+      if (v && v.currentTime >= segOut - 0.04) onEndedRef.current();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [live, playing, segOut, index]);
+
+  // Transizioni: negli ultimi istanti del segmento parte anche il successivo e i due si fondono.
+  const overlap = times.overlaps[index] ?? 0;
+  const next = reel[index + 1];
+  useEffect(() => {
+    if (!live || !playing || kind === "taglio" || overlap <= 0 || !next) return;
+    const nextColor = colorFilter(next.seg.color);
+    const segSeconds = (segOut - segIn) / speed;
     let raf = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const v = videoRef.current;
       const n = nextRef.current;
-      if (!v || !n || !Number.isFinite(v.duration) || !Number.isFinite(n.duration)) return;
-      const d = Math.min(TRANSITION_SECONDS[kind], v.duration / 2, n.duration / 2);
-      const p = Math.min(1, Math.max(0, (v.currentTime - (v.duration - d)) / d));
+      if (!v || !n) return;
+      const t = (v.currentTime - segIn) / speed;
+      const p = Math.min(1, Math.max(0, (t - (segSeconds - overlap)) / overlap));
       if (p <= 0) return;
-      if (n.paused) n.play().catch(() => {});
+      if (n.paused) {
+        n.playbackRate = next.seg.speed;
+        n.play().catch(() => {});
+      }
       const f = transitionFrame(kind, p);
       const blur = f.blur * (stageRef.current?.clientWidth ?? 0);
-      Object.assign(v.style, { transform: `translateX(${f.outX * 100}%)`, filter: blur ? `blur(${blur}px)` : "" });
+      const withBlur = (c: string) => [c, blur ? `blur(${blur}px)` : ""].filter(Boolean).join(" ");
+      Object.assign(v.style, { transform: `translateX(${f.outX * 100}%)`, filter: withBlur(color) });
       Object.assign(n.style, {
         visibility: "visible",
         opacity: String(f.inOpacity),
         transform: `translateX(${f.inX * 100}%)`,
-        filter: blur ? `blur(${blur}px)` : "",
+        filter: withBlur(nextColor),
       });
-      v.volume = 1 - p;
-      n.volume = p;
+      v.volume = segVolume * (1 - p);
+      n.volume = next.seg.volume * p;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [live, playing, kind, index]);
+  }, [live, playing, kind, index, overlap, next, segIn, segOut, speed, segVolume, color]);
 
   const goTo = (i: number, auto = false) => {
     autoAdvance.current = auto;
+    endedFor.current = -1;
     setCur(i);
     setElapsed(0);
     setVideoError(null);
   };
 
   const onEnded = () => {
+    if (endedFor.current === index) return;
+    endedFor.current = index;
     // Alla fine del reel si torna alla prima clip, pronti a ripartire.
     if (index + 1 < reel.length) goTo(index + 1, true);
     else {
@@ -132,6 +168,10 @@ export function Player() {
       goTo(0);
     }
   };
+
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  });
 
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -199,7 +239,19 @@ export function Player() {
               onLoadedData={(e) => {
                 if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
               }}
-              onTimeUpdate={current ? (e) => setElapsed(e.currentTarget.currentTime) : undefined}
+              onLoadedMetadata={(e) => {
+                // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
+                if (!current) {
+                  e.currentTarget.currentTime = c.seg.in;
+                  e.currentTarget.playbackRate = c.seg.speed;
+                  e.currentTarget.style.filter = colorFilter(c.seg.color);
+                }
+              }}
+              onTimeUpdate={
+                current
+                  ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
+                  : undefined
+              }
               onEnded={current ? onEnded : undefined}
               onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
             />

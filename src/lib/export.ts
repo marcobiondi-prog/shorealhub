@@ -74,9 +74,12 @@ export type ExportResult = {
   height: number;
 };
 
+/** Un segmento da esportare: file sorgente, attacco e stacco (secondi), velocità, volume 0-1 e filtro colore CSS. */
+export type ExportClip = { url: string; in: number; out: number; speed: number; volume: number; filter: string };
+
 export async function renderReel(opts: {
-  urls: string[];
-  /** Transizione in uscita di ogni clip, nello stesso ordine di `urls`. */
+  clips: ExportClip[];
+  /** Transizione in uscita di ogni segmento, nello stesso ordine di `clips`. */
   transitions?: Transition[];
   /** Titoli di apertura e chiusura. */
   titles?: Titles;
@@ -87,26 +90,41 @@ export async function renderReel(opts: {
   onProgress?: (p: ExportProgress) => void;
   signal?: AbortSignal;
 }): Promise<ExportResult> {
-  const { urls, onProgress, signal } = opts;
-  if (urls.length === 0) throw new Error("Il reel è vuoto");
+  const { onProgress, signal } = opts;
+  const segs = opts.clips;
+  if (segs.length === 0) throw new Error("Il reel è vuoto");
   const { width, height } = outputSize(opts.aspect, opts.quality);
   onProgress?.({ phase: "preparazione", ratio: 0, clip: 0 });
 
-  const inputs = urls.map((url) => new Input({ source: new UrlSource(url), formats: ALL_FORMATS }));
+  // Un solo Input per file, anche se la stessa clip compare in più segmenti.
+  const byUrl = new Map<string, Input>();
+  for (const s of segs)
+    if (!byUrl.has(s.url)) byUrl.set(s.url, new Input({ source: new UrlSource(s.url), formats: ALL_FORMATS }));
+  const inputs = [...byUrl.values()];
   let output: Output | null = null;
   try {
     const clips = await Promise.all(
-      inputs.map(async (input) => {
+      segs.map(async (seg) => {
+        const input = byUrl.get(seg.url)!;
         const video = await input.getPrimaryVideoTrack();
         if (!video) throw new Error("Una clip non contiene video");
         const audio = await input.getPrimaryAudioTrack();
-        const start = await video.getFirstTimestamp();
-        const duration = (await video.computeDuration()) - start;
+        const first = await video.getFirstTimestamp();
+        const duration = (await video.computeDuration()) - first;
+        // Attacco e stacco nella sorgente, entro la durata reale del file.
+        const from = Math.min(Math.max(0, seg.in), Math.max(0, duration - 1 / FPS));
+        const to = Math.min(duration, Math.max(from + 1 / FPS, seg.out));
         return {
           video,
           audio,
-          start,
-          frames: Math.max(1, Math.round(duration * FPS)),
+          /** Istante del file da cui parte il segmento. */
+          start: first + from,
+          /** Durata nella sorgente. */
+          source: to - from,
+          speed: seg.speed,
+          volume: seg.volume,
+          filter: seg.filter,
+          frames: Math.max(1, Math.round(((to - from) / seg.speed) * FPS)),
         };
       }),
     );
@@ -135,7 +153,7 @@ export async function renderReel(opts: {
       if (!res.ok) throw new Error("Traccia musicale non disponibile");
       musicData = await res.arrayBuffer();
     }
-    const withAudio = clips.some((c) => c.audio) || !!musicData;
+    const withAudio = clips.some((c) => c.audio && c.volume > 0) || !!musicData;
     const audioCodec = withAudio
       ? await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(), {
           numberOfChannels: 2,
@@ -166,7 +184,7 @@ export async function renderReel(opts: {
     if (audioSource) {
       const mix = new OfflineAudioContext(2, Math.round((totalFrames / FPS) * SAMPLE_RATE), SAMPLE_RATE);
       for (const [k, clip] of clips.entries()) {
-        if (!clip.audio) continue;
+        if (!clip.audio || clip.volume <= 0) continue;
         abortIfNeeded();
         const at = offsets[k] / FPS;
         const seconds = clip.frames / FPS;
@@ -174,22 +192,25 @@ export async function renderReel(opts: {
         gain.connect(mix.destination);
         const fadeIn = k > 0 ? overlapFrames[k - 1] / FPS : 0;
         const fadeOut = overlapFrames[k] / FPS;
-        gain.gain.setValueAtTime(fadeIn ? 0 : 1, at);
-        if (fadeIn) gain.gain.linearRampToValueAtTime(1, at + fadeIn);
+        const vol = clip.volume;
+        gain.gain.setValueAtTime(fadeIn ? 0 : vol, at);
+        if (fadeIn) gain.gain.linearRampToValueAtTime(vol, at + fadeIn);
         if (fadeOut) {
-          gain.gain.setValueAtTime(1, at + seconds - fadeOut);
+          gain.gain.setValueAtTime(vol, at + seconds - fadeOut);
           gain.gain.linearRampToValueAtTime(0, at + seconds);
         }
         for await (const { buffer, timestamp } of new AudioBufferSink(clip.audio).buffers(
           clip.start,
-          clip.start + seconds,
+          clip.start + clip.source,
         )) {
           const node = mix.createBufferSource();
           node.buffer = buffer;
+          // Con la velocità cambiata l'audio accelera o rallenta insieme al video.
+          node.playbackRate.value = clip.speed;
           node.connect(gain);
-          const rel = timestamp - clip.start;
+          const rel = (timestamp - clip.start) / clip.speed;
           if (rel >= 0) node.start(at + rel);
-          else node.start(at, -rel);
+          else node.start(at, -rel * clip.speed);
           node.stop(at + seconds);
         }
       }
@@ -223,7 +244,7 @@ export async function renderReel(opts: {
           fit: "cover",
           poolSize: 3,
         });
-        const times = Array.from({ length: clip.frames }, (_, i) => clip.start + i / FPS);
+        const times = Array.from({ length: clip.frames }, (_, i) => clip.start + (i * clip.speed) / FPS);
         r = {
           it: sink.canvasesAtTimestamps(times)[Symbol.asyncIterator](),
           last: null,
@@ -235,11 +256,12 @@ export async function renderReel(opts: {
       if (!done && value) r.last = value.canvas;
       return r.last;
     };
-    const draw = (img: CanvasImageSource | null, x = 0, alpha = 1, blur = 0) => {
+    const draw = (img: CanvasImageSource | null, color: string, x = 0, alpha = 1, blur = 0) => {
       if (!img) return;
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (blur) ctx.filter = `blur(${blur}px)`;
+      const filter = [color, blur ? `blur(${blur}px)` : ""].filter(Boolean).join(" ");
+      if (filter) ctx.filter = filter;
       ctx.drawImage(img, x * width, 0, width, height);
       ctx.restore();
     };
@@ -250,7 +272,7 @@ export async function renderReel(opts: {
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, width, height);
       if (active.length === 1) {
-        draw(await nextFrame(active[0]));
+        draw(await nextFrame(active[0]), clips[active[0]].filter);
       } else if (active.length >= 2) {
         const [a, b] = active;
         const p = (n - offsets[b] + 0.5) / overlapFrames[a];
@@ -258,8 +280,8 @@ export async function renderReel(opts: {
         const blur = f.blur * width;
         const imgA = await nextFrame(a);
         const imgB = await nextFrame(b);
-        draw(imgA, f.outX, 1, blur);
-        draw(imgB, f.inX, f.inOpacity, blur);
+        draw(imgA, clips[a].filter, f.outX, 1, blur);
+        draw(imgB, clips[b].filter, f.inX, f.inOpacity, blur);
       }
       // Le clip finite liberano il decoder.
       for (const [k, r] of readers) {
