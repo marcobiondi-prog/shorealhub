@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   IconArrowRight,
   IconBars,
+  IconLogout,
   IconCard,
   IconClose,
   IconMenu,
@@ -342,6 +343,19 @@ export function MobileNav() {
                   </button>
                 );
               })}
+              {isSupabaseConfigured && (
+                <form action="/auth/signout" method="post" className="mt-auto pt-4">
+                  <button
+                    type="submit"
+                    className="flex min-h-16 w-full items-center gap-5 px-6 text-left text-[19px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <span className="flex w-9 justify-center">
+                      <IconLogout size={26} />
+                    </span>
+                    Esci
+                  </button>
+                </form>
+              )}
             </nav>
           ) : (
             /* Secondo livello: colonna delle sezioni + voci della sezione */
@@ -372,6 +386,17 @@ export function MobileNav() {
                     </button>
                   );
                 })}
+                {isSupabaseConfigured && (
+                  <form action="/auth/signout" method="post" className="mt-auto pt-4">
+                    <button
+                      type="submit"
+                      className="flex h-16 w-full flex-col items-center justify-center gap-1 border-l-[3px] border-transparent text-[12px] text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                    >
+                      <IconLogout size={24} />
+                      Esci
+                    </button>
+                  </form>
+                )}
               </nav>
               <section aria-label={active.label} className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-4">
                 <button
@@ -408,17 +433,6 @@ export function MobileNav() {
                 </div>
               </section>
             </div>
-          )}
-          {isSupabaseConfigured && (
-            <form
-              action="/auth/signout"
-              method="post"
-              className="shrink-0 border-t border-white/12 px-6 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            >
-              <button type="submit" className="min-h-11 text-[15px] text-nav-muted hover:text-white">
-                Esci
-              </button>
-            </form>
           )}
         </div>
       )}
