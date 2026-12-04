@@ -397,7 +397,7 @@ export function LiveCoworking() {
         </div>
 
         {notes.length === 0 && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-faint">
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center pr-6 pl-24 text-center text-sm text-faint">
             Lavagna vuota: scegli la nota adesiva a sinistra e tocca dove vuoi aggiungerla.
           </p>
         )}
