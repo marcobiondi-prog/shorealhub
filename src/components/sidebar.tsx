@@ -157,34 +157,18 @@ export function Sidebar() {
   );
 }
 
-/** Sezioni del menu per lo smartphone, con icona propria e collegamenti extra sotto la griglia. */
+/** Sezioni del menu per lo smartphone, ognuna con la sua icona. */
 type Section = {
   id: string;
   label: string;
   icon: ComponentType<{ size?: number }>;
   items: Item[];
-  extra?: { href: string; label: string }[];
 };
 
 const sections: Section[] = [
   { id: "panoramica", label: "Panoramica", icon: IconGrid, items: [groups[0].items[0]] },
-  {
-    id: "crea",
-    label: "Crea",
-    icon: IconSparkle,
-    items: groups[1].items,
-    extra: [{ href: "/player", label: "Guarda il tuo reel" }],
-  },
-  {
-    id: "community",
-    label: "Community",
-    icon: IconChat,
-    items: groups[2].items,
-    extra: [
-      { href: "/discussioni?canale=feedback-showreel", label: "Chiedi un parere in #feedback-showreel" },
-      { href: "/coworking?stanza=generale", label: "Apri la lavagna generale" },
-    ],
-  },
+  { id: "crea", label: "Crea", icon: IconSparkle, items: groups[1].items },
+  { id: "community", label: "Community", icon: IconChat, items: groups[2].items },
   { id: "account", label: "Account", icon: IconUser, items: groups[3].items },
 ];
 
@@ -234,7 +218,7 @@ export function MobileNav() {
 
   const openSection = (x: Section) => {
     // Una sezione con una sola voce (Panoramica) porta direttamente alla pagina.
-    if (x.items.length === 1 && !x.extra) return;
+    if (x.items.length === 1) return;
     setSection(x.id);
   };
 
@@ -304,18 +288,8 @@ export function MobileNav() {
               </span>
               <span className="text-lg font-bold tracking-tight">Reelhub</span>
             </Link>
-            <Link
-              href="/profilo"
-              onClick={close}
-              aria-label="Il tuo profilo"
-              className="flex size-12 items-center justify-center"
-            >
-              {me ? (
-                <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={34} />
-              ) : (
-                <span className="size-[34px] rounded-full bg-white/10" />
-              )}
-            </Link>
+            {/* Spazio a destra per tenere il logo al centro. */}
+            <span className="w-[100px]" aria-hidden="true" />
           </div>
 
           {!active ? (
@@ -323,7 +297,7 @@ export function MobileNav() {
             <nav aria-label="Sezioni" className="flex flex-1 flex-col overflow-y-auto py-4">
               {sections.map((x) => {
                 const Icon = x.icon;
-                const direct = x.items.length === 1 && !x.extra;
+                const direct = x.items.length === 1;
                 const cls = "flex min-h-16 items-center gap-5 px-6 text-[19px] font-medium hover:bg-white/[0.06]";
                 const inner = (
                   <>
@@ -352,13 +326,6 @@ export function MobileNav() {
                   </button>
                 );
               })}
-              {isSupabaseConfigured && (
-                <form action="/auth/signout" method="post" className="mt-auto px-6 pt-6">
-                  <button type="submit" className="min-h-11 text-[15px] text-nav-muted hover:text-white">
-                    Esci
-                  </button>
-                </form>
-              )}
             </nav>
           ) : (
             /* Secondo livello: colonna delle sezioni + voci della sezione */
@@ -370,7 +337,7 @@ export function MobileNav() {
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const on = x.id === active.id;
-                  const direct = x.items.length === 1 && !x.extra;
+                  const direct = x.items.length === 1;
                   const cls = `flex h-16 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
                   return direct ? (
                     <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
@@ -423,30 +390,34 @@ export function MobileNav() {
                     );
                   })}
                 </div>
-                {(active.extra || active.id === "account") && (
-                  <div className="flex flex-col border-t border-white/12 pt-3">
-                    {active.extra?.map((l) => (
-                      <Link
-                        key={l.href}
-                        href={l.href}
-                        onClick={close}
-                        className="flex min-h-12 items-center text-[16px]"
-                      >
-                        {l.label}
-                      </Link>
-                    ))}
-                    {active.id === "account" && isSupabaseConfigured && (
-                      <form action="/auth/signout" method="post">
-                        <button type="submit" className="flex min-h-12 items-center text-[16px]">
-                          Esci
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                )}
               </section>
             </div>
           )}
+          {/* In fondo, come nella barra laterale: profilo e uscita. */}
+          <div className="flex shrink-0 items-center gap-3 border-t border-white/12 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Link href="/profilo" onClick={close} className="flex min-h-14 min-w-0 flex-1 items-center gap-3">
+              {me ? (
+                <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} size={44} />
+              ) : (
+                <span className="size-[44px] shrink-0 rounded-full bg-white/10" />
+              )}
+              {me && (
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-[17px] font-semibold text-white">{me.name}</span>
+                  <span className="truncate text-sm text-[#b4c1da]">
+                    {[me.role, planLabel(me.plan)].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+              )}
+            </Link>
+            {isSupabaseConfigured && (
+              <form action="/auth/signout" method="post">
+                <button type="submit" className="min-h-11 px-2 text-[15px] text-nav-muted hover:text-white">
+                  Esci
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       )}
     </>
