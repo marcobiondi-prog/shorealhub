@@ -147,7 +147,11 @@ export type NoteRow = {
 export type Database = {
   public: {
     Tables: {
-      profiles: Table<ProfileRow, "id", "display_name" | "role" | "plan" | "city" | "contacts" | "avatar_url" | "is_admin" | "created_at">;
+      profiles: Table<
+        ProfileRow,
+        "id",
+        "display_name" | "role" | "plan" | "city" | "contacts" | "avatar_url" | "is_admin" | "created_at"
+      >;
       projects: Table<ProjectRow, "name", Exclude<keyof ProjectRow, "name">>;
       channels: Table<ChannelRow, "id" | "topic", "position">;
       showcase: Table<

@@ -186,7 +186,6 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [demoTitles, setDemoTitles] = useState<Partial<Titles>>({});
   const [musicUrl, setMusicUrl] = useState<string | undefined>();
 
-
   // In modalità demo lo stato vive nel localStorage.
   useEffect(() => {
     if (mode === "demo" && loaded.current) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -390,7 +389,11 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         // Le versioni salvate da questo dispositivo sono già sullo schermo.
         if ((row as { version?: number }).version! > versionRef.current) soon();
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "projects", filter: `id=eq.${projectId}` }, soon)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "projects", filter: `id=eq.${projectId}` },
+        soon,
+      )
       .subscribe((status) => {
         // Alla (ri)connessione si recupera quello che è cambiato nel frattempo.
         if (status === "SUBSCRIBED") soon();
