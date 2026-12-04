@@ -25,6 +25,9 @@ export function startPwa() {
     installed = true;
     notify();
   });
+  // Nell'app installata (Android) blocca lo schermo in verticale; nel browser non è consentito e si ignora.
+  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+  if (standalone()) orientation?.lock?.("portrait").catch(() => {});
   if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
   }

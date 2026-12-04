@@ -53,3 +53,14 @@
 @utility bg-primary {
   background: linear-gradient(180deg, #2e5bc9, #1d3f94);
 }
+
+/* Blocco in verticale sui telefoni: in orizzontale si mostra l'avviso e si nasconde l'app.
+   I computer e i tablet grandi non sono toccati (altezza > 500px o puntatore preciso). */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-overlay {
+    display: flex;
+  }
+  body {
+    overflow: hidden;
+  }
+}
