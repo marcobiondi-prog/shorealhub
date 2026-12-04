@@ -31,7 +31,7 @@ function Form({ me }: { me: Me }) {
       <PageTitle eyebrow={me.email} title="Profilo" />
       <Card className="flex max-w-2xl flex-col gap-5 p-6">
         <div className="flex items-center gap-4">
-          <Avatar name={name || me.name} color={me.color} size={64} />
+          <Avatar name={name || me.name} color={me.color} src={me.avatar} size={64} />
           <div className="flex flex-col gap-0.5">
             <span className="text-lg font-semibold">{name || me.name}</span>
             <span className="text-sm text-muted">{planLabel(me.plan)}</span>

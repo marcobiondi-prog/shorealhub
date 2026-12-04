@@ -388,7 +388,7 @@ export function LiveChat() {
                 const p = personOf(id);
                 return (
                   <span key={id} className={`rounded-full border-2 border-canvas ${k ? "-ml-2" : ""}`}>
-                    <Avatar name={p.name} initials={p.initials} color={p.color} size={28} />
+                    <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={28} />
                   </span>
                 );
               })}
@@ -421,7 +421,7 @@ export function LiveChat() {
                 <Fragment key={m.id}>
                   {newDay && <div className="text-center text-[13px] text-faint">{dayLabel(m.created_at)}</div>}
                   <article className="group flex gap-3.5">
-                    <Avatar name={p.name} initials={p.initials} color={p.color} size={40} />
+                    <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={40} />
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex items-baseline gap-2">
                         <span className="text-[15px] font-bold">{p.name}</span>
