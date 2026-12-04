@@ -16,6 +16,7 @@ import {
   setClipExcluded,
   signedUrls,
   updateProjectLength,
+  updateProjectPreset,
   uploadClip,
   type UploadStep,
 } from "./supabase/clips";
@@ -34,6 +35,7 @@ import type { Titles } from "./titles";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
 import { MAX_UPLOAD_BYTES } from "./compress";
+import { buildReel, presetById, type PresetId } from "./presets";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -57,6 +59,8 @@ type ReelState = {
   /** Id delle clip escluse dall'utente. */
   excluded: string[];
   length: ReelLength;
+  /** Preset di categoria usato per generare. */
+  preset: PresetId;
   /** Segmenti del reel, nell'ordine della timeline. */
   segments: Segment[];
   /** Transizione in uscita di ogni segmento del reel (assente = taglio). */
@@ -86,6 +90,8 @@ type ReelContext = ReelState & {
   error: string | null;
   toggleClip: (id: string) => void;
   setLength: (l: ReelLength) => void;
+  /** Sceglie il preset di categoria e ne applica la durata. */
+  setPreset: (id: PresetId) => void;
   /** Genera una nuova versione; in modalità live si risolve quando è salvata. */
   generate: () => Promise<void>;
   removeFromReel: (id: string) => void;
@@ -122,6 +128,7 @@ const STORAGE_KEY = "reelhub.reel.v1";
 const demoInitial: ReelState = {
   excluded: ["c7", "c8"],
   length: 60,
+  preset: "auto",
   segments: ["c1", "c2", "c3", "c5", "c6", "c4"].map((id) =>
     wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
   ),
@@ -159,6 +166,13 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     name: row.name,
     tags: tags || "Clip caricata",
     score: row.score ?? 0,
+    breakdown: row.score_breakdown
+      ? {
+          quality: row.score_breakdown.quality ?? row.score ?? 0,
+          motion: row.score_breakdown.motion ?? row.score ?? 0,
+          variety: row.score_breakdown.variety ?? row.score ?? 0,
+        }
+      : undefined,
     seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
     duration: Number(row.duration_seconds) > 0 ? Number(row.duration_seconds) : 1,
     colors: [palette[0], palette[1]],
@@ -170,7 +184,9 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
 export function ReelProvider({ children }: { children: ReactNode }) {
   const mode = isSupabaseConfigured ? "live" : "demo";
   const [state, setState] = useState<ReelState>(
-    mode === "demo" ? demoInitial : { excluded: [], length: 60, segments: [], transitions: {}, version: 0 },
+    mode === "demo"
+      ? demoInitial
+      : { excluded: [], length: 60, preset: "auto", segments: [], transitions: {}, version: 0 },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -309,7 +325,11 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       setProject(p);
       setRows(list);
       setUrls({ ...known, ...fresh });
-      const base = { excluded: list.filter((c) => c.excluded).map((c) => c.id), length: p.target_seconds };
+      const base = {
+        excluded: list.filter((c) => c.excluded).map((c) => c.id),
+        length: p.target_seconds,
+        preset: presetById(p.style).id,
+      };
       const remote = reel?.version ?? 0;
       const editing = !!pendingSave.current || !!saveTimer.current;
       if (!loaded.current || (remote > versionRef.current && !editing)) {
@@ -501,11 +521,12 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, length }));
         if (mode === "live" && project) updateProjectLength(project.id, length).catch(report);
       },
-      generate: () =>
-        apply(
-          { segments: pickClips(selected, state.length).map((id) => wholeClip(id, durationOf(id))), transitions: {} },
-          { immediate: true },
-        ),
+      setPreset: (id) => {
+        const length = presetById(id).length;
+        setState((s) => ({ ...s, preset: id, length }));
+        if (mode === "live" && project) updateProjectPreset(project.id, id, length).catch(report);
+      },
+      generate: () => apply(buildReel(selected, presetById(state.preset), state.length), { immediate: true }),
       removeFromReel: (id) => {
         const t = { ...transitions };
         delete t[id];

@@ -5,6 +5,8 @@ export type Clip = {
   name: string;
   tags: string;
   score: number;
+  /** Punteggi parziali (0-100) usati dai preset. */
+  breakdown?: { quality: number; motion: number; variety: number };
   seconds: number;
   /** Durata esatta in secondi (le clip di esempio usano `seconds`). */
   duration?: number;
@@ -19,6 +21,7 @@ export type Clip = {
 export const clips: Clip[] = [
   {
     id: "c1",
+    breakdown: { quality: 96, motion: 70, variety: 95 },
     name: "Drone sulle Dolomiti",
     tags: "Paesaggio · 4K",
     score: 94,
@@ -27,6 +30,7 @@ export const clips: Clip[] = [
   },
   {
     id: "c2",
+    breakdown: { quality: 95, motion: 80, variety: 90 },
     name: "Spot Caffè Nero",
     tags: "Commercial · volto",
     score: 91,
@@ -35,18 +39,52 @@ export const clips: Clip[] = [
   },
   {
     id: "c3",
+    breakdown: { quality: 78, motion: 98, variety: 90 },
     name: "Backstage concerto",
     tags: "Live · movimento",
     score: 88,
     seconds: 10,
     colors: ["#3a1e4f", "#c1527a"],
   },
-  { id: "c4", name: "Intervista atelier", tags: "Doc · volto", score: 83, seconds: 6, colors: ["#3d3a33", "#b8a98a"] },
-  { id: "c5", name: "Gara ciclismo", tags: "Sport · movimento", score: 81, seconds: 9, colors: ["#20402a", "#7bb36a"] },
-  { id: "c6", name: "Matrimonio Lago", tags: "Evento · volto", score: 77, seconds: 11, colors: ["#4a4a52", "#d6d2c4"] },
-  { id: "c7", name: "Timelapse Milano", tags: "Città · notte", score: 64, seconds: 7, colors: ["#141c3a", "#5d74c9"] },
+  {
+    id: "c4",
+    breakdown: { quality: 90, motion: 60, variety: 95 },
+    name: "Intervista atelier",
+    tags: "Doc · volto",
+    score: 83,
+    seconds: 6,
+    colors: ["#3d3a33", "#b8a98a"],
+  },
+  {
+    id: "c5",
+    breakdown: { quality: 70, motion: 99, variety: 85 },
+    name: "Gara ciclismo",
+    tags: "Sport · movimento",
+    score: 81,
+    seconds: 9,
+    colors: ["#20402a", "#7bb36a"],
+  },
+  {
+    id: "c6",
+    breakdown: { quality: 88, motion: 45, variety: 85 },
+    name: "Matrimonio Lago",
+    tags: "Evento · volto",
+    score: 77,
+    seconds: 11,
+    colors: ["#4a4a52", "#d6d2c4"],
+  },
+  {
+    id: "c7",
+    breakdown: { quality: 60, motion: 55, variety: 85 },
+    name: "Timelapse Milano",
+    tags: "Città · notte",
+    score: 64,
+    seconds: 7,
+    colors: ["#141c3a", "#5d74c9"],
+  },
   {
     id: "c8",
+    breakdown: { quality: 40, motion: 20, variety: 70 },
     name: "Test luce studio",
     tags: "Prova · statico",
     score: 42,
