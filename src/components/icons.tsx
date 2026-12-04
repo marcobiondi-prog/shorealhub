@@ -62,3 +62,4 @@ export const IconShare = make("M4 12v8h16v-8 M12 3v13 M7 8l5-5 5 5");
 export const IconMenu = make("M4 6h16 M4 12h16 M4 18h16");
 export const IconClose = make("M6 6l12 12 M18 6L6 18");
 export const IconBars = make("M6 5v14 M12 5v14 M18 5v14");
+export const IconLogout = make("M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9");
