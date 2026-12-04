@@ -426,7 +426,7 @@ export function MobileNav() {
                     </button>
                     {profile("")}
                   </div>
-                  <div className="grid grid-cols-3 gap-x-2 gap-y-2 py-3">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 py-3">
                     {active.items.map((it) => {
                       const Icon = it.icon;
                       const on = isActive(it.href);
