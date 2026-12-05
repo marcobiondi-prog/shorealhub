@@ -253,7 +253,10 @@ export function MobileNav() {
 
   return (
     <>
-      <header className="bg-nav sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/10 px-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-[radial-gradient(ellipse_at_top,rgb(0_0_0/0.55),transparent_70%)] after:content-[''] pt-[env(safe-area-inset-top)] text-white md:hidden">
+      <header
+        data-mobile-header
+        className="bg-nav sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/10 px-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-[radial-gradient(ellipse_at_top,rgb(0_0_0/0.55),transparent_70%)] after:content-[''] pt-[env(safe-area-inset-top)] text-white md:hidden"
+      >
         <button
           ref={opener}
           type="button"
