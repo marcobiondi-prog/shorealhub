@@ -23,6 +23,8 @@ export type Clip = {
   curve?: Curve | null;
   /** Lavoro (cliente, tipo, data) a cui appartiene la clip. */
   work?: Work | null;
+  /** Clip ricavata da una foto: immagine ferma, a cui si dà un movimento lento. */
+  photo?: boolean;
 };
 
 export const clips: Clip[] = [
@@ -97,6 +99,16 @@ export const clips: Clip[] = [
     score: 42,
     seconds: 5,
     colors: ["#2a2a2e", "#5e5e66"],
+  },
+  {
+    id: "c9",
+    breakdown: { quality: 88, motion: 0, variety: 90 },
+    name: "Ritratto sposa",
+    tags: "Foto · Verticale",
+    score: 84,
+    seconds: 6,
+    colors: ["#e8d9c8", "#8c6b55"],
+    photo: true,
   },
 ];
 

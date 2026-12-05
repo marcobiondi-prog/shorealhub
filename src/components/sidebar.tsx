@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { InstallApp } from "@/components/pwa";
+import { StorageMeter } from "@/components/storage-meter";
 import { Avatar, planLabel, useMe } from "@/lib/me";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -136,7 +137,11 @@ export function Sidebar() {
         </div>
       ))}
 
-      <Link href="/profilo" className="mt-auto flex items-center gap-3 border-t border-white/12 px-1.5 pt-4">
+      {!collapsed && <StorageMeter variant="nav" className="mt-auto mb-3 px-1.5" />}
+      <Link
+        href="/profilo"
+        className={`${collapsed ? "mt-auto" : ""} flex items-center gap-3 border-t border-white/12 px-1.5 pt-4`}
+      >
         {me ? (
           <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
@@ -364,8 +369,9 @@ export function MobileNav() {
                   </span>
                   Installa l&apos;app
                 </InstallApp>
+                <StorageMeter variant="nav" className="mx-6 mt-auto pt-5" />
                 {isSupabaseConfigured && (
-                  <form action="/auth/signout" method="post" className="mt-auto pt-4">
+                  <form action="/auth/signout" method="post" className="pt-2">
                     <button
                       type="submit"
                       className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle, IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { StorageMeter } from "@/components/storage-meter";
 import { thumb, weights } from "@/lib/data";
 import { PRESETS, presetById, presetScore } from "@/lib/presets";
 import { autoReel, PACES, type Pace } from "@/lib/autoreel";
@@ -125,6 +126,8 @@ export function Generatore() {
         </div>
       )}
       <UploadProgressBar />
+      {/* Sul computer lo spazio è nella barra laterale; sul telefono qui, vicino al caricamento. */}
+      <StorageMeter className="rounded-xl border border-line bg-card px-4 py-3 md:hidden" />
       {generating && (
         <div
           role="status"

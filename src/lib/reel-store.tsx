@@ -58,6 +58,8 @@ import { MAX_UPLOAD_BYTES } from "./compress";
 import { presetById, type PresetId } from "./presets";
 import { autoReel, type Pace } from "./autoreel";
 import { musicBeats } from "./beats";
+import { currentStorage, formatBytes, refreshStorage, setStorageUsage, STORAGE_QUOTA } from "./storage-usage";
+import { NO_ANIM } from "./effects";
 import { isPhoto } from "./photo-video";
 import { curveFromUrl, demoCurve, parseCurve } from "./moments";
 
@@ -299,6 +301,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     thumbUrl: row.thumbnail_path ? urls[row.thumbnail_path] : undefined,
     storagePath: row.storage_path,
     work: workFromTags(row.tags),
+    photo: row.tags.includes("Foto"),
   };
 }
 
@@ -650,6 +653,17 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     };
   }, [mode, projectId]);
 
+  // Spazio di archiviazione: si rilegge quando cambiano clip, musica o audio del montaggio.
+  const ownerId = project?.owner_id;
+  const storageKey = `${rows.length}|${project?.music_path ?? ""}|${state.audios.length}`;
+  useEffect(() => {
+    if (mode === "demo") {
+      setStorageUsage({ bytes: 412 * 1024 ** 2, files: 17, demo: true });
+      return;
+    }
+    if (ownerId) void refreshStorage(ownerId);
+  }, [mode, ownerId, storageKey]);
+
   // URL firmato della traccia musicale.
   const musicPath = project?.music_path ?? null;
   useEffect(() => {
@@ -932,7 +946,9 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       },
       insertClip: (clipId, at) => {
         if (!byId.has(clipId)) return null;
-        const seg = wholeClip(clipId, durationOf(clipId), newSegmentId(clipId));
+        const base = wholeClip(clipId, durationOf(clipId), newSegmentId(clipId));
+        // Una foto entra già con un movimento lento: si cambia dalla scheda Movimento.
+        const seg = byId.get(clipId)?.photo ? { ...base, anim: { ...NO_ANIM, combo: "zoom-avanti" as const } } : base;
         const i = Math.max(0, Math.min(segments.length, at));
         void withSegments([...segments.slice(0, i), seg, ...segments.slice(i)]);
         return seg.id;
@@ -1021,6 +1037,14 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setUploading(files.length);
         let palettes = rows.map((r) => r.palette);
         for (const [index, file] of files.entries()) {
+          const used = currentStorage();
+          if (used && used.bytes + Math.min(file.size, MAX_UPLOAD_BYTES) > STORAGE_QUOTA) {
+            setError(
+              `${file.name}: spazio quasi esaurito (${formatBytes(used.bytes)} di ${formatBytes(STORAGE_QUOTA)}). Elimina qualche clip e riprova.`,
+            );
+            setUploading((n) => n - 1);
+            continue;
+          }
           let compressed = false;
           const progress = (step: UploadStep) => {
             if (step.stage === "compress" || step.stage === "photo") compressed = true;
