@@ -26,6 +26,10 @@ export const viewport: Viewport = {
   themeColor: "#1a2a52",
   colorScheme: "dark",
   viewportFit: "cover",
+  // È un'app: niente zoom con due dita né ingrandimento quando si tocca un campo di testo.
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
