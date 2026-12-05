@@ -52,7 +52,7 @@ export function Segmented<T extends string | number>({
     <div
       role="group"
       aria-label={label}
-      className={`flex max-w-full gap-1 overflow-x-auto rounded-[10px] bg-white/5 p-1 [scrollbar-width:none] ${className}`}
+      className={`flex max-w-full gap-1 overflow-x-auto rounded-[0.625rem] bg-white/5 p-1 [scrollbar-width:none] ${className}`}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -62,7 +62,7 @@ export function Segmented<T extends string | number>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className={`min-h-9 flex-1 rounded-lg px-3.5 text-[13px] font-medium whitespace-nowrap ${
+            className={`min-h-9 flex-1 rounded-lg px-3.5 text-[0.8125rem] font-medium whitespace-nowrap ${
               on ? "bg-primary text-white" : "text-muted hover:text-ink"
             }`}
           >
@@ -76,7 +76,7 @@ export function Segmented<T extends string | number>({
 
 export function Topbar({ crumb }: { crumb: string }) {
   return (
-    <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-line bg-bar px-7 py-3 max-md:px-4">
+    <header className="flex min-h-[4.5rem] flex-wrap items-center justify-between gap-3 border-b border-line bg-bar px-7 py-3 max-md:px-4">
       <nav aria-label="Percorso" className="text-base text-faint">
         Workspace <span aria-hidden="true">/</span> <span className="font-semibold text-ink">{crumb}</span>
       </nav>
@@ -89,8 +89,8 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; titl
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
-        {eyebrow && <span className="text-[13px] text-faint">{eyebrow}</span>}
-        <h1 className="text-[28px] font-bold tracking-tight max-sm:text-2xl">{title}</h1>
+        {eyebrow && <span className="text-[0.8125rem] text-faint">{eyebrow}</span>}
+        <h1 className="text-[1.75rem] font-bold tracking-tight max-sm:text-2xl">{title}</h1>
       </div>
       {/* Sul telefono i pulsanti si dividono la larghezza. */}
       {children && (

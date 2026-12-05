@@ -269,7 +269,7 @@ export function Waveform({ levels }: { levels: number[] }) {
       {bars.map((l, i) => (
         <span
           key={i}
-          className="w-[3px] shrink-0 rounded-full bg-accent-soft"
+          className="w-[0.1875rem] shrink-0 rounded-full bg-accent-soft"
           style={{ height: `${Math.max(12, l * 100)}%` }}
         />
       ))}
@@ -333,7 +333,7 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
 
   const progress = Math.min(1, time / total);
   return (
-    <div className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-white/10 bg-card p-2 pr-3">
+    <div className="flex w-full max-w-[22.5rem] items-center gap-3 rounded-2xl border border-white/10 bg-card p-2 pr-3">
       <button
         type="button"
         onClick={() => void toggle()}
@@ -348,7 +348,7 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
           {barsFor(path).map((h, i, all) => (
             <span
               key={i}
-              className={`w-[3px] shrink-0 rounded-full transition-colors ${
+              className={`w-[0.1875rem] shrink-0 rounded-full transition-colors ${
                 (i + 0.5) / all.length <= progress ? "bg-accent-soft" : "bg-white/25"
               }`}
               style={{ height: `${h}%` }}
@@ -367,7 +367,7 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
         />
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className="text-[13px] font-semibold text-ink-soft tabular-nums">
+        <span className="text-[0.8125rem] font-semibold text-ink-soft tabular-nums">
           {failed ? "—" : formatTime(Math.round(playing || time > 0 ? time : total))}
         </span>
         <button
@@ -378,7 +378,7 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
             if (audio.current) audio.current.playbackRate = next;
           }}
           aria-label={`Velocità ${rate}x`}
-          className="rounded-md bg-white/10 px-1.5 text-[11px] font-semibold text-muted tabular-nums hover:bg-white/15"
+          className="rounded-md bg-white/10 px-1.5 text-[0.6875rem] font-semibold text-muted tabular-nums hover:bg-white/15"
         >
           {String(rate).replace(".", ",")}×
         </button>

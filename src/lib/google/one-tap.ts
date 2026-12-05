@@ -66,7 +66,7 @@ export async function setupGoogleSignIn(clientId: string, onToken: (token: strin
     renderButton: (el: HTMLElement, text: "signin_with" | "signup_with") =>
       gis.accounts.id.renderButton(el, {
         type: "standard",
-        theme: "outline",
+        theme: "filled_black",
         size: "large",
         shape: "rectangular",
         text,

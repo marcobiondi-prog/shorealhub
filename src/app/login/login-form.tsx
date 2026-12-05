@@ -10,7 +10,7 @@ import { setupGoogleSignIn } from "@/lib/google/one-tap";
 type Mode = "accedi" | "registrati";
 
 const field =
-  "min-h-11 rounded-lg border border-line-strong bg-field px-3.5 text-[15px] text-ink outline-none placeholder:text-faint focus:border-accent";
+  "min-h-11 rounded-lg border border-line-strong bg-field px-3.5 text-[0.9375rem] text-ink outline-none placeholder:text-faint focus:border-accent";
 
 /** Accetta solo percorsi interni, per evitare redirect verso altri siti. */
 function safeNext(raw: string | null) {
@@ -143,10 +143,10 @@ export function LoginForm({ googleClientId }: { googleClientId?: string }) {
   return (
     <form onSubmit={onSubmit} className="flex w-full max-w-sm flex-col gap-5">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-[28px] font-bold tracking-tight">
+        <h1 className="text-[1.75rem] font-bold tracking-tight">
           {mode === "accedi" ? "Bentornato" : "Crea il tuo account"}
         </h1>
-        <p className="text-[15px] text-muted">
+        <p className="text-[0.9375rem] text-muted">
           {mode === "accedi" ? "Accedi per continuare sui tuoi reel." : "Ti servono solo email e password."}
         </p>
       </div>
@@ -214,7 +214,7 @@ export function LoginForm({ googleClientId }: { googleClientId?: string }) {
           {info}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={busy} className="text-[15px]">
+      <Button type="submit" variant="primary" disabled={busy} className="text-[0.9375rem]">
         {busy ? "Attendi…" : mode === "accedi" ? "Accedi" : "Crea account"}
       </Button>
       {google && (
@@ -222,18 +222,19 @@ export function LoginForm({ googleClientId }: { googleClientId?: string }) {
           <div className="flex items-center gap-3 text-xs text-faint">
             <span className="h-px flex-1 bg-line-strong" /> oppure <span className="h-px flex-1 bg-line-strong" />
           </div>
-          {/* Pulsante di Google (apre il pannello); finché non è pronto, il pulsante che apre la pagina di Google. */}
+          {/* Pulsante di Google (apre il pannello); finché non è pronto, il pulsante che apre la pagina di Google.
+              color-scheme light: altrimenti il riquadro di Google, chiaro dentro una pagina scura, si riempie di bianco. */}
           <div
             ref={buttonBox}
             aria-busy={busy}
-            className={`flex min-h-11 w-full justify-center ${panel ? "" : "hidden"} ${busy ? "pointer-events-none opacity-60" : ""}`}
+            className={`flex min-h-11 w-full items-center justify-center [color-scheme:light] ${panel ? "" : "hidden"} ${busy ? "pointer-events-none opacity-60" : ""}`}
           />
           <button
             type="button"
             onClick={() => void withGoogle()}
             disabled={busy}
             hidden={!!panel}
-            className="flex min-h-11 items-center justify-center gap-3 rounded-lg border border-line-strong bg-white text-[15px] font-semibold text-[#1f1f1f] hover:bg-[#f2f2f2] disabled:opacity-60"
+            className="flex min-h-11 items-center justify-center gap-3 rounded-lg border border-[#8e918f] bg-[#131314] text-[0.9375rem] font-medium text-[#e3e3e3] hover:bg-[#1f1f20] disabled:opacity-60"
           >
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
               <path

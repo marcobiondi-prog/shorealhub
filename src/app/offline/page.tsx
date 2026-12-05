@@ -13,7 +13,7 @@ export default function Offline() {
         </svg>
       </span>
       <h1 className="text-2xl font-bold text-white">Sei offline</h1>
-      <p className="max-w-sm text-[15px]">
+      <p className="max-w-sm text-[0.9375rem]">
         Reelhub ha bisogno della connessione per caricare i tuoi reel e la community. Appena torna la rete puoi
         riprendere da dove eri.
       </p>

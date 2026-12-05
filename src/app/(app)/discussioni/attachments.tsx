@@ -43,9 +43,9 @@ export function PendingAttachment({
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-[14px] font-semibold">{pending.file.name}</span>
+        <span className="truncate text-[0.875rem] font-semibold">{pending.file.name}</span>
         {progress === null ? (
-          <span className="text-[12px] text-faint">
+          <span className="text-[0.75rem] text-faint">
             {pending.kind === "image" ? "Foto" : pending.kind === "video" ? "Video" : "Documento"} ·{" "}
             {formatSize(pending.file.size)}
           </span>
@@ -89,7 +89,7 @@ export function AttachmentView({ att }: { att: Attachment }) {
           width={att.w}
           height={att.h}
           loading="lazy"
-          className="max-h-[360px] w-auto max-w-[min(100%,360px)] rounded-xl border border-white/10 object-cover"
+          className="max-h-[22.5rem] w-auto max-w-[min(100%,22.5rem)] rounded-xl border border-white/10 object-cover"
         />
       </a>
     );
@@ -101,7 +101,7 @@ export function AttachmentView({ att }: { att: Attachment }) {
         controls
         playsInline
         preload="metadata"
-        className="mt-1 max-h-[360px] w-full max-w-[360px] rounded-xl border border-white/10 bg-black"
+        className="mt-1 max-h-[22.5rem] w-full max-w-[22.5rem] rounded-xl border border-white/10 bg-black"
       />
     );
   }
@@ -110,14 +110,14 @@ export function AttachmentView({ att }: { att: Attachment }) {
       href={att.url}
       target="_blank"
       rel="noreferrer"
-      className="mt-1 flex w-full max-w-[360px] items-center gap-3 rounded-xl border border-white/10 bg-card p-3 hover:border-accent/40"
+      className="mt-1 flex w-full max-w-[22.5rem] items-center gap-3 rounded-xl border border-white/10 bg-card p-3 hover:border-accent/40"
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-accent-soft">
         <IconFile size={22} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[14px] font-semibold">{att.name}</span>
-        <span className="text-[12px] text-faint">{formatSize(att.size)} · Apri su Google Drive</span>
+        <span className="truncate text-[0.875rem] font-semibold">{att.name}</span>
+        <span className="text-[0.75rem] text-faint">{formatSize(att.size)} · Apri su Google Drive</span>
       </span>
     </a>
   );
@@ -131,7 +131,7 @@ export function LocalAttachmentView({ pending }: { pending: Pending }) {
       <img
         src={pending.url}
         alt={pending.file.name}
-        className="mt-1 max-h-[360px] w-auto max-w-[min(100%,360px)] rounded-xl border border-white/10 object-cover"
+        className="mt-1 max-h-[22.5rem] w-auto max-w-[min(100%,22.5rem)] rounded-xl border border-white/10 object-cover"
       />
     );
   if (pending.kind === "video" && pending.url)
@@ -141,17 +141,17 @@ export function LocalAttachmentView({ pending }: { pending: Pending }) {
         controls
         playsInline
         preload="metadata"
-        className="mt-1 max-h-[360px] w-full max-w-[360px] rounded-xl border border-white/10 bg-black"
+        className="mt-1 max-h-[22.5rem] w-full max-w-[22.5rem] rounded-xl border border-white/10 bg-black"
       />
     );
   return (
-    <span className="mt-1 flex w-full max-w-[360px] items-center gap-3 rounded-xl border border-white/10 bg-card p-3">
+    <span className="mt-1 flex w-full max-w-[22.5rem] items-center gap-3 rounded-xl border border-white/10 bg-card p-3">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-accent-soft">
         <IconFile size={22} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[14px] font-semibold">{pending.file.name}</span>
-        <span className="text-[12px] text-faint">{formatSize(pending.file.size)} · Apri su Google Drive</span>
+        <span className="truncate text-[0.875rem] font-semibold">{pending.file.name}</span>
+        <span className="text-[0.75rem] text-faint">{formatSize(pending.file.size)} · Apri su Google Drive</span>
       </span>
     </span>
   );

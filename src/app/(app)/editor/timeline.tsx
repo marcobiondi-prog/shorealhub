@@ -324,7 +324,7 @@ export function Timeline({
   return (
     <section
       aria-label="Timeline"
-      className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card [--head:84px] max-md:[--head:44px]"
+      className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card [--head:5.25rem] max-md:[--head:2.75rem]"
     >
       <div
         className="overflow-x-auto"
@@ -337,7 +337,7 @@ export function Timeline({
           }
         }}
       >
-        <div className="relative flex flex-col pb-2" style={{ width: `calc(${width + 40}px + ${HEAD})` }}>
+        <div className="relative flex flex-col pb-2" style={{ width: `max(100%, calc(${width + 40}px + ${HEAD}))` }}>
           {/* Righello */}
           <div className="flex h-7 border-b border-line">
             <div className="sticky left-0 z-20 shrink-0 bg-card" style={{ width: HEAD }} />
@@ -355,7 +355,7 @@ export function Timeline({
               {ticks.map((s) => (
                 <span
                   key={s}
-                  className="absolute top-0 h-full border-l border-white/15 pl-1 text-[10px] leading-6 text-faint tabular-nums"
+                  className="absolute top-0 h-full border-l border-white/15 pl-1 text-[0.625rem] leading-6 text-faint tabular-nums"
                   style={{ left: s * pps }}
                 >
                   {formatTime(Math.round(s))}
@@ -368,7 +368,9 @@ export function Timeline({
             {/* Tracce */}
             <Lane label="V2 · Overlay" short="V2" small>
               {overlays.length === 0 && (
-                <span className="py-1.5 text-[11px] text-faint">Nessun overlay · usa «Overlay»</span>
+                <span className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">
+                  Nessun overlay · usa «Overlay»
+                </span>
               )}
               {overlays.map((l) => {
                 const on = l.id === selOverlayId;
@@ -382,7 +384,7 @@ export function Timeline({
                     aria-label={`Overlay: ${c?.name ?? "clip"}`}
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectOverlay(l.id)}
                     onPointerDown={(e) => onOverlayDown(e, l, "move")}
-                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border-2 px-2 text-[11px] font-semibold select-none ${
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border-2 px-2 text-[0.6875rem] font-semibold select-none ${
                       on ? "z-10 border-white" : "border-black/30"
                     }`}
                     style={{
@@ -412,7 +414,7 @@ export function Timeline({
                     aria-label={`${c.name}, ${c.seconds.toFixed(1)} secondi${c.seg.speed !== 1 ? `, velocità ${Math.round(c.seg.speed * 100)}%` : ""}`}
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(c.id)}
                     onPointerDown={(e) => onSegmentDown(e, c)}
-                    className={`group absolute top-0 flex h-full touch-none items-end overflow-hidden rounded-md border-2 text-[11px] font-bold select-none ${
+                    className={`group absolute top-0 flex h-full touch-none items-end overflow-hidden rounded-md border-2 text-[0.6875rem] font-bold select-none ${
                       sel ? "z-10 border-white" : "border-black/30"
                     } ${tool === "razor" ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"} ${
                       moving ? "z-20 opacity-80 shadow-2xl" : ""
@@ -442,7 +444,7 @@ export function Timeline({
                       </>
                     )}
                     {i < reel.length - 1 && transitions[c.id] && transitions[c.id] !== "taglio" && (
-                      <span className="absolute top-1 right-2.5 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-1 text-[10px] font-semibold">
+                      <span className="absolute top-1 right-2.5 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-1 text-[0.625rem] font-semibold">
                         {TRANSITIONS.find((x) => x.value === transitions[c.id])?.label ?? ""}
                       </span>
                     )}
@@ -457,7 +459,7 @@ export function Timeline({
                   key={c.id}
                   aria-hidden
                   onPointerDown={() => onSelect(c.id)}
-                  className={`absolute top-0 flex h-full items-center overflow-hidden rounded-md border px-1.5 text-[10px] font-semibold ${
+                  className={`absolute top-0 flex h-full items-center overflow-hidden rounded-md border px-1.5 text-[0.625rem] font-semibold ${
                     c.id === selId ? "border-white" : "border-success/40"
                   } ${c.seg.volume === 0 ? "bg-white/5 text-faint line-through" : "bg-success/25"}`}
                   style={block(c, i)}
@@ -480,7 +482,7 @@ export function Timeline({
               return (
                 <Lane key={track.id} label={track.label} short={track.short} small>
                   {list.length === 0 && (
-                    <span className="py-1.5 text-[11px] text-faint">
+                    <span className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">
                       {track.id === "voce" ? "Nessuna voce · usa «Audio»" : "Nessun effetto sonoro"}
                     </span>
                   )}
@@ -495,7 +497,7 @@ export function Timeline({
                         aria-label={`Audio: ${l.name}`}
                         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectAudio(l.id)}
                         onPointerDown={(e) => onAudioDown(e, l, "move")}
-                        className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                        className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[0.6875rem] font-semibold select-none ${
                           on ? "z-10 border-white" : track.id === "voce" ? "border-[#5ab0ff]/60" : "border-[#ff8f5a]/60"
                         } ${track.id === "voce" ? "bg-[repeating-linear-gradient(90deg,rgb(90_176_255/0.55)_0_2px,rgb(90_176_255/0.18)_2px_4px)]" : "bg-[repeating-linear-gradient(90deg,rgb(255_143_90/0.55)_0_2px,rgb(255_143_90/0.18)_2px_4px)]"}`}
                         style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
@@ -514,7 +516,9 @@ export function Timeline({
             })}
 
             <Lane label="Testi" short="Tx" small>
-              {texts.length === 0 && <span className="py-1.5 text-[11px] text-faint">Nessun testo · usa «Testo»</span>}
+              {texts.length === 0 && (
+                <span className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">Nessun testo · usa «Testo»</span>
+              )}
               {texts.map((l) => {
                 const on = l.id === selTextId;
                 return (
@@ -526,7 +530,7 @@ export function Timeline({
                     aria-label={`Testo: ${l.text}`}
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectText(l.id)}
                     onPointerDown={(e) => onTextDown(e, l, "move")}
-                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[0.6875rem] font-semibold select-none ${
                       on ? "z-10 border-white bg-[#f0b429]/55" : "border-[#f0b429]/60 bg-[#f0b429]/30"
                     }`}
                     style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
@@ -541,7 +545,9 @@ export function Timeline({
 
             <Lane label="Forme" short="Fo" small>
               {shapes.length === 0 && (
-                <span className="py-1.5 text-[11px] text-faint">Nessuna forma · usa «Forme»</span>
+                <span className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">
+                  Nessuna forma · usa «Forme»
+                </span>
               )}
               {shapes.map((l) => {
                 const on = l.id === selShapeId;
@@ -554,7 +560,7 @@ export function Timeline({
                     aria-label={`Forma: ${shapeName(l)}`}
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectShape(l.id)}
                     onPointerDown={(e) => onShapeDown(e, l, "move")}
-                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[0.6875rem] font-semibold select-none ${
                       on ? "z-10 border-white bg-[#ff5c8a]/55" : "border-[#ff5c8a]/60 bg-[#ff5c8a]/30"
                     }`}
                     style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
@@ -572,21 +578,21 @@ export function Timeline({
                 <>
                   <a
                     href="#titoli-musica"
-                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[11px] font-medium"
+                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[0.6875rem] font-medium"
                     style={{ left: 0, width: titleSeconds(total) * pps }}
                   >
                     {titles.title || "Nome"}
                   </a>
                   <a
                     href="#titoli-musica"
-                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[11px] font-medium"
+                    className="absolute top-0 h-full truncate rounded-md border border-[#b9a3ff]/60 bg-[#b9a3ff]/35 px-2 py-1.5 text-[0.6875rem] font-medium"
                     style={{ left: (total - titleSeconds(total)) * pps, width: titleSeconds(total) * pps }}
                   >
                     Contatti
                   </a>
                 </>
               ) : (
-                <span className="py-1.5 text-[11px] text-faint">Titoli disattivati</span>
+                <span className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">Titoli disattivati</span>
               )}
             </Lane>
 
@@ -594,13 +600,13 @@ export function Timeline({
               {music ? (
                 <a
                   href="#titoli-musica"
-                  className="absolute top-0 h-full truncate rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[11px] font-bold"
+                  className="absolute top-0 h-full truncate rounded-md border border-success/50 bg-[repeating-linear-gradient(90deg,rgb(63_191_127/0.55)_0_2px,rgb(63_191_127/0.15)_2px_5px)] px-2 py-1.5 text-[0.6875rem] font-bold"
                   style={{ left: 0, width }}
                 >
                   {music.name} · volume {Math.round(music.volume * 100)}%
                 </a>
               ) : (
-                <a href="#titoli-musica" className="py-1.5 text-[11px] text-faint">
+                <a href="#titoli-musica" className="py-1.5 text-[0.6875rem] whitespace-nowrap text-faint">
                   Nessuna musica · aggiungila qui sotto
                 </a>
               )}
@@ -617,7 +623,7 @@ export function Timeline({
                 className="absolute inset-y-0 w-0.5 bg-[#ff5c5c]"
                 style={{ left: playheadLeft, boxShadow: "0 0 0 1px rgb(0 0 0 / 0.35)" }}
               >
-                <span className="absolute -top-[34px] -left-[6px] size-3.5 rotate-45 rounded-[2px] bg-[#ff5c5c]" />
+                <span className="absolute -top-[2.125rem] -left-[0.375rem] size-3.5 rotate-45 rounded-[2px] bg-[#ff5c5c]" />
               </div>
               {tool === "razor" && razorX !== null && (
                 <div className="absolute inset-y-0 border-l-2 border-dashed border-white/80" style={{ left: razorX }} />
@@ -652,7 +658,7 @@ function TrimHandle({
       title={title}
       onPointerDown={onPointerDown}
       data-trim={side}
-      className={`absolute inset-y-0 z-[1] flex w-[min(14px,30%)] min-w-1.5 cursor-ew-resize touch-none items-center pointer-coarse:w-[min(24px,30%)] ${
+      className={`absolute inset-y-0 z-[1] flex w-[min(0.875rem,30%)] min-w-1.5 cursor-ew-resize touch-none items-center pointer-coarse:w-[min(1.5rem,30%)] ${
         side === "in" ? "left-0 justify-start pl-px" : "right-0 justify-end pr-px"
       }`}
     >
@@ -713,7 +719,7 @@ function Lane({
           {short}
         </span>
       </span>
-      <div className={`relative flex-1 ${small ? "h-[30px]" : "h-16"}`}>{children}</div>
+      <div className={`relative flex-1 ${small ? "h-[1.875rem]" : "h-16"}`}>{children}</div>
     </div>
   );
 }

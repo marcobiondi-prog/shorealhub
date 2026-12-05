@@ -65,7 +65,7 @@ export function VoiceComposer({
   return (
     <div className="relative">
       {active && (
-        <div className="mb-2 rounded-2xl border border-line-strong bg-card px-3.5 py-2.5 text-[14px] leading-relaxed">
+        <div className="mb-2 rounded-2xl border border-line-strong bg-card px-3.5 py-2.5 text-[0.875rem] leading-relaxed">
           <span className="mr-2 text-xs font-semibold tracking-[0.06em] text-faint uppercase">Trascrizione</span>
           <span aria-live="polite" className={rec.transcript ? "text-ink" : "text-faint"}>
             {rec.transcript ||
@@ -77,7 +77,7 @@ export function VoiceComposer({
       )}
 
       <div
-        className={`flex min-h-[52px] items-center gap-2 rounded-2xl border bg-field p-1.5 focus-within:border-accent/60 ${
+        className={`flex min-h-[3.25rem] items-center gap-2 rounded-2xl border bg-field p-1.5 focus-within:border-accent/60 ${
           active ? "border-accent/60 bg-accent/10" : "border-line-strong"
         }`}
       >
@@ -94,12 +94,12 @@ export function VoiceComposer({
               </button>
             ) : null}
             <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-accent-soft" aria-hidden />
-            <span className="w-11 shrink-0 text-[15px] tabular-nums">{formatTime(Math.floor(rec.elapsed))}</span>
+            <span className="w-11 shrink-0 text-[0.9375rem] tabular-nums">{formatTime(Math.floor(rec.elapsed))}</span>
             {locked ? (
               <Waveform levels={rec.levels} />
             ) : (
               <span
-                className="flex-1 truncate text-center text-[14px] text-muted"
+                className="flex-1 truncate text-center text-[0.875rem] text-muted"
                 style={{ opacity: 1 - cancelProgress * 0.8, transform: `translateX(${drag.dx * 0.5}px)` }}
               >
                 ‹ Scorri a sinistra per annullare
@@ -136,7 +136,7 @@ export function VoiceComposer({
               // Indicatore del blocco: scorrendo verso l'alto il lucchetto si riempie.
               <span
                 aria-hidden
-                className="absolute bottom-12 left-1/2 flex h-20 w-9 -translate-x-1/2 flex-col items-center justify-start gap-1 rounded-full border border-line-strong bg-raised pt-2 text-[11px] text-muted"
+                className="absolute bottom-12 left-1/2 flex h-20 w-9 -translate-x-1/2 flex-col items-center justify-start gap-1 rounded-full border border-line-strong bg-raised pt-2 text-[0.6875rem] text-muted"
               >
                 <span className="text-sm">🔒</span>
                 <span style={{ opacity: 1 - lockProgress }}>⌃</span>
@@ -211,7 +211,7 @@ export function VoiceComposer({
       {(rec.error || sending || rec.state === "starting" || hint) && (
         <p
           role={rec.error ? "alert" : "status"}
-          className={`mt-2 text-[13px] ${rec.error ? "text-danger" : "text-muted"}`}
+          className={`mt-2 text-[0.8125rem] ${rec.error ? "text-danger" : "text-muted"}`}
         >
           {rec.error ??
             (sending ? "Invio del messaggio vocale…" : rec.state === "starting" ? "Attivazione del microfono…" : hint)}

@@ -7,7 +7,7 @@ export type SheetTab<T extends string> = { value: T; label: string; icon: (p: { 
 
 /** Pulsanti a scelta singola, usati in tutti i pannelli dei livelli. */
 export const chip = (on: boolean) =>
-  `min-h-8 rounded-lg border px-2.5 text-[12px] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[13px] ${
+  `min-h-8 rounded-lg border px-2.5 text-[0.75rem] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[0.8125rem] ${
     on ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted hover:text-ink"
   }`;
 /** Riga di pulsanti: va a capo sul computer, scorre di lato sul telefono. */
@@ -32,7 +32,7 @@ export function SheetSlider({
   onChange: (v: number) => void;
 }) {
   return (
-    <label className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[13px] text-muted max-md:grid-cols-[84px_minmax(0,1fr)_64px] max-md:items-center">
+    <label className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[0.8125rem] text-muted max-md:grid-cols-[5.25rem_minmax(0,1fr)_4rem] max-md:items-center">
       <span className="truncate">{label}</span>
       <span className="text-right text-ink tabular-nums max-md:order-3">{format(value)}</span>
       <input
@@ -83,7 +83,7 @@ export function LayerSheet<T extends string>({
       setOpen(true);
     }
   };
-  const barBtn = "flex min-h-13 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px]";
+  const barBtn = "flex min-h-13 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[0.6875rem]";
 
   return (
     <section
@@ -93,7 +93,7 @@ export function LayerSheet<T extends string>({
       <div className="flex items-start justify-between gap-2 max-md:items-center max-md:px-4 max-md:pt-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase max-md:hidden">{heading}</h2>
-          <span className="truncate text-[15px] font-semibold max-md:text-sm">{title}</span>
+          <span className="truncate text-[0.9375rem] font-semibold max-md:text-sm">{title}</span>
           <span className="text-xs text-muted tabular-nums max-md:hidden">{detail}</span>
         </div>
         <div className="flex shrink-0 gap-1 max-md:hidden">
@@ -129,7 +129,7 @@ export function LayerSheet<T extends string>({
       <div
         role="tablist"
         aria-label={label}
-        className="grid grid-cols-3 gap-1 rounded-[10px] bg-white/5 p-1 max-md:hidden"
+        className="grid grid-cols-3 gap-1 rounded-[0.625rem] bg-white/5 p-1 max-md:hidden"
       >
         {tabs.map(({ value, label: l }) => (
           <button
@@ -138,7 +138,7 @@ export function LayerSheet<T extends string>({
             role="tab"
             aria-selected={value === tab}
             onClick={() => setTab(value)}
-            className={`min-h-8 truncate rounded-lg px-1.5 text-[12.5px] font-medium ${
+            className={`min-h-8 truncate rounded-lg px-1.5 text-[0.7812rem] font-medium ${
               value === tab ? "bg-primary text-white" : "text-muted hover:text-ink"
             }`}
           >

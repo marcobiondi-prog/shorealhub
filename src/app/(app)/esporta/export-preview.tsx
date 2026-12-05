@@ -124,8 +124,8 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
         label={`Anteprima ${fmt.label} ${fmt.id}`}
         ratio={fmt.ratio}
         className="max-md:rounded-xl"
-        screenClassName={`relative h-[clamp(300px,52vh,560px)] w-full overflow-hidden bg-[#0b0c0f] transition-[height] duration-200 ${
-          compact ? "max-md:h-[min(17vh,150px)]" : "max-md:h-[min(34vh,300px)]"
+        screenClassName={`relative h-[clamp(18.75rem,52vh,35rem)] w-full overflow-hidden bg-[#0b0c0f] transition-[height] duration-200 ${
+          compact ? "max-md:h-[min(17vh,9.375rem)]" : "max-md:h-[min(34vh,18.75rem)]"
         }`}
         item={current}
         start={times.starts[index] ?? 0}
@@ -167,7 +167,7 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
             }}
             className="min-w-0 flex-1 accent-accent"
           />
-          <span className="shrink-0 text-[12px] text-muted tabular-nums">
+          <span className="shrink-0 text-[0.75rem] text-muted tabular-nums">
             {timecode(t).slice(0, 5)} / {timecode(total).slice(0, 5)}
           </span>
           <button
@@ -192,16 +192,16 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
               aria-checked={on}
               onClick={() => onFormat(f.id)}
               className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 py-2 ${
-                compact ? "min-h-9 flex-row gap-1.5 py-1" : "min-h-[72px] max-md:min-h-[62px]"
+                compact ? "min-h-9 flex-row gap-1.5 py-1" : "min-h-[4.5rem] max-md:min-h-[3.875rem]"
               } ${on ? "border-accent bg-accent/15" : "border-transparent bg-card hover:bg-white/5"}`}
             >
               <span
                 aria-hidden
-                className={`rounded-[4px] border-2 ${on ? "border-accent-soft bg-accent/30" : "border-line-strong"}`}
+                className={`rounded-[0.25rem] border-2 ${on ? "border-accent-soft bg-accent/30" : "border-line-strong"}`}
                 style={{ width: f.w / (compact ? 3 : 2), height: f.h / (compact ? 3 : 2) }}
               />
-              {!compact && <span className="text-[12px] leading-tight font-semibold">{f.label}</span>}
-              <span className={compact ? "text-[12px] font-semibold" : "text-[10.5px] leading-none text-faint"}>
+              {!compact && <span className="text-[0.75rem] leading-tight font-semibold">{f.label}</span>}
+              <span className={compact ? "text-[0.75rem] font-semibold" : "text-[0.6562rem] leading-none text-faint"}>
                 {f.id}
               </span>
             </button>

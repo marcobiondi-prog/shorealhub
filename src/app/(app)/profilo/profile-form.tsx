@@ -9,7 +9,7 @@ import { DriveSetting } from "./drive-setting";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const field =
-  "min-h-11 rounded-[10px] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
+  "min-h-11 rounded-[0.625rem] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
 
 export function ProfileForm() {
   const { me, loading, status, reload } = useMe();
@@ -22,7 +22,7 @@ export function ProfileForm() {
             <p className="text-muted">La sessione è scaduta: accedi di nuovo per vedere il tuo profilo.</p>
             <Link
               href="/login?next=/profilo"
-              className="inline-flex min-h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center rounded-[0.625rem] bg-accent px-4 text-sm font-semibold text-white"
             >
               Accedi
             </Link>
@@ -52,7 +52,7 @@ function Form({ me }: { me: Me }) {
 
   return (
     // Su schermi larghi (computer, tablet orizzontale) due colonne: dati del profilo a sinistra, impostazioni a destra.
-    <main className="flex max-w-[1800px] flex-col gap-6 px-8 py-7 max-md:px-4 lg:grid lg:grid-cols-2 lg:items-start">
+    <main className="flex max-w-[112.5rem] flex-col gap-6 px-8 py-7 max-md:px-4 lg:grid lg:grid-cols-2 lg:items-start">
       <div className="lg:col-span-2">
         <PageTitle eyebrow={me.email} title="Profilo" />
       </div>

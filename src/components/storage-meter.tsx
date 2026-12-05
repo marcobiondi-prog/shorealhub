@@ -54,7 +54,7 @@ export function StorageMeter({ variant = "page", className = "" }: { variant?: "
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`} title={note}>
-      <div className={`flex items-baseline justify-between gap-2 ${nav ? "text-[12px]" : "text-[13px]"}`}>
+      <div className={`flex items-baseline justify-between gap-2 ${nav ? "text-[0.75rem]" : "text-[0.8125rem]"}`}>
         <span className={`flex min-w-0 items-center gap-1.5 truncate ${nav ? "text-nav-text" : "text-muted"}`}>
           {onDrive && <DriveMark />}
           {title}

@@ -27,7 +27,7 @@ export function DemoLeaderboard() {
         />
       </PageTitle>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4">
         {podium.map((p, i) => (
           <article
             key={p.name}
@@ -35,7 +35,7 @@ export function DemoLeaderboard() {
           >
             <div className="relative h-32" style={{ background: thumb(p) }}>
               <span
-                className="absolute top-3.5 left-3.5 flex size-9 items-center justify-center rounded-full text-[15px] font-extrabold text-[#14161b]"
+                className="absolute top-3.5 left-3.5 flex size-9 items-center justify-center rounded-full text-[0.9375rem] font-extrabold text-[#14161b]"
                 style={{ background: medals[i] }}
               >
                 {i + 1}
@@ -43,7 +43,7 @@ export function DemoLeaderboard() {
             </div>
             <div className="flex items-center justify-between gap-2.5 px-4 py-3.5">
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[15px] font-semibold">{p.name}</span>
+                <span className="text-[0.9375rem] font-semibold">{p.name}</span>
                 <span className="text-xs text-faint">{p.title}</span>
               </div>
               <span className="text-sm font-bold text-accent-soft">{fmt(p.votes)} voti</span>
@@ -54,7 +54,7 @@ export function DemoLeaderboard() {
 
       {rest.length > 0 && (
         <section aria-label="Resto della classifica" className="overflow-x-auto rounded-xl border border-line bg-card">
-          <table className="w-full min-w-[620px] text-sm">
+          <table className="w-full min-w-[38.75rem] text-sm">
             <thead>
               <tr className="text-left text-xs tracking-[0.06em] text-faint uppercase">
                 <th scope="col" className="px-4.5 py-3.5 font-semibold">

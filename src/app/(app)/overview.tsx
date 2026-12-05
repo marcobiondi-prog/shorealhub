@@ -57,7 +57,7 @@ export function Overview() {
           </ButtonLink>
         </div>
       </section>
-      <section aria-label="Scorciatoie" className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+      <section aria-label="Scorciatoie" className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
         {shortcuts.map((s) => (
           <Link key={s.href} href={s.href} className="group">
             <Card className="flex h-full flex-col gap-3 p-5 transition group-hover:border-line-strong">
@@ -71,7 +71,7 @@ export function Overview() {
       {recent.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">Clip recenti</h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.25rem,1fr))] gap-3.5">
             {recent.map((c) => (
               <Link key={c.id} href="/generatore" className="flex flex-col gap-2">
                 <div className="h-24 rounded-lg bg-cover bg-center" style={{ background: thumb(c) }} />

@@ -191,7 +191,7 @@ export function Esporta() {
       <PageTitle eyebrow={`${projectName} · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
       <div
         data-export-grid
-        className="grid grid-cols-[minmax(0,1fr)_minmax(320px,400px)] items-start gap-6 max-lg:grid-cols-1 max-md:gap-5"
+        className="grid grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] items-start gap-6 max-lg:grid-cols-1 max-md:gap-5"
       >
         {/* Anteprima sempre in vista: resta ferma in alto mentre si scorrono qualità e pubblicazione. */}
         <div className="sticky top-4 z-20 max-md:top-[calc(3.5rem+env(safe-area-inset-top))] max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_10px_16px_-12px_rgb(0_0_0/0.8)]">
@@ -217,7 +217,7 @@ export function Esporta() {
               </PlanNotice>
             )}
             {quality === "4K" && !live && (
-              <p className="text-[13px] text-[#f2c99a]">
+              <p className="text-[0.8125rem] text-[#f2c99a]">
                 Il 4K è incluso nel piano Pro.{" "}
                 <Link href="/abbonamento" className="text-accent-soft underline">
                   Vedi i piani
@@ -226,7 +226,7 @@ export function Esporta() {
             )}
           </section>
           <Card className="flex min-w-0 flex-col gap-4 p-5">
-            <h2 className="text-[17px] font-semibold">Riepilogo</h2>
+            <h2 className="text-[1.0625rem] font-semibold">Riepilogo</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
               <dt className="text-faint">Formato</dt>
               <dd className="text-right font-medium">
@@ -296,7 +296,7 @@ export function Esporta() {
             )}
             {planError && <PlanNotice>{planError}</PlanNotice>}
             {error && (
-              <p role="alert" className="text-[13px] text-danger">
+              <p role="alert" className="text-[0.8125rem] text-danger">
                 Esportazione non riuscita: {error}
               </p>
             )}

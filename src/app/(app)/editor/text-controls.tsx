@@ -54,7 +54,7 @@ export function TextControls({
             rows={2}
             maxLength={200}
             onChange={(e) => set({ text: e.target.value }, `text:${layer.id}`)}
-            className="min-h-16 w-full resize-none rounded-lg border border-line-strong bg-field px-2.5 py-2 text-[15px] text-ink outline-none focus:border-accent max-md:min-h-14"
+            className="min-h-16 w-full resize-none rounded-lg border border-line-strong bg-field px-2.5 py-2 text-[0.9375rem] text-ink outline-none focus:border-accent max-md:min-h-14"
           />
           <span className={label}>Stile</span>
           <div className={chipRow} role="radiogroup" aria-label="Stile del testo">

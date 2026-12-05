@@ -143,7 +143,7 @@ export function ShapeControls({
                 aria-checked={emoji && layer.emoji === e}
                 aria-label={`Sticker ${e}`}
                 onClick={() => set({ kind: "emoji", emoji: e })}
-                className={`${chip(emoji && layer.emoji === e)} text-[18px]`}
+                className={`${chip(emoji && layer.emoji === e)} text-[1.125rem]`}
               >
                 {e}
               </button>

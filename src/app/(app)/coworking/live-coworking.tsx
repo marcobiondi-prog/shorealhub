@@ -218,7 +218,7 @@ export function LiveCoworking() {
           <select
             value={room}
             onChange={(e) => router.replace(`/coworking?stanza=${encodeURIComponent(e.target.value)}`)}
-            className="min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink"
+            className="min-h-10 rounded-[0.625rem] border border-line-strong bg-field px-3 text-sm text-ink"
           >
             {(rooms.includes(room) ? rooms : [...rooms, room]).map((r) => (
               <option key={r} value={r}>
@@ -260,12 +260,12 @@ export function LiveCoworking() {
         </p>
       )}
 
-      <div className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
+      <div className="relative min-h-[38.75rem] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
         <div ref={scroller} className="absolute inset-0 overflow-auto overscroll-contain">
           <div style={sizer}>
             <div
               ref={board}
-              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
+              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:1.375rem_1.375rem] ${
                 tool !== "select" ? "cursor-copy" : ""
               }`}
               style={content}
@@ -301,7 +301,7 @@ export function LiveCoworking() {
                 return (
                   <div
                     key={n.id}
-                    className={`group absolute flex w-[210px] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
+                    className={`group absolute flex w-[13.125rem] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
                     style={{
                       left: n.x,
                       top: n.y,
@@ -310,7 +310,7 @@ export function LiveCoworking() {
                     }}
                   >
                     <div
-                      className={`flex h-7 cursor-grab touch-none items-center justify-between gap-1 px-2 text-[10px] font-semibold active:cursor-grabbing ${
+                      className={`flex h-7 cursor-grab touch-none items-center justify-between gap-1 px-2 text-[0.625rem] font-semibold active:cursor-grabbing ${
                         isText
                           ? "text-faint opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                           : "text-black/50"
@@ -382,7 +382,7 @@ export function LiveCoworking() {
                   >
                     <IconCursor size={16} className="text-white" />
                     <span
-                      className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                      className="rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold text-white"
                       style={{ background: colorOf(p.id) }}
                     >
                       {p.name || initialsOf(p.name)}

@@ -33,7 +33,7 @@ export function ConfirmDialog({
         onClick={(e) => e.stopPropagation()}
         className="flex w-full max-w-sm flex-col gap-3 rounded-t-2xl border border-line-strong bg-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
-        <h2 className="text-[16px] font-semibold">{title}</h2>
+        <h2 className="text-[1rem] font-semibold">{title}</h2>
         {children && <div className="text-sm text-muted">{children}</div>}
         <div className="mt-1 flex justify-end gap-2 max-md:flex-col-reverse max-md:items-stretch">
           <Button autoFocus onClick={onClose} disabled={busy}>

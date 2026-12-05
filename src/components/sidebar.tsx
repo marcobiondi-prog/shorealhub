@@ -81,12 +81,12 @@ export function Sidebar() {
     <nav
       aria-label="Navigazione principale"
       className={`bg-nav sticky top-0 flex h-screen shrink-0 flex-col gap-1 px-3.5 pt-5 pb-4 text-nav-text transition-[width] max-md:hidden ${
-        collapsed ? "w-[72px]" : "w-[232px]"
+        collapsed ? "w-[4.5rem]" : "w-[14.5rem]"
       }`}
     >
       <div className={`flex items-center gap-2 px-1 pb-5 ${collapsed ? "flex-col" : "justify-between"}`}>
         <Link href="/" className="flex items-center gap-3 text-white" aria-label="Reelhub, panoramica">
-          <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
+          <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-[#f4f6fa] text-navy-900">
             <IconPlay size={14} />
           </span>
           {!collapsed && <span className="text-lg font-bold tracking-tight">Reelhub</span>}
@@ -119,7 +119,7 @@ export function Sidebar() {
                 href={it.href}
                 title={collapsed ? it.label : undefined}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-[9px] border-l-[3px] px-3 text-[15px] font-medium ${
+                className={`flex min-h-11 items-center gap-3 rounded-[0.5625rem] border-l-[0.1875rem] px-3 text-[0.9375rem] font-medium ${
                   active ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent hover:bg-white/[0.06]"
                 }`}
               >
@@ -145,11 +145,11 @@ export function Sidebar() {
         {me ? (
           <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
-          <span className="size-[38px] shrink-0 rounded-full bg-white/10" />
+          <span className="size-[2.375rem] shrink-0 rounded-full bg-white/10" />
         )}
         {!collapsed && me && (
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-[15px] font-semibold text-white">{me.name}</span>
+            <span className="truncate text-[0.9375rem] font-semibold text-white">{me.name}</span>
             <span className="truncate text-xs text-[#b4c1da]">
               {[me.role, planLabel(me.plan)].filter(Boolean).join(" · ")}
             </span>
@@ -157,13 +157,13 @@ export function Sidebar() {
         )}
       </Link>
       {!collapsed && (
-        <InstallApp className="mx-1.5 mt-2 flex min-h-9 items-center gap-2 text-[13px] text-nav-muted hover:text-white">
+        <InstallApp className="mx-1.5 mt-2 flex min-h-9 items-center gap-2 text-[0.8125rem] text-nav-muted hover:text-white">
           <IconDownload size={16} /> Installa l&apos;app
         </InstallApp>
       )}
       {isSupabaseConfigured && !collapsed && (
         <form action="/auth/signout" method="post" className="px-1.5 pt-2">
-          <button type="submit" className="min-h-9 text-[13px] text-nav-muted hover:text-white">
+          <button type="submit" className="min-h-9 text-[0.8125rem] text-nav-muted hover:text-white">
             Esci
           </button>
         </form>
@@ -295,7 +295,7 @@ export function MobileNav() {
       className={`flex items-center justify-end gap-2 pr-1 ${cls}`}
     >
       {me && (
-        <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-nav-text uppercase">
+        <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-nav-text uppercase">
           {planLabel(me.plan).replace(/^Piano /, "")}
         </span>
       )}
@@ -333,10 +333,10 @@ export function MobileNav() {
           <IconMenu size={24} />
         </button>
         <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Reelhub, panoramica">
-          <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] bg-[#f4f6fa] text-navy-900">
+          <span className="flex size-[1.875rem] shrink-0 items-center justify-center rounded-[0.5rem] bg-[#f4f6fa] text-navy-900">
             <IconPlay size={12} />
           </span>
-          <span className="truncate text-[17px] font-bold tracking-tight">
+          <span className="truncate text-[1.0625rem] font-bold tracking-tight">
             Reelhub
             {current && current.href !== "/" && <span className="font-medium text-nav-muted"> · {current.label}</span>}
           </span>
@@ -358,7 +358,7 @@ export function MobileNav() {
             {/* Barra superiore (solo nell'elenco): chiudi, logo, profilo */}
             {!active && (
               <div className="flex h-16 shrink-0 items-center gap-1 border-b border-white/12 px-2 pt-[env(safe-area-inset-top)] text-white">
-                <div className="flex w-[100px]">
+                <div className="flex w-[6.25rem]">
                   <button
                     type="button"
                     data-autofocus={section ? undefined : true}
@@ -375,12 +375,12 @@ export function MobileNav() {
                   aria-label="Reelhub, panoramica"
                   className="mx-auto flex items-center gap-2"
                 >
-                  <span className="flex size-[34px] items-center justify-center rounded-[9px] bg-[#f4f6fa] text-navy-900">
+                  <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-[#f4f6fa] text-navy-900">
                     <IconPlay size={14} />
                   </span>
                   <span className="text-lg font-bold tracking-tight">Reelhub</span>
                 </Link>
-                {profile("min-w-[100px]")}
+                {profile("min-w-[6.25rem]")}
               </div>
             )}
 
@@ -393,7 +393,7 @@ export function MobileNav() {
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const direct = x.items.length === 1;
-                  const cls = "flex min-h-13 items-center gap-4 px-6 text-[16px] font-medium hover:bg-white/[0.06]";
+                  const cls = "flex min-h-13 items-center gap-4 px-6 text-[1rem] font-medium hover:bg-white/[0.06]";
                   const inner = (
                     <>
                       <span className="flex w-7 justify-center text-nav-muted">
@@ -421,7 +421,7 @@ export function MobileNav() {
                     </button>
                   );
                 })}
-                <InstallApp className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-white hover:bg-white/[0.06]">
+                <InstallApp className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[1rem] font-medium text-white hover:bg-white/[0.06]">
                   <span className="flex w-7 justify-center text-nav-muted">
                     <IconDownload size={24} />
                   </span>
@@ -432,7 +432,7 @@ export function MobileNav() {
                   <form action="/auth/signout" method="post" className="pt-2">
                     <button
                       type="submit"
-                      className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[16px] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                      className="flex min-h-13 w-full items-center gap-4 px-6 text-left text-[1rem] font-medium text-nav-muted hover:bg-white/[0.06] hover:text-white"
                     >
                       <span className="flex w-7 justify-center">
                         <IconLogout size={24} />
@@ -463,7 +463,7 @@ export function MobileNav() {
                     const Icon = x.icon;
                     const on = x.id === active.id;
                     const direct = x.items.length === 1;
-                    const cls = `flex h-13 items-center justify-center border-l-[3px] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
+                    const cls = `flex h-13 items-center justify-center border-l-[0.1875rem] ${on ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent text-nav-muted hover:bg-white/[0.06]"}`;
                     return direct ? (
                       <Link key={x.id} href={x.items[0].href} onClick={close} aria-label={x.label} className={cls}>
                         <Icon size={25} />
@@ -485,7 +485,7 @@ export function MobileNav() {
                     <form action="/auth/signout" method="post" className="mt-auto pt-4">
                       <button
                         type="submit"
-                        className="flex h-14 w-full flex-col items-center justify-center gap-0.5 border-l-[3px] border-transparent text-[11px] text-nav-muted hover:bg-white/[0.06] hover:text-white"
+                        className="flex h-14 w-full flex-col items-center justify-center gap-0.5 border-l-[0.1875rem] border-transparent text-[0.6875rem] text-nav-muted hover:bg-white/[0.06] hover:text-white"
                       >
                         <IconLogout size={22} />
                         Esci
@@ -504,7 +504,7 @@ export function MobileNav() {
                       data-autofocus
                       onClick={closeSection}
                       aria-label={`${active.label}: torna all'elenco delle sezioni`}
-                      className="flex min-h-11 flex-1 items-center gap-3 text-[15px] text-nav-muted"
+                      className="flex min-h-11 flex-1 items-center gap-3 text-[0.9375rem] text-nav-muted"
                     >
                       <IconBars size={18} />
                       {active.label}
@@ -522,7 +522,7 @@ export function MobileNav() {
                           onClick={close}
                           aria-current={on ? "page" : undefined}
                           style={{ animationDelay: `${60 + i * 45}ms` }}
-                          className={`menu-item-in flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[13px] font-medium ${
+                          className={`menu-item-in flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[0.8125rem] font-medium ${
                             on ? "bg-white/[0.13] text-white" : "hover:bg-white/[0.06]"
                           }`}
                         >

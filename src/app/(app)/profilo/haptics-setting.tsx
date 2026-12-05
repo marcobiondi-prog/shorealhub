@@ -48,7 +48,7 @@ export function HapticsSetting() {
                   setHapticStrength(s.id);
                   listeners.forEach((f) => f());
                 }}
-                className={`min-h-9 rounded-lg border px-3 text-[13px] font-medium ${
+                className={`min-h-9 rounded-lg border px-3 text-[0.8125rem] font-medium ${
                   strength === s.id ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted"
                 }`}
               >
@@ -65,7 +65,7 @@ export function HapticsSetting() {
               window.setTimeout(() => haptic("snap"), 400);
               window.setTimeout(() => haptic("success"), 900);
             }}
-            className="mt-1 self-start rounded-lg border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-white/10"
+            className="mt-1 self-start rounded-lg border border-line-strong px-3 py-1.5 text-[0.8125rem] font-medium hover:bg-white/10"
           >
             Prova la vibrazione
           </button>

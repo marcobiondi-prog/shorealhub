@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <VoiceSessionProvider>
           <ExportSessionProvider>
             <div className="flex min-h-screen">
-              <Suspense fallback={<div className="bg-nav h-screen w-[232px] shrink-0 max-md:hidden" />}>
+              <Suspense fallback={<div className="bg-nav h-screen w-[14.5rem] shrink-0 max-md:hidden" />}>
                 <Sidebar />
               </Suspense>
               <div className="flex min-w-0 flex-1 flex-col">

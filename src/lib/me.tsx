@@ -233,7 +233,12 @@ export function Avatar({
       role="img"
       aria-label={name}
       className="flex shrink-0 items-center justify-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.34) }}
+      style={{
+        width: `${size / 16}rem`,
+        height: `${size / 16}rem`,
+        background: color,
+        fontSize: `${(size * 0.34) / 16}rem`,
+      }}
     >
       {initials ?? initialsOf(name)}
     </span>

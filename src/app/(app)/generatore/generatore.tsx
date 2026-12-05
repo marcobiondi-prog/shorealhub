@@ -154,7 +154,7 @@ export function Generatore() {
       {/* Preset per categoria: durata, criteri di scelta, ritmo e transizione. */}
       <section aria-labelledby="preset-title" className="flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="preset-title" className="text-[15px] font-semibold">
+          <h2 id="preset-title" className="text-[0.9375rem] font-semibold">
             Categoria
           </h2>
           <span className="truncate text-xs text-faint">{preset.style}</span>
@@ -162,7 +162,7 @@ export function Generatore() {
         <div
           role="radiogroup"
           aria-label="Preset per categoria"
-          className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+          className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
         >
           {PRESETS.map((p) => {
             const on = p.id === preset.id;
@@ -173,7 +173,7 @@ export function Generatore() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setPreset(p.id)}
-                className={`flex min-w-0 items-stretch gap-2.5 overflow-hidden rounded-xl border-2 bg-card p-2 text-left transition max-md:w-[168px] max-md:shrink-0 max-md:snap-start ${
+                className={`flex min-w-0 items-stretch gap-2.5 overflow-hidden rounded-xl border-2 bg-card p-2 text-left transition max-md:w-[10.5rem] max-md:shrink-0 max-md:snap-start ${
                   on ? "border-accent" : "border-transparent hover:bg-white/5"
                 }`}
               >
@@ -183,9 +183,9 @@ export function Generatore() {
                   style={{ background: `linear-gradient(180deg, ${p.colors[0]}, ${p.colors[1]})` }}
                 />
                 <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
-                  <span className="truncate text-[13px] font-semibold">{p.label}</span>
-                  <span className="truncate text-[11px] text-muted">{p.hint}</span>
-                  <span className="text-[11px] text-faint tabular-nums">
+                  <span className="truncate text-[0.8125rem] font-semibold">{p.label}</span>
+                  <span className="truncate text-[0.6875rem] text-muted">{p.hint}</span>
+                  <span className="text-[0.6875rem] text-faint tabular-nums">
                     {p.length}s · {TRANSITIONS.find((t) => t.value === p.transition)?.label}
                     {p.maxClip ? ` · max ${String(p.maxClip).replace(".", ",")}s` : ""}
                   </span>
@@ -205,10 +205,10 @@ export function Generatore() {
       <div className="flex flex-wrap items-start gap-6 max-md:flex-col max-md:gap-4">
         <section
           aria-label="Clip analizzate"
-          className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 max-md:w-full max-md:flex-none max-md:gap-3"
+          className="flex min-w-0 flex-[999_1_35rem] flex-col gap-4 max-md:w-full max-md:flex-none max-md:gap-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] text-ink-soft max-md:hidden">
+            <p className="text-[0.9375rem] text-ink-soft max-md:hidden">
               <strong className="text-white">
                 {selected.length} di {allClips.length}
               </strong>{" "}
@@ -247,7 +247,7 @@ export function Generatore() {
               const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 2;
               setSlide(atEnd ? visible.length - 1 : Math.round(el.scrollLeft / slideWidth()));
             }}
-            className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+            className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
           >
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
@@ -263,7 +263,7 @@ export function Generatore() {
                     }`}
                   >
                     <div
-                      className="relative h-[118px] max-md:aspect-square max-md:h-auto"
+                      className="relative h-[7.375rem] max-md:aspect-square max-md:h-auto"
                       style={{ background: thumb(c) }}
                     >
                       <span
@@ -282,7 +282,7 @@ export function Generatore() {
                       )}
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5 py-2.5 pr-12 pl-3">
-                      <span className="truncate text-sm font-semibold max-md:text-[15px]">{c.name}</span>
+                      <span className="truncate text-sm font-semibold max-md:text-[0.9375rem]">{c.name}</span>
                       <span className="truncate text-xs text-faint">
                         {c.work ? `${c.work.title || c.work.client} · ` : ""}
                         {c.tags}
@@ -330,14 +330,14 @@ export function Generatore() {
           <SocialWorks />
         </section>
 
-        <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
-          <h2 className="text-[17px] font-semibold">Come sceglie le clip</h2>
+        <Card className="flex min-w-0 max-w-[22.5rem] flex-[1_1_18.75rem] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
+          <h2 className="text-[1.0625rem] font-semibold">Come sceglie le clip</h2>
           <span className="-mt-3 text-xs text-faint">Preset: {preset.label}</span>
           {weights.map((w) => {
             const value = preset.weights[w.id];
             return (
               <div key={w.id} className="flex flex-col gap-2">
-                <div className="flex justify-between text-[13px]">
+                <div className="flex justify-between text-[0.8125rem]">
                   <span className="text-ink-soft">{w.label}</span>
                   <span className="font-bold">{value}%</span>
                 </div>
@@ -349,11 +349,11 @@ export function Generatore() {
           })}
           <hr className="border-line" />
           <div className="flex flex-col gap-2.5 max-md:hidden">
-            <span className="text-[13px] text-ink-soft">Durata del reel</span>
+            <span className="text-[0.8125rem] text-ink-soft">Durata del reel</span>
             {lengthPicker}
           </div>
           <div className="flex flex-col gap-2.5">
-            <span className="text-[13px] text-ink-soft">Ritmo del montaggio</span>
+            <span className="text-[0.8125rem] text-ink-soft">Ritmo del montaggio</span>
             {pacePicker}
             <span className="text-xs text-faint">
               {music
@@ -363,7 +363,7 @@ export function Generatore() {
           </div>
           <div className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[13px] text-ink-soft">Analisi avanzata (AI)</span>
+              <span className="text-[0.8125rem] text-ink-soft">Analisi avanzata (AI)</span>
               <span className="text-xs leading-relaxed text-faint">
                 Riconosce le scene adatte alla categoria, sceglie l&apos;apertura più d&apos;impatto ed evita le
                 inquadrature quasi uguali. Gira nel browser: la prima volta scarica il modello ({AI_MODEL_MB} MB), poi
@@ -384,7 +384,7 @@ export function Generatore() {
             </button>
           </div>
           <div className="flex flex-col gap-2.5">
-            <span className="text-[13px] text-ink-soft">Sottopancia automatici</span>
+            <span className="text-[0.8125rem] text-ink-soft">Sottopancia automatici</span>
             <Segmented<Captions>
               label="Sottopancia automatici"
               value={captions}
@@ -401,8 +401,8 @@ export function Generatore() {
             </span>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] text-ink-soft">Stile</span>
-            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">{preset.style}</span>
+            <span className="text-[0.8125rem] text-ink-soft">Stile</span>
+            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[0.9375rem] font-medium">{preset.style}</span>
             <span className="text-xs text-faint">
               Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} · di ogni clip
               il tratto migliore
@@ -419,7 +419,7 @@ export function Generatore() {
 
       {/* Barra fissa in fondo sul telefono: riepilogo e "Genera reel". */}
       <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
-        <p className="text-[13px] leading-snug text-ink-soft">
+        <p className="text-[0.8125rem] leading-snug text-ink-soft">
           <strong className="text-white">
             {selected.length} di {allClips.length}
           </strong>{" "}

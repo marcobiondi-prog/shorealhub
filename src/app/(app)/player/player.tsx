@@ -398,7 +398,7 @@ export function Player() {
         className={
           full
             ? "fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black"
-            : "relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[420px] max-md:flex-none"
+            : "relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[26.25rem] max-md:flex-none"
         }
       >
         <div
@@ -500,10 +500,10 @@ export function Player() {
                 className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
                 style={{ opacity: fades.open }}
               >
-                <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
+                <span className="max-w-[90%] truncate text-[clamp(1.375rem,4vw,3rem)] font-extrabold tracking-wide drop-shadow-lg">
                   {titles.title.toUpperCase()}
                 </span>
-                <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
+                <span className="max-w-[90%] truncate text-[clamp(0.6875rem,1.4vw,1rem)] font-semibold tracking-[0.14em]">
                   {titles.subtitle.toUpperCase()}
                 </span>
               </div>
@@ -514,8 +514,8 @@ export function Player() {
                 className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
                 style={{ opacity: fades.close }}
               >
-                <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
-                <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
+                <span className="text-[clamp(1.25rem,3.4vw,2.5rem)] font-extrabold">{titles.title}</span>
+                <span className="text-[clamp(0.75rem,1.6vw,1.125rem)]">{titles.contacts}</span>
               </div>
             )}
           </div>
@@ -551,7 +551,7 @@ export function Player() {
               );
             })}
           </div>
-          <div className="flex items-center justify-between text-[13px]">
+          <div className="flex items-center justify-between text-[0.8125rem]">
             <span className="font-medium tabular-nums">
               {formatTime(Math.min(total, Math.floor(start + Math.min(elapsed, clip.seconds))))} / {formatTime(total)}
             </span>
@@ -574,7 +574,7 @@ export function Player() {
               >
                 <span
                   aria-hidden
-                  className="rounded-[3px] border-[1.5px] border-current"
+                  className="rounded-[0.1875rem] border-[1.5px] border-current"
                   style={{ width: formatInfo(format).w / 3.2, height: formatInfo(format).h / 3.2 }}
                 />
                 {format}
@@ -593,7 +593,7 @@ export function Player() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 max-md:-mx-4 max-md:flex max-md:snap-x max-md:scroll-px-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none]">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(9.375rem,1fr))] gap-3 max-md:-mx-4 max-md:flex max-md:snap-x max-md:scroll-px-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none]">
         {reel.map((c, i) => (
           <button
             key={c.id}

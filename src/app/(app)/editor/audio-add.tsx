@@ -154,7 +154,7 @@ export function AudioAdd({
         className="flex w-full max-w-md flex-col gap-3 rounded-t-2xl border border-line-strong bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Aggiungi audio</h2>
+          <h2 className="text-[0.9375rem] font-semibold">Aggiungi audio</h2>
           <button
             type="button"
             aria-label="Chiudi"
@@ -216,7 +216,7 @@ export function AudioAdd({
           aria-label="File audio"
           onChange={(e) => void pick(e.target.files?.[0])}
         />
-        {error && <p className="text-[13px] text-danger">{error}</p>}
+        {error && <p className="text-[0.8125rem] text-danger">{error}</p>}
       </div>
     </div>
   );

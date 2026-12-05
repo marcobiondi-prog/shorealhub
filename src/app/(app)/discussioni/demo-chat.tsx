@@ -35,7 +35,7 @@ const reactionsOf: Record<string, [string, number][]> = {
 function Dot({ initials, color, size = "size-9" }: { initials: string; color: string; size?: string }) {
   return (
     <span
-      className={`flex ${size} shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white`}
+      className={`flex ${size} shrink-0 items-center justify-center rounded-full text-[0.75rem] font-bold text-white`}
       style={{ background: color }}
     >
       {initials}
@@ -117,11 +117,11 @@ export function DemoChat() {
   };
 
   return (
-    <div className="flex h-screen min-h-0 flex-1 max-md:h-[calc(100dvh-56px)] max-md:flex-none">
+    <div className="flex h-screen min-h-0 flex-1 max-md:h-[calc(100dvh-3.5rem)] max-md:flex-none">
       {/* Elenco canali */}
       <nav
         aria-label="Canali"
-        className={`flex w-[300px] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${openOnPhone ? "max-md:hidden" : ""}`}
+        className={`flex w-[18.75rem] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${openOnPhone ? "max-md:hidden" : ""}`}
       >
         <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
           <h1 className="text-xl font-bold">Discussioni</h1>
@@ -138,7 +138,7 @@ export function DemoChat() {
         </div>
 
         <div className="flex flex-1 flex-col overflow-y-auto px-2 pb-4">
-          <h2 className="px-2 pt-2 pb-2 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">
+          <h2 className="px-2 pt-2 pb-2 text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
             Stanze vocali
           </h2>
           <div className="flex gap-2 px-2 pb-3">
@@ -152,7 +152,7 @@ export function DemoChat() {
                   room?.id === v.id ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
                 }`}
               >
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold">
+                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold">
                   <span className="size-2 rounded-full bg-success" aria-hidden="true" />
                   <span className="truncate">{v.name}</span>
                 </span>
@@ -160,13 +160,13 @@ export function DemoChat() {
                   {(DEMO_ROOM_PEOPLE[v.id] ?? []).slice(0, 2).map(([i, c], k) => (
                     <span
                       key={i}
-                      className={`flex size-6 items-center justify-center rounded-full border-2 border-card text-[9px] font-bold ${k ? "-ml-1.5" : ""}`}
+                      className={`flex size-6 items-center justify-center rounded-full border-2 border-card text-[0.5625rem] font-bold ${k ? "-ml-1.5" : ""}`}
                       style={{ background: c }}
                     >
                       {i}
                     </span>
                   ))}
-                  <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">
+                  <span className="ml-1.5 text-[0.75rem] whitespace-nowrap text-faint">
                     {room?.id === v.id ? "Sei dentro" : `${v.people} dentro`}
                   </span>
                 </span>
@@ -175,7 +175,9 @@ export function DemoChat() {
           </div>
           {roomBar && <div className="mx-2 mb-3 overflow-hidden rounded-xl">{roomBar}</div>}
 
-          <h2 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
+          <h2 className="px-2 pt-2 pb-1 text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
+            Canali
+          </h2>
           {shown.map((c) => {
             const on = c.id === channelId;
             const p = previews[c.id];
@@ -202,17 +204,17 @@ export function DemoChat() {
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className={`truncate text-[15px] ${c.unread ? "font-bold text-white" : "font-medium"}`}>
+                    <span className={`truncate text-[0.9375rem] ${c.unread ? "font-bold text-white" : "font-medium"}`}>
                       {c.id}
                     </span>
-                    {p && <span className="shrink-0 text-[11px] text-faint">{p.time}</span>}
+                    {p && <span className="shrink-0 text-[0.6875rem] text-faint">{p.time}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-[13px] ${c.unread ? "text-ink-soft" : "text-faint"}`}>
+                    <span className={`truncate text-[0.8125rem] ${c.unread ? "text-ink-soft" : "text-faint"}`}>
                       {p ? `${p.who}: ${p.text}` : c.topic}
                     </span>
                     {c.unread > 0 && (
-                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[0.6875rem] font-bold text-white">
                         {c.unread}
                       </span>
                     )}
@@ -242,8 +244,8 @@ export function DemoChat() {
             #
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h2 className="truncate text-[16px] font-bold">{channel.id}</h2>
-            <span className="truncate text-[13px] text-faint">
+            <h2 className="truncate text-[1rem] font-bold">{channel.id}</h2>
+            <span className="truncate text-[0.8125rem] text-faint">
               <span className="text-success">● 42 online</span> · 1.284 membri · {channel.topic}
             </span>
           </div>
@@ -259,7 +261,7 @@ export function DemoChat() {
 
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3" aria-live="polite">
           <div className="flex-1" />
-          <div className="my-3 flex items-center gap-3 text-[12px] font-semibold text-faint">
+          <div className="my-3 flex items-center gap-3 text-[0.75rem] font-semibold text-faint">
             <span className="h-px flex-1 bg-line" />
             Oggi
             <span className="h-px flex-1 bg-line" />
@@ -280,18 +282,20 @@ export function DemoChat() {
                 <Dot initials={m.initials} color={m.color} size="size-10" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[15px] font-bold">{m.author}</span>
+                    <span className="text-[0.9375rem] font-bold">{m.author}</span>
                     {mine && (
-                      <span className="rounded bg-accent/20 px-1.5 text-[11px] font-semibold text-accent-soft">tu</span>
+                      <span className="rounded bg-accent/20 px-1.5 text-[0.6875rem] font-semibold text-accent-soft">
+                        tu
+                      </span>
                     )}
-                    <span className="text-[12px] text-faint">{m.time}</span>
+                    <span className="text-[0.75rem] text-faint">{m.time}</span>
                   </div>
-                  {m.text && <p className="max-w-[640px] text-[15px] leading-relaxed text-[#e3e6ec]">{m.text}</p>}
+                  {m.text && <p className="max-w-[40rem] text-[0.9375rem] leading-relaxed text-[#e3e6ec]">{m.text}</p>}
                   {files[m.id] && <LocalAttachmentView pending={files[m.id]} />}
                   {m.reel && (
                     <Link
                       href="/player"
-                      className="group/reel mt-1 flex w-full max-w-[360px] flex-col overflow-hidden rounded-xl border border-white/10 bg-card hover:border-accent/40"
+                      className="group/reel mt-1 flex w-full max-w-[22.5rem] flex-col overflow-hidden rounded-xl border border-white/10 bg-card hover:border-accent/40"
                     >
                       <span className="relative block aspect-video bg-[radial-gradient(ellipse_at_40%_65%,#a4473a_0%,#4a1c1a_45%,#1c1214_100%)]">
                         <span className="absolute inset-0 flex items-center justify-center">
@@ -306,8 +310,8 @@ export function DemoChat() {
                       <span className="flex items-center gap-2 px-3 py-2.5">
                         <IconFilm size={16} className="text-accent-soft" />
                         <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-[14px] font-bold">{m.reel.title}</span>
-                          <span className="text-[12px] text-faint">{m.reel.meta}</span>
+                          <span className="truncate text-[0.875rem] font-bold">{m.reel.title}</span>
+                          <span className="text-[0.75rem] text-faint">{m.reel.meta}</span>
                         </span>
                       </span>
                     </Link>
@@ -325,7 +329,7 @@ export function DemoChat() {
                   <button
                     type="button"
                     onClick={() => setDraft(`@${m.author} `)}
-                    className="h-8 rounded-md px-2 text-[13px] text-muted hover:bg-white/10"
+                    className="h-8 rounded-md px-2 text-[0.8125rem] text-muted hover:bg-white/10"
                   >
                     Rispondi
                   </button>
@@ -342,7 +346,7 @@ export function DemoChat() {
             send();
           }}
         >
-          {notice && <p className="pb-2 text-[13px] text-muted">{notice}</p>}
+          {notice && <p className="pb-2 text-[0.8125rem] text-muted">{notice}</p>}
           {pending && <PendingAttachment pending={pending} progress={null} onRemove={() => setPending(null)} />}
           {/* Nella demo il vocale si registra ma non viene inviato. */}
           <VoiceComposer onRecorded={() => {}} sending={false} ready={!!draft.trim() || !!pending}>
@@ -361,7 +365,7 @@ export function DemoChat() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={`Scrivi in #${channel.id}`}
-                className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+                className="min-h-10 min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-faint"
               />
             </label>
           </VoiceComposer>
@@ -369,33 +373,33 @@ export function DemoChat() {
       </main>
 
       {/* Info canale, solo su schermi larghi */}
-      <aside className="flex w-[260px] shrink-0 flex-col gap-6 border-l border-line px-5 py-5 max-xl:hidden">
+      <aside className="flex w-[16.25rem] shrink-0 flex-col gap-6 border-l border-line px-5 py-5 max-xl:hidden">
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
-          <p className="text-[14px] leading-relaxed text-ink-soft">{channel.topic}</p>
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
+          <p className="text-[0.875rem] leading-relaxed text-ink-soft">{channel.topic}</p>
         </section>
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Online ora · 42</h3>
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Online ora · 42</h3>
           {online.map(([name, i, c]) => (
             <div key={name} className="flex items-center gap-2.5">
               <span className="relative">
                 <Dot initials={i} color={c} size="size-8" />
                 <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas bg-success" />
               </span>
-              <span className="truncate text-[14px]">{name}</span>
+              <span className="truncate text-[0.875rem]">{name}</span>
             </div>
           ))}
         </section>
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
           {initialMessages
             .filter((m) => m.reel)
             .map((m) => (
               <Link key={m.id} href="/player" className="flex items-center gap-2.5 rounded-lg hover:bg-white/5">
                 <span className="h-10 w-16 shrink-0 rounded-md bg-[radial-gradient(ellipse_at_40%_65%,#a4473a_0%,#4a1c1a_45%,#1c1214_100%)]" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[13px] font-semibold">{m.reel!.title}</span>
-                  <span className="text-[12px] text-faint">{m.author}</span>
+                  <span className="truncate text-[0.8125rem] font-semibold">{m.reel!.title}</span>
+                  <span className="text-[0.75rem] text-faint">{m.author}</span>
                 </span>
               </Link>
             ))}

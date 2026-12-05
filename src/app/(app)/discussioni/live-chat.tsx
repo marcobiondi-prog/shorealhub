@@ -499,11 +499,11 @@ export function LiveChat() {
   const canPost = !me || limitsOf(me.plan).post;
 
   return (
-    <div className="flex h-screen min-h-0 flex-1 max-md:h-[calc(100dvh-56px)] max-md:flex-none">
+    <div className="flex h-screen min-h-0 flex-1 max-md:h-[calc(100dvh-3.5rem)] max-md:flex-none">
       {/* Elenco dei canali */}
       <nav
         aria-label="Canali"
-        className={`flex w-[300px] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${chosen ? "max-md:hidden" : ""}`}
+        className={`flex w-[18.75rem] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${chosen ? "max-md:hidden" : ""}`}
       >
         <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
           <h1 className="text-xl font-bold">Discussioni</h1>
@@ -520,7 +520,7 @@ export function LiveChat() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
-          <h2 className="px-2 pt-2 pb-2 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">
+          <h2 className="px-2 pt-2 pb-2 text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
             Stanze vocali
           </h2>
           <div className="flex gap-2 px-2">
@@ -538,7 +538,7 @@ export function LiveChat() {
                     here ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
                   }`}
                 >
-                  <span className="flex items-center gap-1.5 text-[13px] font-semibold">
+                  <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold">
                     <span
                       className={`size-2 shrink-0 rounded-full ${people.length ? "bg-success" : "bg-faint/50"}`}
                       aria-hidden="true"
@@ -551,7 +551,7 @@ export function LiveChat() {
                         <Avatar name={p.name} initials={p.initials} color={p.color} size={22} />
                       </span>
                     ))}
-                    <span className={`text-[12px] whitespace-nowrap text-faint ${people.length ? "ml-1.5" : ""}`}>
+                    <span className={`text-[0.75rem] whitespace-nowrap text-faint ${people.length ? "ml-1.5" : ""}`}>
                       {here ? "Sei dentro" : people.length ? `${people.length} dentro` : "Vuota · entra"}
                     </span>
                   </span>
@@ -560,9 +560,11 @@ export function LiveChat() {
             })}
           </div>
           {roomBar && <div className="mx-2 mt-2 overflow-hidden rounded-xl">{roomBar}</div>}
-          {voice.error && <p className="px-2 pt-2 text-[12px] text-danger">{voice.error}</p>}
+          {voice.error && <p className="px-2 pt-2 text-[0.75rem] text-danger">{voice.error}</p>}
 
-          <h2 className="px-2 pt-5 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
+          <h2 className="px-2 pt-5 pb-1 text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
+            Canali
+          </h2>
           {shownChannels.map((c) => {
             const on = c.id === channel?.id;
             const n = c.id === activeId ? 0 : (unread[c.id] ?? 0);
@@ -589,17 +591,19 @@ export function LiveChat() {
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className={`truncate text-[15px] ${n ? "font-bold text-white" : "font-medium"}`}>{c.id}</span>
-                    {last && <span className="shrink-0 text-[11px] text-faint">{shortWhen(last.created_at)}</span>}
+                    <span className={`truncate text-[0.9375rem] ${n ? "font-bold text-white" : "font-medium"}`}>
+                      {c.id}
+                    </span>
+                    {last && <span className="shrink-0 text-[0.6875rem] text-faint">{shortWhen(last.created_at)}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-[13px] ${n ? "text-ink-soft" : "text-faint"}`}>
+                    <span className={`truncate text-[0.8125rem] ${n ? "text-ink-soft" : "text-faint"}`}>
                       {author && last
                         ? `${last.author_id === me?.id ? "Tu" : author.name.split(" ")[0]}: ${text}`
                         : text}
                     </span>
                     {n > 0 && (
-                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[0.6875rem] font-bold text-white">
                         {n}
                         <span className="sr-only"> non letti</span>
                       </span>
@@ -632,8 +636,8 @@ export function LiveChat() {
                 #
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <h2 className="truncate text-[16px] font-bold">{channel?.id ?? channelId}</h2>
-                <span className="truncate text-[13px] text-faint">
+                <h2 className="truncate text-[1rem] font-bold">{channel?.id ?? channelId}</h2>
+                <span className="truncate text-[0.8125rem] text-faint">
                   <span className="text-success">● {onlineIds.length} online</span> · {members.toLocaleString("it-IT")}{" "}
                   {members === 1 ? "membro" : "membri"}
                   {channel && ` · ${channel.topic}`}
@@ -704,7 +708,7 @@ export function LiveChat() {
               return (
                 <Fragment key={m.id}>
                   {newDay && (
-                    <div className="my-3 flex items-center gap-3 text-[12px] font-semibold text-faint">
+                    <div className="my-3 flex items-center gap-3 text-[0.75rem] font-semibold text-faint">
                       <span className="h-px flex-1 bg-line" />
                       {dayLabel(m.created_at)}
                       <span className="h-px flex-1 bg-line" />
@@ -718,15 +722,15 @@ export function LiveChat() {
                     <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={40} />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-baseline gap-2">
-                        <span className="truncate text-[15px] font-bold">{p.name}</span>
+                        <span className="truncate text-[0.9375rem] font-bold">{p.name}</span>
                         {mine ? (
-                          <span className="rounded bg-accent/20 px-1.5 text-[11px] font-semibold text-accent-soft">
+                          <span className="rounded bg-accent/20 px-1.5 text-[0.6875rem] font-semibold text-accent-soft">
                             tu
                           </span>
                         ) : (
-                          p.role && <span className="truncate text-[12px] text-faint">{p.role}</span>
+                          p.role && <span className="truncate text-[0.75rem] text-faint">{p.role}</span>
                         )}
-                        <time className="shrink-0 text-[12px] text-faint" dateTime={m.created_at}>
+                        <time className="shrink-0 text-[0.75rem] text-faint" dateTime={m.created_at}>
                           {formatClock(m.created_at)}
                         </time>
                       </div>
@@ -734,7 +738,7 @@ export function LiveChat() {
                         <div className="flex flex-col gap-1.5">
                           <VoiceMessage path={m.audio_path} seconds={m.audio_seconds ?? 0} />
                           {m.body !== VOICE_PLACEHOLDER && (
-                            <p className="max-w-[560px] border-l-2 border-line-strong pl-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-muted select-text">
+                            <p className="max-w-[35rem] border-l-2 border-line-strong pl-3 text-[0.875rem] leading-relaxed break-words whitespace-pre-wrap text-muted select-text">
                               <span className="sr-only">Trascrizione: </span>
                               {m.body}
                             </p>
@@ -743,7 +747,7 @@ export function LiveChat() {
                       ) : (
                         <>
                           {parsed.text && (
-                            <p className="max-w-[640px] text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
+                            <p className="max-w-[40rem] text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
                               {parsed.text}
                             </p>
                           )}
@@ -762,7 +766,7 @@ export function LiveChat() {
                           <button
                             type="button"
                             onClick={() => setDraft(`@${p.name} `)}
-                            className="h-9 rounded-full border border-line-strong px-3.5 text-[14px] text-muted"
+                            className="h-9 rounded-full border border-line-strong px-3.5 text-[0.875rem] text-muted"
                           >
                             Rispondi
                           </button>
@@ -785,7 +789,7 @@ export function LiveChat() {
                       <button
                         type="button"
                         onClick={() => setDraft(`@${p.name} `)}
-                        className="h-8 rounded-md px-2 text-[13px] text-muted hover:bg-white/10"
+                        className="h-8 rounded-md px-2 text-[0.8125rem] text-muted hover:bg-white/10"
                       >
                         Rispondi
                       </button>
@@ -807,7 +811,7 @@ export function LiveChat() {
         </div>
 
         {error && (
-          <p role="alert" className="px-6 pb-2 text-[13px] text-danger max-md:px-3">
+          <p role="alert" className="px-6 pb-2 text-[0.8125rem] text-danger max-md:px-3">
             {error}
           </p>
         )}
@@ -829,7 +833,7 @@ export function LiveChat() {
             }}
           >
             {attach && (
-              <div className="mb-2 flex items-center gap-2 text-[13px] text-muted">
+              <div className="mb-2 flex items-center gap-2 text-[0.8125rem] text-muted">
                 <IconFilm size={14} className="text-accent-soft" />
                 Allegato: <strong className="truncate text-ink">{attach.title}</strong>
                 <button type="button" onClick={() => setAttach(null)} className="text-faint underline">
@@ -873,7 +877,7 @@ export function LiveChat() {
                   maxLength={3500}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={`Scrivi in #${channelId}`}
-                  className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+                  className="min-h-10 min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-faint"
                 />
               </label>
             </VoiceComposer>
@@ -882,13 +886,13 @@ export function LiveChat() {
       </main>
 
       {/* Informazioni sul canale, solo su schermi larghi */}
-      <aside className="flex w-[260px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-5 py-5 max-xl:hidden">
+      <aside className="flex w-[16.25rem] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-5 py-5 max-xl:hidden">
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
-          <p className="text-[14px] leading-relaxed text-ink-soft">{channel?.topic ?? ""}</p>
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
+          <p className="text-[0.875rem] leading-relaxed text-ink-soft">{channel?.topic ?? ""}</p>
         </section>
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
             Online ora · {onlineIds.length}
           </h3>
           {onlineIds.slice(0, 12).map((id) => {
@@ -899,16 +903,18 @@ export function LiveChat() {
                   <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={32} />
                   <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas bg-success" />
                 </span>
-                <span className="truncate text-[14px]">{id === me?.id ? `${p.name} (tu)` : p.name}</span>
+                <span className="truncate text-[0.875rem]">{id === me?.id ? `${p.name} (tu)` : p.name}</span>
               </div>
             );
           })}
-          {onlineIds.length > 12 && <span className="text-[13px] text-faint">e altri {onlineIds.length - 12}</span>}
+          {onlineIds.length > 12 && (
+            <span className="text-[0.8125rem] text-faint">e altri {onlineIds.length - 12}</span>
+          )}
         </section>
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
+          <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
           {sharedReels.length === 0 ? (
-            <p className="text-[13px] text-faint">Ancora nessun reel in questo canale.</p>
+            <p className="text-[0.8125rem] text-faint">Ancora nessun reel in questo canale.</p>
           ) : (
             sharedReels.map((r) => {
               const thumb = showcaseUrl(r.thumbnail_path);
@@ -923,8 +929,8 @@ export function LiveChat() {
                     style={thumb ? { backgroundImage: `url(${thumb})` } : undefined}
                   />
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-[13px] font-semibold">{r.title}</span>
-                    <span className="text-[12px] text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
+                    <span className="truncate text-[0.8125rem] font-semibold">{r.title}</span>
+                    <span className="text-[0.75rem] text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
                   </span>
                 </Link>
               );
@@ -952,7 +958,7 @@ function ReelCard({ reel }: { reel: ShowcaseRankingRow }) {
   return (
     <Link
       href={`/classifica?reel=${reel.id}`}
-      className="group/reel mt-1 flex w-full max-w-[360px] flex-col overflow-hidden rounded-xl border border-white/10 bg-card hover:border-accent/40"
+      className="group/reel mt-1 flex w-full max-w-[22.5rem] flex-col overflow-hidden rounded-xl border border-white/10 bg-card hover:border-accent/40"
     >
       <span
         className="relative block aspect-video bg-[#1c1214] bg-cover bg-center"
@@ -970,8 +976,8 @@ function ReelCard({ reel }: { reel: ShowcaseRankingRow }) {
       <span className="flex items-center gap-2 px-3 py-2.5">
         <IconFilm size={16} className="shrink-0 text-accent-soft" />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[14px] font-bold">{reel.title}</span>
-          <span className="text-[12px] text-faint">
+          <span className="truncate text-[0.875rem] font-bold">{reel.title}</span>
+          <span className="text-[0.75rem] text-faint">
             {reel.category} · {reel.height >= 1000 ? "1080p+" : `${reel.height}p`} · {reel.votes} voti
           </span>
         </span>

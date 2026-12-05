@@ -7,7 +7,7 @@ import { useReel } from "@/lib/reel-store";
 import type { Titles } from "@/lib/titles";
 
 const field =
-  "min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent";
+  "min-h-10 rounded-[0.625rem] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent";
 
 /** Pannello dell'Editor per i titoli di apertura e chiusura e per la traccia musicale. */
 export function TitlesMusic() {
@@ -38,11 +38,11 @@ export function TitlesMusic() {
     <section
       id="titoli-musica"
       aria-label="Titoli e musica"
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4 max-md:order-5"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(18.75rem,100%),1fr))] gap-4 max-md:order-5"
     >
       <Card className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="flex items-center gap-2 text-[0.9375rem] font-semibold">
             <IconText size={17} /> Titoli
           </h2>
           <label className="flex items-center gap-2 text-sm text-muted">
@@ -65,7 +65,7 @@ export function TitlesMusic() {
       </Card>
 
       <Card className="flex flex-col gap-3 p-5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="flex items-center gap-2 text-[0.9375rem] font-semibold">
           <IconMusic size={17} /> Musica
         </h2>
         <input
@@ -130,7 +130,7 @@ export function TitlesMusic() {
           </>
         )}
         {error && (
-          <p role="alert" className="text-[13px] text-danger">
+          <p role="alert" className="text-[0.8125rem] text-danger">
             {error}
           </p>
         )}

@@ -59,7 +59,7 @@ function Slider({
 }) {
   return (
     // Telefono: etichetta, cursore e valore sulla stessa riga, per tenere il pannello basso.
-    <label className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[13px] text-muted max-md:grid-cols-[84px_minmax(0,1fr)_64px] max-md:items-center">
+    <label className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[0.8125rem] text-muted max-md:grid-cols-[5.25rem_minmax(0,1fr)_4rem] max-md:items-center">
       <span className="truncate">{label}</span>
       <span className="text-right text-ink tabular-nums max-md:order-3">{format(value)}</span>
       <input
@@ -146,7 +146,7 @@ export function EffectControls({
     if (edge && !none) onPreview(edge, next.dur);
   };
   const chip = (on: boolean) =>
-    `min-h-8 rounded-lg border px-2.5 text-[12px] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[13px] ${
+    `min-h-8 rounded-lg border px-2.5 text-[0.75rem] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[0.8125rem] ${
       on ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted hover:text-ink"
     }`;
 
@@ -171,12 +171,14 @@ export function EffectControls({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setAnim({ combo: m.id }, "combo")}
-                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border-2 p-1.5 max-md:w-[84px] max-md:shrink-0 ${
+                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border-2 p-1.5 max-md:w-[5.25rem] max-md:shrink-0 ${
                   on ? "border-accent bg-accent/15" : "border-transparent bg-white/5"
                 }`}
               >
                 <MotionGlyph id={m.id} />
-                <span className={`w-full text-center text-[11px] leading-tight ${on ? "text-white" : "text-muted"}`}>
+                <span
+                  className={`w-full text-center text-[0.6875rem] leading-tight ${on ? "text-white" : "text-muted"}`}
+                >
                   {m.label}
                 </span>
               </button>
@@ -241,7 +243,7 @@ export function EffectControls({
           format={(v) => (v === 0 ? "muto" : pct(v))}
           onChange={(v) => updateSegment(seg.id, { volume: v }, `volume:${seg.id}`)}
         />
-        <label className="flex items-center gap-2 text-[13px] text-muted">
+        <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
           <input
             type="checkbox"
             checked={seg.volume === 0}
@@ -298,14 +300,14 @@ export function EffectControls({
               role="radio"
               aria-checked={on}
               onClick={() => updateSegment(seg.id, { look: l.id === "nessuno" ? undefined : (l.id as LookId) })}
-              className="flex min-w-0 flex-col items-center gap-1 max-md:w-[72px] max-md:shrink-0"
+              className="flex min-w-0 flex-col items-center gap-1 max-md:w-[4.5rem] max-md:shrink-0"
             >
               <span
                 className={`block aspect-square w-full rounded-lg border-2 bg-cover bg-center ${on ? "border-accent" : "border-transparent"}`}
                 style={{ background: thumb(item), filter: lookCss(l.id) || undefined }}
               />
               <span
-                className={`w-full truncate text-center text-[10px] max-md:text-[11px] ${on ? "text-white" : "text-muted"}`}
+                className={`w-full truncate text-center text-[0.625rem] max-md:text-[0.6875rem] ${on ? "text-white" : "text-muted"}`}
               >
                 {l.label}
               </span>
@@ -392,7 +394,7 @@ export function EffectControls({
       </>
     ),
     transizione: isLast ? (
-      <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
+      <p className="text-[0.8125rem] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
     ) : (
       <>
         <span className="text-xs text-muted">Transizione verso la clip successiva</span>
@@ -426,7 +428,7 @@ export function EffectControls({
       setOpen(true);
     }
   };
-  const barBtn = "flex min-h-13 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px]";
+  const barBtn = "flex min-h-13 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[0.6875rem]";
 
   return (
     <section
@@ -436,7 +438,7 @@ export function EffectControls({
       <div className="flex items-start justify-between gap-2 max-md:items-center max-md:px-4 max-md:pt-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase max-md:hidden">Controlli effetti</h2>
-          <span className="truncate text-[15px] font-semibold max-md:text-sm">{item.name}</span>
+          <span className="truncate text-[0.9375rem] font-semibold max-md:text-sm">{item.name}</span>
           <span className="text-xs text-muted tabular-nums max-md:hidden">
             {timecode(item.seconds)} nel reel · clip {timecode(item.clipSeconds)}
           </span>
@@ -484,7 +486,7 @@ export function EffectControls({
       <div
         role="tablist"
         aria-label="Controlli"
-        className="grid grid-cols-3 gap-1 rounded-[10px] bg-white/5 p-1 max-md:hidden"
+        className="grid grid-cols-3 gap-1 rounded-[0.625rem] bg-white/5 p-1 max-md:hidden"
       >
         {tabs.map(({ value, label }) => (
           <button
@@ -493,7 +495,7 @@ export function EffectControls({
             role="tab"
             aria-selected={value === current}
             onClick={() => onTab(value)}
-            className={`min-h-8 truncate rounded-lg px-1.5 text-[12.5px] font-medium ${
+            className={`min-h-8 truncate rounded-lg px-1.5 text-[0.7812rem] font-medium ${
               value === current ? "bg-primary text-white" : "text-muted hover:text-ink"
             }`}
           >

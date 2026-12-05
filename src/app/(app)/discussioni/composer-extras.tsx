@@ -52,7 +52,7 @@ export function ComposerExtras({
     onFile(pendingFrom(file, doc));
   };
 
-  const item = "flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] hover:bg-white/10";
+  const item = "flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] hover:bg-white/10";
 
   return (
     <div ref={root} className="flex shrink-0 items-center">
@@ -131,7 +131,7 @@ export function ComposerExtras({
             </span>
             <span className="flex flex-col">
               Documento
-              <span className="text-[12px] text-faint">PDF, Word, Excel… tramite Google Drive</span>
+              <span className="text-[0.75rem] text-faint">PDF, Word, Excel… tramite Google Drive</span>
             </span>
           </button>
           {myReels && (
@@ -150,7 +150,7 @@ export function ComposerExtras({
           <button
             type="button"
             onClick={() => setOpen("menu")}
-            className="flex min-h-10 items-center gap-2 px-2 text-[13px] text-faint"
+            className="flex min-h-10 items-center gap-2 px-2 text-[0.8125rem] text-faint"
           >
             <IconArrowLeft size={16} /> I tuoi reel pubblicati
           </button>
@@ -181,14 +181,14 @@ export function ComposerExtras({
       )}
 
       {open === "emoji" && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 grid w-[340px] max-w-full grid-cols-8 gap-0.5 rounded-2xl border border-line-strong bg-raised p-2 shadow-2xl">
+        <div className="absolute bottom-full left-0 z-20 mb-2 grid w-[21.25rem] max-w-full grid-cols-8 gap-0.5 rounded-2xl border border-line-strong bg-raised p-2 shadow-2xl">
           {EMOJIS.map((e) => (
             <button
               key={e}
               type="button"
               aria-label={e}
               onClick={() => onEmoji(e)}
-              className="flex aspect-square items-center justify-center rounded-lg text-[24px] hover:bg-white/10"
+              className="flex aspect-square items-center justify-center rounded-lg text-[1.5rem] hover:bg-white/10"
             >
               {e}
             </button>

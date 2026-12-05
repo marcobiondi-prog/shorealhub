@@ -288,10 +288,10 @@ export function Monitor({
               className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent pb-[10%] text-center"
               style={{ opacity: fades.open }}
             >
-              <span className="max-w-[90%] truncate text-[clamp(16px,2.6vw,34px)] font-extrabold tracking-wide drop-shadow-lg">
+              <span className="max-w-[90%] truncate text-[clamp(1rem,2.6vw,2.125rem)] font-extrabold tracking-wide drop-shadow-lg">
                 {titles.title.toUpperCase()}
               </span>
-              <span className="max-w-[90%] truncate text-[clamp(10px,1vw,13px)] font-semibold tracking-[0.14em]">
+              <span className="max-w-[90%] truncate text-[clamp(0.625rem,1vw,0.8125rem)] font-semibold tracking-[0.14em]">
                 {titles.subtitle.toUpperCase()}
               </span>
             </div>
@@ -302,8 +302,8 @@ export function Monitor({
               className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-center"
               style={{ opacity: fades.close }}
             >
-              <span className="text-[clamp(16px,2.4vw,30px)] font-extrabold">{titles.title}</span>
-              <span className="text-[clamp(11px,1.2vw,15px)]">{titles.contacts}</span>
+              <span className="text-[clamp(1rem,2.4vw,1.875rem)] font-extrabold">{titles.title}</span>
+              <span className="text-[clamp(0.6875rem,1.2vw,0.9375rem)]">{titles.contacts}</span>
             </div>
           )}
           {width > 0 && height > 0 && overlays.length > 0 && (

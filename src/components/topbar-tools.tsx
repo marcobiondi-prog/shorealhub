@@ -69,7 +69,7 @@ export function TopbarTools() {
   return (
     <div className="flex items-center gap-3.5 max-md:w-full">
       <div className="relative max-md:flex-1">
-        <label className="flex min-h-10 w-[300px] items-center gap-2.5 rounded-[10px] border border-line-strong bg-field pr-2 pl-3.5 max-md:w-full">
+        <label className="flex min-h-10 w-[18.75rem] items-center gap-2.5 rounded-[0.625rem] border border-line-strong bg-field pr-2 pl-3.5 max-md:w-full">
           <IconSearch size={16} className="text-faint" />
           <span className="sr-only">Cerca</span>
           <input
@@ -104,7 +104,7 @@ export function TopbarTools() {
             }}
             className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
           />
-          <kbd className="rounded-[5px] border border-white/20 px-1.5 py-0.5 font-sans text-[11px] text-faint max-sm:hidden">
+          <kbd className="rounded-[0.3125rem] border border-white/20 px-1.5 py-0.5 font-sans text-[0.6875rem] text-faint max-sm:hidden">
             Ctrl K
           </kbd>
         </label>
@@ -141,7 +141,7 @@ export function TopbarTools() {
         {me ? (
           <Avatar name={me.name} initials={me.initials} color={me.color} src={me.avatar} />
         ) : (
-          <span className="block size-[38px] rounded-full bg-white/10" />
+          <span className="block size-[2.375rem] rounded-full bg-white/10" />
         )}
       </Link>
     </div>

@@ -108,7 +108,7 @@ export function LiveLeaderboard() {
         disabled={mine}
         title={mine ? "Non puoi votare il tuo reel" : voted ? "Ritira il voto" : "Vota"}
         onClick={() => void vote(r)}
-        className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-semibold disabled:opacity-50 ${
+        className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-[0.8125rem] font-semibold disabled:opacity-50 ${
           voted ? "border-accent bg-accent/20 text-white" : "border-line-strong text-accent-soft"
         }`}
       >
@@ -198,7 +198,7 @@ export function LiveLeaderboard() {
           </ButtonLink>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4">
           {podium.map((p, i) => (
             <article
               key={p.id}
@@ -214,7 +214,7 @@ export function LiveLeaderboard() {
                 style={{ backgroundImage: p.thumbnail_path ? `url(${showcaseUrl(p.thumbnail_path)})` : undefined }}
               >
                 <span
-                  className="absolute top-3.5 left-3.5 flex size-9 items-center justify-center rounded-full text-[15px] font-extrabold text-[#14161b]"
+                  className="absolute top-3.5 left-3.5 flex size-9 items-center justify-center rounded-full text-[0.9375rem] font-extrabold text-[#14161b]"
                   style={{ background: medals[i] }}
                 >
                   {i + 1}
@@ -225,7 +225,7 @@ export function LiveLeaderboard() {
               </button>
               <div className="flex items-center justify-between gap-2.5 px-4 py-3.5">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-[15px] font-semibold">{p.author_name}</span>
+                  <span className="truncate text-[0.9375rem] font-semibold">{p.author_name}</span>
                   <span className="truncate text-xs text-faint">
                     {p.title} · {p.category}
                   </span>
@@ -239,7 +239,7 @@ export function LiveLeaderboard() {
 
       {rest.length > 0 && (
         <section aria-label="Resto della classifica" className="overflow-x-auto rounded-xl border border-line bg-card">
-          <table className="w-full min-w-[620px] text-sm">
+          <table className="w-full min-w-[38.75rem] text-sm">
             <thead>
               <tr className="text-left text-xs tracking-[0.06em] text-faint uppercase">
                 <th scope="col" className="px-4.5 py-3.5 font-semibold">

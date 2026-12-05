@@ -30,7 +30,7 @@ function Strip({ clips, max = 6 }: { clips: Clip[]; max?: number }) {
   );
 }
 
-const chip = "rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft";
+const chip = "rounded-md bg-white/10 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-ink-soft";
 
 export function Cronologia() {
   const router = useRouter();
@@ -134,14 +134,14 @@ export function Cronologia() {
               </Button>
             </Card>
           )}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3.5">
             {saved?.map((item) => {
               const clips = item.timeline.map((e) => byId.get(e.clip_id)).filter((c): c is Clip => !!c);
               return (
                 <Card key={item.id} className="flex flex-col gap-3 p-3.5">
                   <Strip clips={clips} />
                   <div className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate text-[15px] font-semibold">{item.mark.label}</span>
+                    <span className="truncate text-[0.9375rem] font-semibold">{item.mark.label}</span>
                     <span className="text-xs text-faint">{formatDate(item.mark.at, true)}</span>
                     <div className="mt-0.5 flex flex-wrap gap-1.5">
                       <span className={chip}>{SAVED_KINDS[item.mark.kind]}</span>
@@ -204,9 +204,9 @@ export function Cronologia() {
               const seconds = clips.reduce((t, c) => t + c.seconds, 0);
               return (
                 <li key={w.id}>
-                  <Card className="grid grid-cols-[88px_1fr_auto] items-center gap-4 p-3.5 max-md:grid-cols-1 max-md:gap-3">
+                  <Card className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-4 p-3.5 max-md:grid-cols-1 max-md:gap-3">
                     <div className="flex flex-col text-center max-md:hidden">
-                      <span className="text-[22px] leading-none font-bold">
+                      <span className="text-[1.375rem] leading-none font-bold">
                         {w.date ? new Date(w.date + "T12:00:00").getDate() : "—"}
                       </span>
                       <span className="text-xs text-faint">
@@ -220,7 +220,9 @@ export function Cronologia() {
                     </div>
                     <div className="flex min-w-0 flex-col gap-1.5">
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-[15px] font-semibold">{w.title || "Lavoro senza titolo"}</span>
+                        <span className="truncate text-[0.9375rem] font-semibold">
+                          {w.title || "Lavoro senza titolo"}
+                        </span>
                         <span className="truncate text-xs text-faint">
                           {[w.client, md(w.date)].filter(Boolean).join(" · ")}
                         </span>

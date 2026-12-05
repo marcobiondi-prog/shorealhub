@@ -21,7 +21,7 @@ export type ExportedFile = {
 
 const CATEGORIES: ShowcaseCategory[] = ["Commercial", "Documentario", "Motion e 3D", "Studenti"];
 const field =
-  "min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent";
+  "min-h-10 rounded-[0.625rem] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent";
 
 /** Dopo l'esportazione: pubblicazione in classifica e condivisione del file. */
 export function PublishPanel({ file, defaultTitle }: { file: ExportedFile | null; defaultTitle: string }) {
@@ -42,7 +42,9 @@ export function PublishPanel({ file, defaultTitle }: { file: ExportedFile | null
     <section className="flex flex-col gap-3">
       <h2 className="text-base font-semibold">Pubblica e condividi</h2>
       {!file && (
-        <p className="text-[13px] text-muted">Esporta il reel: poi potrai pubblicarlo in classifica o condividerlo.</p>
+        <p className="text-[0.8125rem] text-muted">
+          Esporta il reel: poi potrai pubblicarlo in classifica o condividerlo.
+        </p>
       )}
 
       {!limitsOf(me?.plan).publish ? (
@@ -111,9 +113,11 @@ export function PublishPanel({ file, defaultTitle }: { file: ExportedFile | null
                 Guardalo in classifica
               </Link>
             )}
-            {tooBig && <span className="text-[13px] text-warning">Oltre 50 MB: esporta in 720p per pubblicarlo.</span>}
+            {tooBig && (
+              <span className="text-[0.8125rem] text-warning">Oltre 50 MB: esporta in 720p per pubblicarlo.</span>
+            )}
             {state === "error" && (
-              <span role="alert" className="text-[13px] text-danger">
+              <span role="alert" className="text-[0.8125rem] text-danger">
                 {message}
               </span>
             )}
@@ -128,7 +132,7 @@ export function PublishPanel({ file, defaultTitle }: { file: ExportedFile | null
         <span className="flex items-center gap-2 text-sm font-semibold">
           <IconShare size={17} /> Social
         </span>
-        <p className="text-[13px] text-muted">
+        <p className="text-[0.8125rem] text-muted">
           {shareable
             ? "Condividi il file direttamente con le app del dispositivo: Instagram, TikTok, WhatsApp, YouTube…"
             : "Scarica il file e caricalo sul social che preferisci. Da telefono puoi condividerlo direttamente con le app."}

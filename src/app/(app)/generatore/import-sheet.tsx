@@ -39,7 +39,7 @@ const BRAND: Record<Platform, string> = {
 
 function PlatformBadge({ platform, className = "" }: { platform: Platform; className?: string }) {
   return (
-    <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white ${BRAND[platform]} ${className}`}>
+    <span className={`rounded-md px-1.5 py-0.5 text-[0.6875rem] font-bold text-white ${BRAND[platform]} ${className}`}>
       {PLATFORM_LABEL[platform]}
     </span>
   );
@@ -136,13 +136,13 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
         role="dialog"
         aria-modal="true"
         aria-label="Importa i tuoi lavori"
-        className="relative flex max-h-[90dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[480px] md:rounded-3xl md:pt-5"
+        className="relative flex max-h-[90dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl md:max-w-[30rem] md:rounded-3xl md:pt-5"
       >
         <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-white/20 md:hidden" />
         <div className="flex items-start gap-3 px-1">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h2 className="text-lg font-semibold">Importa i tuoi lavori</h2>
-            <p className="text-[13px] text-muted">
+            <p className="text-[0.8125rem] text-muted">
               Video e foto diventano clip da montare; i link restano come riferimento.
             </p>
           </div>
@@ -159,7 +159,7 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
         {note && (
           <div
             role="status"
-            className={`flex flex-col items-start gap-2 rounded-xl px-3 py-2.5 text-[13px] ${note.ok ? "bg-[#8de0a8]/10 text-[#8de0a8]" : "bg-danger/10 text-[#f5b2a6]"}`}
+            className={`flex flex-col items-start gap-2 rounded-xl px-3 py-2.5 text-[0.8125rem] ${note.ok ? "bg-[#8de0a8]/10 text-[#8de0a8]" : "bg-danger/10 text-[#f5b2a6]"}`}
           >
             {note.text}
             {note.reconnect && (
@@ -171,7 +171,7 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
         )}
         {busy ? (
           <div className="flex flex-col items-center gap-4 px-2 py-8 text-center">
-            <span className="size-9 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
+            <span className="size-9 animate-spin rounded-full border-[0.1875rem] border-white/15 border-t-accent" />
             <p className="max-w-sm text-sm text-ink-soft">{busy.text}</p>
             <Button
               onClick={() => {
@@ -210,8 +210,8 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
                 <IconUpload size={20} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="text-[15px] font-semibold">Dal dispositivo</span>
-                <span className="text-[13px] text-muted">
+                <span className="text-[0.9375rem] font-semibold">Dal dispositivo</span>
+                <span className="text-[0.8125rem] text-muted">
                   {live ? "Video e foto dalla galleria o dai file" : "Disponibile quando Supabase è configurato"}
                 </span>
               </span>
@@ -229,8 +229,8 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
                   </span>
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px] font-semibold">Link da YouTube, Instagram, TikTok, Vimeo</span>
-                  <span className="text-[13px] text-muted">Anteprima e link al lavoro pubblicato</span>
+                  <span className="text-[0.9375rem] font-semibold">Link da YouTube, Instagram, TikTok, Vimeo</span>
+                  <span className="text-[0.8125rem] text-muted">Anteprima e link al lavoro pubblicato</span>
                 </span>
               </div>
               <form
@@ -250,14 +250,14 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
                   }}
                   placeholder="https://youtu.be/…"
                   aria-label="Link del lavoro"
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-canvas px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-canvas px-3 text-[0.9375rem] outline-none placeholder:text-faint focus:border-accent"
                 />
                 <Button variant="primary" type="submit" disabled={!link.trim()}>
                   <IconPlus size={16} /> Aggiungi
                 </Button>
               </form>
               {linkNote && (
-                <p role="status" className={`text-[13px] ${linkNote.ok ? "text-[#8de0a8]" : "text-[#f5b2a6]"}`}>
+                <p role="status" className={`text-[0.8125rem] ${linkNote.ok ? "text-[#8de0a8]" : "text-[#f5b2a6]"}`}>
                   {linkNote.text}
                 </p>
               )}
@@ -268,8 +268,8 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
                 <IconShare size={20} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="text-[15px] font-semibold">Condividi verso Reelhub</span>
-                <span className="text-[13px] leading-snug text-muted">
+                <span className="text-[0.9375rem] font-semibold">Condividi verso Reelhub</span>
+                <span className="text-[0.8125rem] leading-snug text-muted">
                   Su Android, con Reelhub installata: da Galleria, YouTube o Instagram tocca Condividi e scegli Reelhub.
                 </span>
               </span>
@@ -363,10 +363,10 @@ export function SocialWorks() {
   return (
     <section aria-label="Lavori dai social" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[17px] font-semibold">Lavori dai social</h2>
+        <h2 className="text-[1.0625rem] font-semibold">Lavori dai social</h2>
         <span className="text-xs text-faint">Riferimenti: non entrano nel montaggio</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3.5 max-md:grid-cols-2 max-md:gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3.5 max-md:grid-cols-2 max-md:gap-3">
         {works.map((w) => (
           <WorkCard key={w.id} work={w} onRemove={() => remove(w.id)} />
         ))}
@@ -406,7 +406,7 @@ function WorkCard({ work: w, onRemove }: { work: SocialWork; onRemove: () => voi
           <PlatformBadge platform={w.platform} className="absolute top-2 left-2" />
         </div>
         <div className="flex flex-col gap-0.5 px-3 py-2.5">
-          <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{w.title ?? host}</span>
+          <span className="line-clamp-2 text-[0.875rem] leading-snug font-semibold">{w.title ?? host}</span>
           <span className="truncate text-xs text-faint">{w.author ?? host}</span>
         </div>
       </a>

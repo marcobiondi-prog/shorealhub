@@ -30,11 +30,11 @@ export function ReactionsRow({
             aria-pressed={r.mine}
             aria-label={`${r.emoji} ${r.count}${r.mine ? ", anche tu" : ""}`}
             onClick={() => onToggle(r.emoji)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[16px] ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[1rem] ${
               r.mine ? "border-accent bg-accent/20" : "border-line-strong bg-white/[0.03]"
             }`}
           >
-            {r.emoji} <span className="text-[14px] text-muted">{r.count}</span>
+            {r.emoji} <span className="text-[0.875rem] text-muted">{r.count}</span>
           </button>
         ))}
         <button
@@ -47,7 +47,7 @@ export function ReactionsRow({
           } ${pickerOpen ? "bg-white/10 text-ink" : ""}`}
         >
           <IconSmile size={18} />
-          <span className="text-[15px] leading-none">+</span>
+          <span className="text-[0.9375rem] leading-none">+</span>
         </button>
         {children}
       </div>
@@ -74,7 +74,7 @@ export function QuickReactions({ onPick, big = false }: { onPick: (emoji: string
           type="button"
           aria-label={`Reagisci con ${e}`}
           onClick={() => onPick(e)}
-          className={`flex items-center justify-center rounded-full hover:bg-white/10 ${big ? "size-11 text-[24px]" : "size-8 text-[17px]"}`}
+          className={`flex items-center justify-center rounded-full hover:bg-white/10 ${big ? "size-11 text-[1.5rem]" : "size-8 text-[1.0625rem]"}`}
         >
           {e}
         </button>

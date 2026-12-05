@@ -58,9 +58,9 @@ export function VoiceRoomScreen({
         role="dialog"
         aria-modal="true"
         aria-label={`Stanza vocale ${name}`}
-        className="flex h-full w-full flex-col bg-[radial-gradient(ellipse_at_50%_0%,rgb(46_91_201/0.35),transparent_60%)] bg-canvas md:h-[640px] md:max-w-[560px] md:rounded-3xl md:border md:border-line-strong md:shadow-2xl"
+        className="flex h-full w-full flex-col bg-[radial-gradient(ellipse_at_50%_0%,rgb(46_91_201/0.35),transparent_60%)] bg-canvas md:h-[40rem] md:max-w-[35rem] md:rounded-3xl md:border md:border-line-strong md:shadow-2xl"
       >
-        <header className="flex items-center gap-3 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3">
+        <header className="flex items-center gap-3 px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-3">
           <button
             type="button"
             aria-label="Torna alla chat (resti nella stanza)"
@@ -70,8 +70,8 @@ export function VoiceRoomScreen({
             <IconArrowLeft size={22} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h2 className="truncate text-[18px] font-bold">{name}</h2>
-            <span className="flex items-center gap-1.5 text-[13px] text-faint">
+            <h2 className="truncate text-[1.125rem] font-bold">{name}</h2>
+            <span className="flex items-center gap-1.5 text-[0.8125rem] text-faint">
               <span className="size-2 animate-pulse rounded-full bg-success" aria-hidden="true" />
               In stanza da {formatTime(elapsed)} · {people.length} {people.length === 1 ? "persona" : "persone"}
             </span>
@@ -88,14 +88,19 @@ export function VoiceRoomScreen({
                   {talking && (
                     <span
                       aria-hidden="true"
-                      className="absolute -inset-2.5 animate-pulse rounded-full border-[3px] border-accent-soft/50"
+                      className="absolute -inset-2.5 animate-pulse rounded-full border-[0.1875rem] border-accent-soft/50"
                     />
                   )}
                   <span
                     className={`flex items-center justify-center rounded-full font-bold text-white transition-shadow ${
-                      talking ? "shadow-[0_0_0_4px_var(--color-accent-soft)]" : "shadow-[0_0_0_4px_transparent]"
+                      talking ? "shadow-[0_0_0_0.25rem_var(--color-accent-soft)]" : "shadow-[0_0_0_0.25rem_transparent]"
                     }`}
-                    style={{ width: size, height: size, background: p.color, fontSize: size / 3 }}
+                    style={{
+                      width: `${size / 16}rem`,
+                      height: `${size / 16}rem`,
+                      background: p.color,
+                      fontSize: `${size / 48}rem`,
+                    }}
                   >
                     {p.initials}
                   </span>
@@ -106,16 +111,16 @@ export function VoiceRoomScreen({
                     </span>
                   )}
                 </span>
-                <span className="max-w-full truncate text-center text-[15px] font-semibold">
+                <span className="max-w-full truncate text-center text-[0.9375rem] font-semibold">
                   {p.id === meId ? `${p.name} (tu)` : p.name}
                 </span>
-                {talking && <span className="-mt-1.5 text-[12px] text-accent-soft">sta parlando</span>}
+                {talking && <span className="-mt-1.5 text-[0.75rem] text-accent-soft">sta parlando</span>}
               </li>
             );
           })}
         </ul>
 
-        <footer className="flex items-center justify-center gap-5 px-6 pt-4 pb-[max(env(safe-area-inset-bottom),28px)]">
+        <footer className="flex items-center justify-center gap-5 px-6 pt-4 pb-[max(env(safe-area-inset-bottom),1.75rem)]">
           <RoundButton
             label={muted ? "Riattiva il microfono" : "Silenzia il microfono"}
             caption={muted ? "Muto" : "Microfono"}
@@ -173,7 +178,7 @@ function RoundButton({
       >
         {children}
       </button>
-      <span className="text-[12px] text-muted">{caption}</span>
+      <span className="text-[0.75rem] text-muted">{caption}</span>
     </span>
   );
 }
@@ -204,13 +209,13 @@ export function VoiceRoomBar({
           {anyoneTalking && (
             <span
               aria-hidden="true"
-              className="absolute -inset-1 animate-pulse rounded-[14px] border-2 border-accent-soft/60"
+              className="absolute -inset-1 animate-pulse rounded-[0.875rem] border-2 border-accent-soft/60"
             />
           )}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[14px] font-semibold">{name}</span>
-          <span className="truncate text-[12px] text-faint">
+          <span className="truncate text-[0.875rem] font-semibold">{name}</span>
+          <span className="truncate text-[0.75rem] text-faint">
             {count} {count === 1 ? "persona" : "persone"} · tocca per aprire
           </span>
         </span>

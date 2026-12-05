@@ -164,7 +164,7 @@ export function ExportDock() {
           {running ? <IconFilm size={18} /> : <IconCheck size={18} />}
         </span>
         <Link href="/esporta" className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[14px] font-semibold">
+          <span className="truncate text-[0.875rem] font-semibold">
             {running ? `Esportazione ${job.progress}%` : "Showreel pronto"}
           </span>
           {running ? (
@@ -175,14 +175,14 @@ export function ExportDock() {
               />
             </span>
           ) : (
-            <span className="truncate text-[12px] text-faint">{job.done?.name}</span>
+            <span className="truncate text-[0.75rem] text-faint">{job.done?.name}</span>
           )}
         </Link>
         {running ? (
           <button
             type="button"
             onClick={cancel}
-            className="min-h-11 shrink-0 rounded-xl px-3 text-[13px] text-muted hover:bg-white/10"
+            className="min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem] text-muted hover:bg-white/10"
           >
             Annulla
           </button>
@@ -190,7 +190,7 @@ export function ExportDock() {
           <button
             type="button"
             onClick={openSheet}
-            className="min-h-11 shrink-0 rounded-xl bg-accent-strong px-4 text-[14px] font-semibold text-white"
+            className="min-h-11 shrink-0 rounded-xl bg-accent-strong px-4 text-[0.875rem] font-semibold text-white"
           >
             Apri
           </button>
@@ -243,7 +243,7 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
   };
 
   const action =
-    "flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-semibold hover:bg-white/[0.06] disabled:opacity-60";
+    "flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-[0.9375rem] font-semibold hover:bg-white/[0.06] disabled:opacity-60";
   const iconBox = "flex size-11 shrink-0 items-center justify-center rounded-xl";
 
   return (
@@ -258,7 +258,7 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
         role="dialog"
         aria-modal="true"
         aria-label="Showreel pronto"
-        className="relative flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[440px] md:rounded-3xl md:pt-5"
+        className="relative flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl md:max-w-[27.5rem] md:rounded-3xl md:pt-5"
       >
         <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-white/20 md:hidden" />
         <div className="flex items-start gap-3 px-1">
@@ -270,11 +270,11 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
             className="h-16 w-28 shrink-0 rounded-xl bg-black object-cover"
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#8fe0b5]">
+            <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-[#8fe0b5]">
               <IconCheck size={15} /> Showreel pronto
             </span>
-            <span className="truncate text-[16px] font-bold">{title}</span>
-            <span className="text-[12px] text-faint">
+            <span className="truncate text-[1rem] font-bold">{title}</span>
+            <span className="text-[0.75rem] text-faint">
               {done.info} · {(done.size / 1048576).toFixed(1).replace(".", ",")} MB
             </span>
           </div>
@@ -295,7 +295,7 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
             </span>
             <span className="flex flex-col">
               Salva sul dispositivo
-              <span className="text-[12px] font-normal text-faint">{done.name}</span>
+              <span className="text-[0.75rem] font-normal text-faint">{done.name}</span>
             </span>
           </button>
           {canShare && (
@@ -305,7 +305,7 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
               </span>
               <span className="flex flex-col">
                 Condividi
-                <span className="text-[12px] font-normal text-faint">WhatsApp, Instagram, email, Galleria…</span>
+                <span className="text-[0.75rem] font-normal text-faint">WhatsApp, Instagram, email, Galleria…</span>
               </span>
             </button>
           )}
@@ -321,7 +321,7 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
               </span>
               <span className="flex flex-col">
                 {driveState === "ok" ? "Salvato su Google Drive" : "Salva su Google Drive"}
-                <span className="text-[12px] font-normal text-faint">
+                <span className="text-[0.75rem] font-normal text-faint">
                   {driveState === "busy"
                     ? `Caricamento ${sent}%`
                     : driveState === "error"
@@ -337,12 +337,12 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
             </span>
             <span className="flex flex-col">
               Pubblica in classifica
-              <span className="text-[12px] font-normal text-faint">Fallo vedere alla community</span>
+              <span className="text-[0.75rem] font-normal text-faint">Fallo vedere alla community</span>
             </span>
           </Link>
         </div>
         {note && (
-          <p role="status" className="px-2 text-[13px] text-muted">
+          <p role="status" className="px-2 text-[0.8125rem] text-muted">
             {note}
           </p>
         )}
