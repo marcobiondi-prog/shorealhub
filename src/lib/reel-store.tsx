@@ -33,6 +33,7 @@ import {
 } from "./segments";
 import type { Titles } from "./titles";
 import { newTextLayer, parseTextLayers, type TextLayer } from "./text-layers";
+import { newOverlay, parseOverlays, type OverlayLayer } from "./overlays";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
 import { MAX_UPLOAD_BYTES } from "./compress";
@@ -68,13 +69,20 @@ type ReelState = {
   transitions: Record<string, Transition>;
   /** Livelli di testo sopra il video. */
   texts: TextLayer[];
+  /** Overlay video sopra il montaggio. */
+  overlays: OverlayLayer[];
   version: number;
 };
 
 /** Elemento del reel: la clip con i dati del segmento. `id` è quello del segmento, `seconds` la sua durata nel reel. */
 export type ReelItem = Clip & { seg: Segment; clipId: string; clipSeconds: number };
 
-type Snapshot = { segments: Segment[]; transitions: Record<string, Transition>; texts: TextLayer[] };
+type Snapshot = {
+  segments: Segment[];
+  transitions: Record<string, Transition>;
+  texts: TextLayer[];
+  overlays: OverlayLayer[];
+};
 
 type ReelContext = ReelState & {
   /** "demo" con i dati di esempio, "live" con le clip dell'utente su Supabase. */
@@ -124,6 +132,10 @@ type ReelContext = ReelState & {
   updateText: (id: string, patch: Partial<Omit<TextLayer, "id">>, key?: string) => void;
   removeText: (id: string) => void;
   duplicateText: (id: string) => string | null;
+  addOverlay: (clipId: string, at: number, total: number) => string | null;
+  updateOverlay: (id: string, patch: Partial<Omit<OverlayLayer, "id" | "clipId">>, key?: string) => void;
+  removeOverlay: (id: string) => void;
+  duplicateOverlay: (id: string) => string | null;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
   setTitles: (patch: Partial<Titles>) => Promise<void>;
@@ -146,6 +158,7 @@ const demoInitial: ReelState = {
   ),
   transitions: {},
   texts: [],
+  overlays: [],
   version: 3,
 };
 
@@ -199,7 +212,16 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ReelState>(
     mode === "demo"
       ? demoInitial
-      : { excluded: [], length: 60, preset: "auto", segments: [], transitions: {}, texts: [], version: 0 },
+      : {
+          excluded: [],
+          length: 60,
+          preset: "auto",
+          segments: [],
+          transitions: {},
+          texts: [],
+          overlays: [],
+          version: 0,
+        },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -250,7 +272,11 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, version }));
     if (mode !== "live" || !project) return;
     try {
-      const saved = await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions, snap.texts));
+      const saved = await saveReelVersion(
+        project.id,
+        version,
+        toTimeline(snap.segments, snap.transitions, snap.texts, snap.overlays),
+      );
       if (saved.version > versionRef.current) {
         versionRef.current = saved.version;
         setState((s) => ({ ...s, version: saved.version }));
@@ -278,12 +304,24 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const apply = useCallback(
     (patch: Partial<Snapshot>, opts: { key?: string; immediate?: boolean; record?: boolean } = {}) => {
       const cur = stateRef.current;
-      const next: Snapshot = { segments: cur.segments, transitions: cur.transitions, texts: cur.texts, ...patch };
+      const next: Snapshot = {
+        segments: cur.segments,
+        transitions: cur.transitions,
+        texts: cur.texts,
+        overlays: cur.overlays,
+        ...patch,
+      };
       const h = history.current;
       if (opts.record !== false) {
         const now = Date.now();
         const coalesce = !!opts.key && h.key === opts.key && now - h.at < 1500;
-        if (!coalesce) h.past.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts });
+        if (!coalesce)
+          h.past.push({
+            segments: cur.segments,
+            transitions: cur.transitions,
+            texts: cur.texts,
+            overlays: cur.overlays,
+          });
         if (h.past.length > 100) h.past.shift();
         h.future = [];
         h.key = opts.key;
@@ -309,7 +347,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       const snap = from.pop();
       if (!snap) return;
       const cur = stateRef.current;
-      to.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts });
+      to.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts, overlays: cur.overlays });
       h.key = undefined;
       setHistorySize({ past: h.past.length, future: h.future.length });
       void apply(snap, { record: false });
@@ -352,9 +390,10 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         );
         const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
         const texts = parseTextLayers(reel?.timeline?.[0]?.texts);
+        const overlays = parseOverlays(reel?.timeline?.[0]?.overlays);
         versionRef.current = remote;
-        stateRef.current = { ...stateRef.current, ...base, segments, transitions, texts, version: remote };
-        setState((s) => ({ ...s, ...base, segments, transitions, texts, version: remote }));
+        stateRef.current = { ...stateRef.current, ...base, segments, transitions, texts, overlays, version: remote };
+        setState((s) => ({ ...s, ...base, segments, transitions, texts, overlays, version: remote }));
         // Annulla/Ripeti riguardano le modifiche fatte qui, non quelle arrivate da altri dispositivi.
         if (loaded.current) {
           history.current = { past: [], future: [], at: 0 };
@@ -386,7 +425,12 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             );
           delete saved.order;
           // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-          setState({ ...demoInitial, ...saved, texts: parseTextLayers(saved.texts) });
+          setState({
+            ...demoInitial,
+            ...saved,
+            texts: parseTextLayers(saved.texts),
+            overlays: parseOverlays(saved.overlays),
+          });
           versionRef.current = saved.version ?? demoInitial.version;
         }
       } catch {
@@ -674,6 +718,23 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         if (!l) return null;
         const copy = { ...l, id: newTextLayer(0, 1).id, start: l.start + l.dur };
         void apply({ texts: [...state.texts, copy] });
+        return copy.id;
+      },
+      addOverlay: (clipId, at, total) => {
+        const c = byId.get(clipId);
+        if (!c) return null;
+        const layer = newOverlay(clipId, at, total, c.duration ?? c.seconds);
+        void apply({ overlays: [...state.overlays, layer] });
+        return layer.id;
+      },
+      updateOverlay: (id, patch, key) =>
+        void apply({ overlays: state.overlays.map((l) => (l.id === id ? { ...l, ...patch } : l)) }, { key }),
+      removeOverlay: (id) => void apply({ overlays: state.overlays.filter((l) => l.id !== id) }),
+      duplicateOverlay: (id) => {
+        const l = state.overlays.find((x) => x.id === id);
+        if (!l) return null;
+        const copy = { ...l, id: newOverlay(l.clipId, 0, 1, 1).id, start: l.start + l.dur };
+        void apply({ overlays: [...state.overlays, copy] });
         return copy.id;
       },
       undo: () => travel("undo"),

@@ -102,6 +102,7 @@ export function toTimeline(
   segments: Segment[],
   transitions: Record<string, Transition>,
   texts: unknown[] = [],
+  overlays: unknown[] = [],
 ): TimelineEntry[] {
   return segments.map((s, i) => ({
     clip_id: s.clipId,
@@ -116,5 +117,6 @@ export function toTimeline(
     ...(s.anim ? { anim: s.anim } : {}),
     ...(s.fx ? { fx: s.fx } : {}),
     ...(i === 0 && texts.length ? { texts } : {}),
+    ...(i === 0 && overlays.length ? { overlays } : {}),
   }));
 }

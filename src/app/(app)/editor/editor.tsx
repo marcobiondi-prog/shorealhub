@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ButtonLink, PageTitle } from "@/components/ui";
-import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors, IconText } from "@/components/icons";
+import {
+  IconClose,
+  IconCursor,
+  IconFilm,
+  IconPause,
+  IconPlay,
+  IconPlus,
+  IconScissors,
+  IconText,
+} from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
@@ -11,6 +20,7 @@ import { Monitor } from "./monitor";
 import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
 import { TextControls } from "./text-controls";
+import { OverlayControls } from "./overlay-controls";
 import { FPS, indexAt, timecode, usePlayback, useReelTimes } from "./use-playback";
 
 const SHORTCUTS: [string, string][] = [
@@ -39,17 +49,33 @@ const toolBtn = (on: boolean) =>
 
 export function Editor() {
   const r = useReel();
-  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts } = r;
+  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts, overlays } = r;
   const times = useReelTimes(reel, transitions);
   const total = times.total;
   const play = usePlayback(total);
   const { t } = play;
   const [selId, setSelIdRaw] = useState<string | null>(null);
-  const [selTextId, setSelTextId] = useState<string | null>(null);
+  const [selTextId, setSelTextIdRaw] = useState<string | null>(null);
+  const [selOverlayId, setSelOverlayIdRaw] = useState<string | null>(null);
+  const [pickOverlay, setPickOverlay] = useState(false);
+  const setSelTextId = (id: string | null) => {
+    setSelTextIdRaw(id);
+    if (id) setSelOverlayIdRaw(null);
+  };
+  const setSelOverlayId = (id: string | null) => {
+    setSelOverlayIdRaw(id);
+    if (id) {
+      setSelTextIdRaw(null);
+      setSelIdRaw(null);
+    }
+  };
   /** Una sola selezione alla volta: una clip oppure un testo. */
   const setSelId = (id: string | null) => {
     setSelIdRaw(id);
-    if (id) setSelTextId(null);
+    if (id) {
+      setSelTextIdRaw(null);
+      setSelOverlayIdRaw(null);
+    }
   };
   const [tool, setTool] = useState<Tool>("select");
   const [snap, setSnap] = useState(true);
@@ -79,6 +105,8 @@ export function Editor() {
   const sel = reel.find((c) => c.id === selId) ?? null;
   const selIndex = sel ? reel.indexOf(sel) : -1;
   const selText = texts.find((l) => l.id === selTextId) ?? null;
+  const selOverlay = overlays.find((l) => l.id === selOverlayId) ?? null;
+  const selOverlayClip = selOverlay ? allClips.find((c) => c.id === selOverlay.clipId) : undefined;
 
   // Lo zoom "adatta" riempie la larghezza disponibile.
   useEffect(() => {
@@ -94,7 +122,11 @@ export function Editor() {
   }, [total]);
 
   // URL firmati dei video, per il monitor.
-  const paths = mode === "live" ? [...new Set(reel.map((c) => c.storagePath).filter((p): p is string => !!p))] : [];
+  const overlayPaths = overlays.map((l) => allClips.find((c) => c.id === l.clipId)?.storagePath);
+  const paths =
+    mode === "live"
+      ? [...new Set([...reel.map((c) => c.storagePath), ...overlayPaths].filter((p): p is string => !!p))]
+      : [];
   const pathsKey = paths.sort().join("|");
   useEffect(() => {
     if (!pathsKey) return;
@@ -106,7 +138,7 @@ export function Editor() {
   }, [pathsKey]);
 
   // Telefono: appena si seleziona una clip, monitor e timeline salgono sopra la barra degli strumenti.
-  const hasSel = selId !== null || selTextId !== null;
+  const hasSel = selId !== null || selTextId !== null || selOverlayId !== null;
   useEffect(() => {
     if (!hasSel) return;
     const phone = innerWidth < 768 || document.documentElement.classList.contains("force-portrait");
@@ -147,6 +179,28 @@ export function Editor() {
     // Il testo entra in dissolvenza: il cursore va dove è già del tutto visibile.
     play.setRate(0);
     play.seek(Math.min(total, Math.max(0, Math.min(t, total - 3)) + 0.6));
+  };
+  /** Seleziona un overlay e porta il cursore dentro la sua durata. */
+  const selectOverlay = (id: string) => {
+    setSelOverlayId(id);
+    const l = overlays.find((x) => x.id === id);
+    if (l && (t < l.start || t > l.start + l.dur)) {
+      play.setRate(0);
+      play.seek(l.start + Math.min(l.dur / 2, 1));
+    }
+  };
+  const addOverlay = (clipId: string) => {
+    setPickOverlay(false);
+    const id = r.addOverlay(clipId, t, total);
+    if (!id) return;
+    setSelOverlayId(id);
+    play.setRate(0);
+    play.seek(Math.min(total, Math.max(0, Math.min(t, total - 3)) + 0.5));
+  };
+  const deleteOverlay = () => {
+    if (!selOverlayId) return;
+    r.removeOverlay(selOverlayId);
+    setSelOverlayIdRaw(null);
   };
   const deleteText = () => {
     if (!selTextId) return;
@@ -191,6 +245,7 @@ export function Editor() {
   };
   const rippleDelete = () => {
     if (selTextId) return deleteText();
+    if (selOverlayId) return deleteOverlay();
     if (!sel) return;
     const next = reel[selIndex + 1] ?? reel[selIndex - 1];
     r.removeFromReel(sel.id);
@@ -291,7 +346,7 @@ export function Editor() {
 
   return (
     <main
-      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
+      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
@@ -353,6 +408,12 @@ export function Editor() {
           selTextId={selTextId}
           onSelectText={selectText}
           onMoveText={(id, x, y) => r.updateText(id, { x, y }, `move:${id}`)}
+          overlays={overlays}
+          clips={allClips}
+          urls={urls}
+          selOverlayId={selOverlayId}
+          onSelectOverlay={selectOverlay}
+          onMoveOverlay={(id, x, y) => r.updateOverlay(id, { x, y }, `omove:${id}`)}
         >
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
             <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
@@ -433,7 +494,28 @@ export function Editor() {
           </div>
         </Monitor>
 
-        {selText ? (
+        {selOverlay ? (
+          <OverlayControls
+            key={selOverlay.id}
+            layer={selOverlay}
+            name={selOverlayClip?.name ?? "Clip"}
+            clipSeconds={
+              selOverlayClip ? (selOverlayClip.duration ?? selOverlayClip.seconds) : selOverlay.from + selOverlay.dur
+            }
+            total={total}
+            onClose={() => setSelOverlayIdRaw(null)}
+            onDuplicate={() => {
+              const id = r.duplicateOverlay(selOverlay.id);
+              if (id) setSelOverlayId(id);
+            }}
+            onDelete={deleteOverlay}
+            onPreview={() => {
+              stopAt.current = Math.min(total, selOverlay.start + Math.min(selOverlay.dur, 2.5));
+              play.seek(selOverlay.start);
+              play.setRate(1);
+            }}
+          />
+        ) : selText ? (
           <TextControls
             key={selText.id}
             layer={selText}
@@ -508,6 +590,16 @@ export function Editor() {
         >
           <IconText size={15} /> Testo
         </button>
+        <button
+          type="button"
+          aria-expanded={pickOverlay}
+          className={toolBtn(pickOverlay)}
+          onClick={() => setPickOverlay((x) => !x)}
+          disabled={total <= 0 || allClips.length === 0}
+          title="Sovrapponi una clip del progetto (picture-in-picture)"
+        >
+          <IconFilm size={15} /> Overlay
+        </button>
         <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
@@ -522,7 +614,7 @@ export function Editor() {
           type="button"
           className={toolBtn(false)}
           onClick={rippleDelete}
-          disabled={!sel && !selText}
+          disabled={!sel && !selText && !selOverlay}
           title="Elimina la clip selezionata e chiudi il vuoto (Canc)"
         >
           Elimina con chiusura
@@ -655,8 +747,53 @@ export function Editor() {
           texts={texts}
           selTextId={selTextId}
           onSelectText={selectText}
+          overlays={overlays}
+          selOverlayId={selOverlayId}
+          onSelectOverlay={selectOverlay}
         />
       </div>
+      {pickOverlay && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center"
+          onClick={() => setPickOverlay(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Scegli la clip da sovrapporre"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[70vh] w-full max-w-md flex-col gap-2 rounded-t-2xl border border-line-strong bg-raised p-4 shadow-2xl md:rounded-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold">Sovrapponi una clip</h2>
+              <button
+                type="button"
+                aria-label="Chiudi"
+                onClick={() => setPickOverlay(false)}
+                className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-white/10"
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-muted">
+              Compare in un riquadro sopra il montaggio, da {timecode(t)}. Poi la sposti sul monitor.
+            </p>
+            <div className="grid grid-cols-2 gap-2 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+              {allClips.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => addOverlay(c.id)}
+                  className="flex flex-col gap-1 rounded-xl p-1.5 text-left hover:bg-white/10"
+                >
+                  <span className="aspect-video w-full rounded-lg" style={{ background: thumb(c) }} />
+                  <span className="truncate text-[13px] font-medium">{c.name}</span>
+                  <span className="text-[11px] text-faint tabular-nums">{formatTime(c.seconds)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <TitlesMusic />
     </main>
   );

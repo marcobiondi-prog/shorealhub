@@ -20,6 +20,8 @@ export type TimelineEntry = {
   fx?: string;
   /** Solo sul primo elemento: livelli di testo del reel (lib/text-layers). */
   texts?: unknown[];
+  /** Solo sul primo elemento: overlay video (lib/overlays). */
+  overlays?: unknown[];
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {
