@@ -18,6 +18,8 @@ export type TimelineEntry = {
   look?: string;
   anim?: { in: string; out: string; combo: string; dur: number };
   fx?: string;
+  /** Solo sul primo elemento: livelli di testo del reel (lib/text-layers). */
+  texts?: unknown[];
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

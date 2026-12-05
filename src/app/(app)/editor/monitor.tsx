@@ -8,6 +8,8 @@ import { clipFrame, frameFilter, frameTransform, fxOverlays, merge, type Frame }
 import { transitionFrame, type Transition } from "@/lib/transitions";
 import { titleOpacity, type Titles } from "@/lib/titles";
 import { FxOverlay } from "@/components/fx-overlay";
+import { fitBox, TextLayersView } from "@/components/text-layers-view";
+import type { TextLayer } from "@/lib/text-layers";
 
 /** Clip in uscita durante una transizione. */
 export type Outgoing = { item: ReelItem; start: number; url: string | undefined; kind: Transition; p: number };
@@ -106,6 +108,10 @@ export function Monitor({
   outgoing,
   titles,
   music,
+  texts,
+  selTextId,
+  onSelectText,
+  onMoveText,
   children,
 }: {
   item: ReelItem | undefined;
@@ -118,17 +124,25 @@ export function Monitor({
   outgoing?: Outgoing | null;
   titles: Titles;
   music: { url?: string; volume: number } | null;
+  texts: TextLayer[];
+  selTextId: string | null;
+  onSelectText: (id: string) => void;
+  onMoveText: (id: string, x: number, y: number) => void;
   /** Comandi sotto l'immagine. */
   children: ReactNode;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
 
   useEffect(() => {
     const el = screen.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => {
+      setWidth(el.clientWidth);
+      setHeight(el.clientHeight);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -232,6 +246,20 @@ export function Monitor({
           >
             <span className="text-[clamp(16px,2.4vw,30px)] font-extrabold">{titles.title}</span>
             <span className="text-[clamp(11px,1.2vw,15px)]">{titles.contacts}</span>
+          </div>
+        )}
+        {width > 0 && height > 0 && (texts.length > 0 || selTextId) && (
+          // Area del fotogramma esportato (16:9): i testi hanno le stesse posizioni e misure dell'esportazione.
+          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
+            <TextLayersView
+              layers={texts}
+              t={t}
+              width={fitBox(width, height).width}
+              height={fitBox(width, height).height}
+              selectedId={selTextId}
+              onSelect={onSelectText}
+              onMove={onMoveText}
+            />
           </div>
         )}
         {item && (
