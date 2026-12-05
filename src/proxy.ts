@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/offline"];
+const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/privacy", "/termini"];
 
 /**
  * Rinnova la sessione Supabase a ogni richiesta e manda al login chi non è autenticato.

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { IconPlay } from "@/components/icons";
 import { LoginForm } from "./login-form";
@@ -22,10 +23,18 @@ export default function LoginPage() {
           </p>
         </div>
       </aside>
-      <main className="flex flex-1 items-center justify-center px-6 py-12">
+      <main className="flex flex-1 flex-col items-center justify-center gap-10 px-6 py-12">
         <Suspense>
           <LoginForm />
         </Suspense>
+        <nav className="flex gap-4 text-xs text-faint">
+          <Link href="/privacy" className="hover:text-ink hover:underline">
+            Privacy
+          </Link>
+          <Link href="/termini" className="hover:text-ink hover:underline">
+            Termini di servizio
+          </Link>
+        </nav>
       </main>
     </div>
   );
