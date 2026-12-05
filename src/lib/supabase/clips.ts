@@ -7,6 +7,30 @@ import { isPhoto, photoToVideo } from "@/lib/photo-video";
 import { uploadWithProgress } from "./upload";
 import { getBrowserSupabase } from "./client";
 import { CLIPS_BUCKET } from "./env";
+import { deleteFromDrive, driveObjectUrl, isDrivePath, uploadsGoToDrive, uploadToDrive } from "@/lib/google/drive";
+
+/** Rimuove file dal bucket o da Google Drive, secondo il percorso. Gli errori del Drive non bloccano. */
+async function removeFiles(paths: (string | null | undefined)[]) {
+  const list = paths.filter((p): p is string => !!p);
+  const bucket = list.filter((p) => !isDrivePath(p));
+  if (bucket.length) await db().storage.from(CLIPS_BUCKET).remove(bucket);
+  await Promise.all(list.filter(isDrivePath).map((p) => deleteFromDrive(p).catch(() => {})));
+}
+
+/**
+ * Salva un file dell'utente: su Google Drive se collegato (e scelto), altrimenti nel bucket.
+ * Restituisce il percorso da salvare nel database.
+ */
+async function putFile(
+  bucketPath: string,
+  file: Blob,
+  name: string,
+  onProgress?: (sent: number, total: number) => void,
+): Promise<string> {
+  if (await uploadsGoToDrive()) return uploadToDrive(file, name, onProgress);
+  await uploadWithProgress(CLIPS_BUCKET, bucketPath, file, (sent, total) => onProgress?.(sent, total));
+  return bucketPath;
+}
 import type { ClipRow, ProjectRow, ReelVersionRow, TimelineEntry } from "./types";
 
 function db() {
@@ -72,11 +96,11 @@ export async function uploadClip(
 
   const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
   const base = `${project.owner_id}/${project.id}/${crypto.randomUUID()}`;
-  const path = `${base}-${safeName}`;
+  const bucketPath = `${base}-${safeName}`;
   const thumbPath = analysis.thumbnail ? `${base}.jpg` : null;
 
   onStep?.({ stage: "upload", progress: 0, sent: 0, total: file.size });
-  await uploadWithProgress(CLIPS_BUCKET, path, file, (sent, total) =>
+  const path = await putFile(bucketPath, file, file.name, (sent, total) =>
     onStep?.({ stage: "upload", progress: total ? sent / total : 0, sent, total }),
   );
 
@@ -107,7 +131,7 @@ export async function uploadClip(
     .single();
   if (error) {
     // Senza la riga nel database i file resterebbero orfani.
-    await supabase.storage.from(CLIPS_BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
+    await removeFiles([path, thumbPath]);
     throw error;
   }
   return data;
@@ -174,19 +198,31 @@ export async function deleteClip(clip: Pick<ClipRow, "id" | "storage_path" | "th
   const supabase = db();
   const { error } = await supabase.from("clips").delete().eq("id", clip.id);
   if (error) throw error;
-  await supabase.storage
-    .from(CLIPS_BUCKET)
-    .remove([clip.storage_path, ...(clip.thumbnail_path ? [clip.thumbnail_path] : [])]);
+  await removeFiles([clip.storage_path, clip.thumbnail_path]);
 }
 
 /** URL temporanei (1 ora) per file privati del bucket, nello stesso ordine dei percorsi. */
 export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
   if (paths.length === 0) return {};
-  const { data } = await db().storage.from(CLIPS_BUCKET).createSignedUrls(paths, 3600);
   const out: Record<string, string> = {};
-  data?.forEach((d) => {
-    if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
-  });
+  const bucket = paths.filter((p) => !isDrivePath(p));
+  const drive = paths.filter(isDrivePath);
+  if (bucket.length) {
+    const { data } = await db().storage.from(CLIPS_BUCKET).createSignedUrls(bucket, 3600);
+    data?.forEach((d) => {
+      if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+    });
+  }
+  // File su Google Drive: URL locali dalla cache del browser (scaricati una volta).
+  await Promise.all(
+    drive.map(async (p) => {
+      try {
+        out[p] = await driveObjectUrl(p);
+      } catch {
+        /* file non raggiungibile: la clip resta senza anteprima */
+      }
+    }),
+  );
   return out;
 }
 
@@ -257,29 +293,101 @@ export async function uploadProjectAudio(project: ProjectRow, file: Blob, name: 
     .normalize("NFKD")
     .replace(/[^\w.-]+/g, "_")
     .slice(0, 60);
-  const path = `${project.owner_id}/${project.id}/audio-${crypto.randomUUID()}-${safeName}`;
-  const { error } = await db().storage.from(CLIPS_BUCKET).upload(path, file, { contentType: type, upsert: false });
-  if (error) throw error;
-  return path;
+  return putFile(`${project.owner_id}/${project.id}/audio-${crypto.randomUUID()}-${safeName}`, file, safeName);
 }
 
 /** Carica la traccia musicale del progetto, sostituendo quella precedente. */
 export async function uploadMusic(project: ProjectRow, file: File): Promise<ProjectRow> {
   if (!file.type.startsWith("audio/")) throw new Error("Scegli un file audio (MP3, M4A, WAV…)");
-  const supabase = db();
   const safeName = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "_");
-  const path = `${project.owner_id}/${project.id}/musica-${crypto.randomUUID()}-${safeName}`;
-  const { error } = await supabase.storage
-    .from(CLIPS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw error;
+  const path = await putFile(
+    `${project.owner_id}/${project.id}/musica-${crypto.randomUUID()}-${safeName}`,
+    file,
+    safeName,
+  );
   const updated = await updateProject(project.id, { music_path: path, music_name: file.name.replace(/\.[^.]+$/, "") });
-  if (project.music_path) await supabase.storage.from(CLIPS_BUCKET).remove([project.music_path]);
+  await removeFiles([project.music_path]);
   return updated;
 }
 
 export async function removeMusic(project: ProjectRow): Promise<ProjectRow> {
   const updated = await updateProject(project.id, { music_path: null, music_name: null });
-  if (project.music_path) await db().storage.from(CLIPS_BUCKET).remove([project.music_path]);
+  await removeFiles([project.music_path]);
   return updated;
+}
+
+export type MoveProgress = { done: number; total: number; name: string };
+
+/** File dell'utente ancora nel bucket di Supabase (clip e musica dei progetti), da spostare su Drive. */
+export async function filesToMove(ownerId: string) {
+  const supabase = db();
+  const [clips, projects] = await Promise.all([
+    supabase
+      .from("clips")
+      .select("id, storage_path, name")
+      .eq("owner_id", ownerId)
+      .not("storage_path", "like", "gdrive:%"),
+    supabase
+      .from("projects")
+      .select("id, music_path, music_name")
+      .eq("owner_id", ownerId)
+      .not("music_path", "is", null)
+      .not("music_path", "like", "gdrive:%"),
+  ]);
+  if (clips.error) throw clips.error;
+  if (projects.error) throw projects.error;
+  return {
+    clips: (clips.data ?? []) as { id: string; storage_path: string; name: string }[],
+    projects: (projects.data ?? []) as { id: string; music_path: string; music_name: string | null }[],
+  };
+}
+
+/**
+ * Sposta su Google Drive i file ancora su Supabase: scarica, carica su Drive, aggiorna il percorso nel database
+ * e solo allora elimina la copia su Supabase. Se un file non riesce, resta dov'era.
+ */
+export async function moveFilesToDrive(ownerId: string, onProgress?: (p: MoveProgress) => void) {
+  const { clips, projects } = await filesToMove(ownerId);
+  const jobs = [
+    ...clips.map((c) => ({
+      table: "clips" as const,
+      id: c.id,
+      column: "storage_path",
+      path: c.storage_path,
+      name: c.name || "clip",
+    })),
+    ...projects.map((p) => ({
+      table: "projects" as const,
+      id: p.id,
+      column: "music_path",
+      path: p.music_path,
+      name: p.music_name ?? "musica",
+    })),
+  ];
+  const supabase = db();
+  let done = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    onProgress?.({ done, total: jobs.length, name: job.name });
+    try {
+      const { data, error } = await supabase.storage.from(CLIPS_BUCKET).download(job.path);
+      if (error || !data) throw error ?? new Error("download");
+      const fileName = job.path.split("/").pop() ?? job.name;
+      const drivePath = await uploadToDrive(data, fileName);
+      const { error: upd } =
+        job.table === "clips"
+          ? await supabase.from("clips").update({ storage_path: drivePath }).eq("id", job.id)
+          : await supabase.from("projects").update({ music_path: drivePath }).eq("id", job.id);
+      if (upd) {
+        await deleteFromDrive(drivePath).catch(() => {});
+        throw upd;
+      }
+      await supabase.storage.from(CLIPS_BUCKET).remove([job.path]);
+    } catch {
+      failed++;
+    }
+    done++;
+  }
+  onProgress?.({ done, total: jobs.length, name: "" });
+  return { moved: done - failed, failed, total: jobs.length };
 }

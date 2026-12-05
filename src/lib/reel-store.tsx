@@ -59,6 +59,7 @@ import { MAX_UPLOAD_BYTES } from "./compress";
 import { presetById, type PresetId } from "./presets";
 import { autoReel, type Pace } from "./autoreel";
 import { musicBeats } from "./beats";
+import { uploadsGoToDrive } from "./google/drive";
 import { currentStorage, formatBytes, refreshStorage, setStorageUsage, STORAGE_QUOTA } from "./storage-usage";
 import { NO_ANIM } from "./effects";
 import { isAutoText, lowerThirds, type CaptionLang } from "./lower-thirds";
@@ -1086,7 +1087,12 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         let palettes = rows.map((r) => r.palette);
         for (const [index, file] of files.entries()) {
           const used = currentStorage();
-          if (used && used.bytes + Math.min(file.size, MAX_UPLOAD_BYTES) > STORAGE_QUOTA) {
+          // Con Google Drive collegato i file non pesano sullo spazio di Supabase.
+          if (
+            used &&
+            !(await uploadsGoToDrive()) &&
+            used.bytes + Math.min(file.size, MAX_UPLOAD_BYTES) > STORAGE_QUOTA
+          ) {
             setError(
               `${file.name}: spazio quasi esaurito (${formatBytes(used.bytes)} di ${formatBytes(STORAGE_QUOTA)}). Elimina qualche clip e riprova.`,
             );

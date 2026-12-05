@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Button, Card, PageTitle } from "@/components/ui";
 import { Avatar, planLabel, useMe, type Me } from "@/lib/me";
 import { HapticsSetting } from "./haptics-setting";
+import { DriveSetting } from "./drive-setting";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const field =
   "min-h-11 rounded-[10px] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
@@ -125,6 +127,7 @@ function Form({ me }: { me: Me }) {
           </div>
         </form>
       </Card>
+      <DriveSetting ownerId={me.id} demo={!isSupabaseConfigured} />
       <HapticsSetting />
     </main>
   );
