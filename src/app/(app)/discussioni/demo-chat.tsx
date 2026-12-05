@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IconArrowLeft, IconFilm, IconPlay, IconSearch } from "@/components/icons";
 import { SwipeToDelete } from "./swipe-to-delete";
 import { LocalAttachmentView, PendingAttachment, type Pending } from "./attachments";
 import { ComposerExtras } from "./composer-extras";
 import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { VoiceComposer } from "./voice-composer";
-import { VoiceRoomBar, VoiceRoomScreen, type RoomPerson } from "./voice-room";
+import { VoiceRoomBar } from "@/components/voice-room";
+import { DEMO_ROOM_PEOPLE, useVoiceSession } from "@/lib/voice-session";
 import { channels, currentUser, initialMessages, voiceRooms, type Message } from "@/lib/data";
 
 const previews: Record<string, { who: string; text: string; time: string }> = {
@@ -17,29 +18,6 @@ const previews: Record<string, { who: string; text: string; time: string }> = {
   "modellazione-3d": { who: "Luca M.", text: "Qualcuno ha provato il nuovo denoiser?", time: "ieri" },
   "motion-design": { who: "Chiara", text: "Ecco il pack di transizioni che dicevo", time: "ieri" },
   "opportunità-lavoro": { who: "Agenzia Fluo", text: "Cerchiamo un editor freelance per 3 settimane", time: "lun" },
-};
-const roomPeople: Record<string, [string, string][]> = {
-  "review-live": [
-    ["ML", "#9c5468"],
-    ["AB", "#3e7f6a"],
-    ["LM", "#8c7448"],
-  ],
-  lounge: [
-    ["CM", "#b5543f"],
-    ["PM", "#2f6b45"],
-    ["GR", "#5c6478"],
-    ["SB", "#3e6f8a"],
-  ],
-};
-const nowMs = () => Date.now();
-const demoNames: Record<string, string> = {
-  ML: "Marco Leone",
-  AB: "Anna Bassi",
-  LM: "Luca Moretti",
-  CM: "Chiara Monti",
-  PM: "Paolo Marini",
-  GR: "Giulia Rossi",
-  SB: "Studio Bluehour",
 };
 const online: [string, string, string][] = [
   ["Marco Leone", "ML", "#9c5468"],
@@ -101,63 +79,17 @@ export function DemoChat() {
     });
   };
   const [draft, setDraft] = useState("");
-  // Stanza vocale finta: chi parla cambia ogni tanto.
-  const [inRoom, setInRoom] = useState<string | null>(null);
-  const [roomOpen, setRoomOpen] = useState(false);
-  const [roomMuted, setRoomMuted] = useState(false);
-  const [deaf, setDeaf] = useState(false);
-  const [since, setSince] = useState<number | null>(null);
-  const [talker, setTalker] = useState(0);
-  useEffect(() => {
-    if (!inRoom) return;
-    const t = setInterval(() => setTalker((n) => n + 1), 2200);
-    return () => clearInterval(t);
-  }, [inRoom]);
-  const room = voiceRooms.find((v) => v.id === inRoom) ?? null;
-  const people: RoomPerson[] = room
-    ? [
-        {
-          id: "me",
-          name: currentUser.name,
-          initials: currentUser.initials,
-          color: "#2e5bc9",
-          muted: roomMuted,
-        },
-        ...(roomPeople[room.id] ?? []).map(([i, c], k) => ({
-          id: i,
-          name: demoNames[i] ?? i,
-          initials: i,
-          color: c,
-          muted: k === 1,
-        })),
-      ]
-    : [];
-  const speakingNow = people.filter((p) => p.id !== "me" && !p.muted);
-  const speaking: Record<string, boolean> = speakingNow.length
-    ? { [speakingNow[talker % speakingNow.length].id]: true }
-    : {};
-  const openRoom = (id: string) => {
-    if (inRoom !== id) {
-      setInRoom(id);
-      setRoomMuted(false);
-      setSince(nowMs());
-    }
-    setRoomOpen(true);
-  };
-  const leaveRoom = () => {
-    setRoomOpen(false);
-    setInRoom(null);
-    setSince(null);
-  };
+  const voice = useVoiceSession();
+  const room = voice.room;
   const roomBar = room ? (
     <VoiceRoomBar
       name={room.name}
-      count={people.length}
-      muted={roomMuted}
+      count={voice.people.length}
+      muted={voice.muted}
       anyoneTalking
-      onOpen={() => setRoomOpen(true)}
-      onMute={() => setRoomMuted((m) => !m)}
-      onLeave={leaveRoom}
+      onOpen={voice.show}
+      onMute={voice.toggleMute}
+      onLeave={voice.leave}
     />
   ) : null;
   const [query, setQuery] = useState("");
@@ -214,10 +146,10 @@ export function DemoChat() {
               <button
                 key={v.id}
                 type="button"
-                aria-pressed={inRoom === v.id}
-                onClick={() => openRoom(v.id)}
+                aria-pressed={room?.id === v.id}
+                onClick={() => voice.open(v.id)}
                 className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
-                  inRoom === v.id ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
+                  room?.id === v.id ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -225,7 +157,7 @@ export function DemoChat() {
                   <span className="truncate">{v.name}</span>
                 </span>
                 <span className="flex items-center">
-                  {(roomPeople[v.id] ?? []).slice(0, 2).map(([i, c], k) => (
+                  {(DEMO_ROOM_PEOPLE[v.id] ?? []).slice(0, 2).map(([i, c], k) => (
                     <span
                       key={i}
                       className={`flex size-6 items-center justify-center rounded-full border-2 border-card text-[9px] font-bold ${k ? "-ml-1.5" : ""}`}
@@ -235,7 +167,7 @@ export function DemoChat() {
                     </span>
                   ))}
                   <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">
-                    {inRoom === v.id ? "Sei dentro" : `${v.people} dentro`}
+                    {room?.id === v.id ? "Sei dentro" : `${v.people} dentro`}
                   </span>
                 </span>
               </button>
@@ -469,21 +401,6 @@ export function DemoChat() {
             ))}
         </section>
       </aside>
-      {room && roomOpen && (
-        <VoiceRoomScreen
-          name={room.name}
-          people={people}
-          meId="me"
-          speaking={speaking}
-          muted={roomMuted}
-          deafened={deaf}
-          since={since}
-          onMute={() => setRoomMuted((m) => !m)}
-          onDeafen={() => setDeaf((d) => !d)}
-          onLeave={leaveRoom}
-          onClose={() => setRoomOpen(false)}
-        />
-      )}
     </div>
   );
 }
