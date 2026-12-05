@@ -197,18 +197,34 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState(pathname);
+  /** Animazioni di chiusura: del pannello intero e del sottomenu. */
+  const [closing, setClosing] = useState(false);
+  const [subClosing, setSubClosing] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
   // Cambiando pagina il menu si chiude.
-  if (open && openedAt !== pathname) setOpen(false);
+  if (open && openedAt !== pathname && !closing) setClosing(true);
+
+  // Fine dell'animazione di chiusura: il pannello si toglie.
+  useEffect(() => {
+    if (!closing) return;
+    const t = window.setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [closing]);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const btn = opener.current;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setClosing(true);
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
@@ -229,12 +245,24 @@ export function MobileNav() {
   const current = navItems.find((i) => isActive(i.href));
   const sectionOf = (id: string) => sections.find((x) => x.id === id);
   const active = section ? sectionOf(section) : undefined;
-  const close = () => setOpen(false);
+  const close = () => setClosing(true);
 
   const openSection = (x: Section) => {
     // Una sezione con una sola voce (Panoramica) porta direttamente alla pagina.
     if (x.items.length === 1) return;
+    window.clearTimeout(timer.current);
+    setSubClosing(false);
     setSection(x.id);
+  };
+
+  /** Chiude il sottomenu (torna all'elenco delle sezioni) con l'animazione di uscita. */
+  const closeSection = () => {
+    if (subClosing) return;
+    setSubClosing(true);
+    timer.current = window.setTimeout(() => {
+      setSection(null);
+      setSubClosing(false);
+    }, 170);
   };
 
   /** Foto profilo con il badge del piano: porta al Profilo. */
@@ -270,6 +298,8 @@ export function MobileNav() {
           onClick={() => {
             setOpenedAt(pathname);
             setSection(null);
+            setSubClosing(false);
+            setClosing(false);
             setOpen(true);
           }}
           aria-label="Apri il menu"
@@ -298,7 +328,9 @@ export function MobileNav() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="bg-nav fixed inset-0 z-[1000] flex h-[100dvh] flex-col overflow-hidden text-nav-text md:hidden"
+            className={`bg-nav fixed inset-0 z-[1000] flex h-[100dvh] flex-col overflow-hidden text-nav-text md:hidden ${
+              closing ? "menu-out" : "menu-in"
+            }`}
           >
             {/* Barra superiore (solo nell'elenco): chiudi, logo, profilo */}
             {!active && (
@@ -331,7 +363,7 @@ export function MobileNav() {
 
             {!active ? (
               /* Primo livello: elenco delle sezioni */
-              <nav aria-label="Sezioni" className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
+              <nav aria-label="Sezioni" className="menu-list-in flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const direct = x.items.length === 1;
@@ -387,9 +419,11 @@ export function MobileNav() {
             ) : (
               /* Secondo livello: colonna delle sezioni + voci della sezione */
               <div className="flex min-h-0 flex-1">
+                {/* Toccare la colonna (fuori dalle icone) o la sezione aperta chiude il sottomenu. */}
                 <nav
                   aria-label="Sezioni"
-                  className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 pt-[env(safe-area-inset-top)] pb-4"
+                  onClick={(e) => e.target === e.currentTarget && closeSection()}
+                  className="menu-rail-in flex w-16 shrink-0 flex-col overflow-y-auto border-r border-white/12 bg-black/15 pt-[env(safe-area-inset-top)] pb-4"
                 >
                   <button
                     type="button"
@@ -414,7 +448,7 @@ export function MobileNav() {
                         type="button"
                         aria-label={x.label}
                         aria-pressed={on}
-                        onClick={() => openSection(x)}
+                        onClick={() => (on ? closeSection() : openSection(x))}
                         className={cls}
                       >
                         <Icon size={25} />
@@ -434,14 +468,15 @@ export function MobileNav() {
                   )}
                 </nav>
                 <section
+                  key={active.id}
                   aria-label={active.label}
-                  className="bg-nav relative z-10 flex min-w-0 shadow-[-8px_0_24px_rgb(0_0_0/0.65)] flex-1 flex-col overflow-y-auto px-5 pt-[env(safe-area-inset-top)] pb-4"
+                  className={`${subClosing ? "menu-sub-out" : "menu-sub-in"} bg-nav relative z-10 flex min-w-0 shadow-[-8px_0_24px_rgb(0_0_0/0.65)] flex-1 flex-col overflow-y-auto px-5 pt-[env(safe-area-inset-top)] pb-4`}
                 >
                   <div className="flex h-16 shrink-0 items-center gap-2">
                     <button
                       type="button"
                       data-autofocus
-                      onClick={() => setSection(null)}
+                      onClick={closeSection}
                       aria-label={`${active.label}: torna all'elenco delle sezioni`}
                       className="flex min-h-11 flex-1 items-center gap-3 text-[15px] text-nav-muted"
                     >
@@ -451,7 +486,7 @@ export function MobileNav() {
                     {profile("")}
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-2 py-3">
-                    {active.items.map((it) => {
+                    {active.items.map((it, i) => {
                       const Icon = it.icon;
                       const on = isActive(it.href);
                       return (
@@ -460,7 +495,8 @@ export function MobileNav() {
                           href={it.href}
                           onClick={close}
                           aria-current={on ? "page" : undefined}
-                          className={`flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[13px] font-medium ${
+                          style={{ animationDelay: `${60 + i * 45}ms` }}
+                          className={`menu-item-in flex flex-col items-center gap-2 rounded-xl px-1 py-3.5 text-center text-[13px] font-medium ${
                             on ? "bg-white/[0.13] text-white" : "hover:bg-white/[0.06]"
                           }`}
                         >
