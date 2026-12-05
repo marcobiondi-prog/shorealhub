@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { MobileNav, Sidebar } from "@/components/sidebar";
 import { MeProvider } from "@/lib/me";
 import { ReelProvider } from "@/lib/reel-store";
+import { HapticsListener } from "@/components/haptics-listener";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <MobileNav />
             </Suspense>
             <OfflineBanner />
+            <HapticsListener />
             {children}
           </div>
         </div>

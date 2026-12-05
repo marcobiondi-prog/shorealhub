@@ -21,6 +21,7 @@ import { Monitor } from "./monitor";
 import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
 import { TextControls } from "./text-controls";
+import { haptic } from "@/lib/haptics";
 import { OverlayControls } from "./overlay-controls";
 import { AudioControls } from "./audio-controls";
 import { AudioAdd } from "./audio-add";
@@ -182,6 +183,7 @@ export function Editor() {
   };
   const addText = () => {
     const id = r.addText(t, total);
+    haptic("success");
     setSelIdRaw(null);
     setSelTextId(id);
     // Il testo entra in dissolvenza: il cursore va dove è già del tutto visibile.
@@ -201,12 +203,14 @@ export function Editor() {
     setPickOverlay(false);
     const id = r.addOverlay(clipId, t, total);
     if (!id) return;
+    haptic("success");
     setSelOverlayId(id);
     play.setRate(0);
     play.seek(Math.min(total, Math.max(0, Math.min(t, total - 3)) + 0.5));
   };
   const deleteOverlay = () => {
     if (!selOverlayId) return;
+    haptic("warn");
     r.removeOverlay(selOverlayId);
     setLayerSel(null);
   };
@@ -222,11 +226,13 @@ export function Editor() {
   const recordFrom = useRef(0);
   const deleteAudio = () => {
     if (!selAudioId) return;
+    haptic("warn");
     r.removeAudio(selAudioId);
     setLayerSel(null);
   };
   const deleteText = () => {
     if (!selTextId) return;
+    haptic("warn");
     r.removeText(selTextId);
     setSelTextId(null);
   };
@@ -264,13 +270,17 @@ export function Editor() {
 
   const splitHere = () => {
     const id = r.splitAt(t);
-    if (id) setSelId(id);
+    if (id) {
+      haptic("success");
+      setSelId(id);
+    }
   };
   const rippleDelete = () => {
     if (selTextId) return deleteText();
     if (selOverlayId) return deleteOverlay();
     if (selAudioId) return deleteAudio();
     if (!sel) return;
+    haptic("warn");
     const next = reel[selIndex + 1] ?? reel[selIndex - 1];
     r.removeFromReel(sel.id);
     setSelId(next?.id ?? null);
@@ -370,6 +380,7 @@ export function Editor() {
 
   return (
     <main
+      data-haptics
       className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay || selAudio ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
@@ -856,6 +867,7 @@ export function Editor() {
           count={audios.length}
           onClose={() => setAudioDialog(false)}
           onRecordStart={() => {
+            haptic("success");
             recordFrom.current = t;
             setRecording(t);
             play.setRate(1);
@@ -868,6 +880,7 @@ export function Editor() {
             const at = recorded ? recordFrom.current : t;
             const id = await r.addAudio(file, name, track, at, total);
             setAudioDialog(false);
+            if (id) haptic("success");
             if (id) setSelAudioId(id);
           }}
         />

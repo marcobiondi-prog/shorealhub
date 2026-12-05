@@ -71,7 +71,7 @@ export function Generatore() {
   const estimate = Math.round(buildReel(selected, preset, length).segments.reduce((t, x) => t + segmentSeconds(x), 0));
 
   return (
-    <main className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
+    <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
       <PageTitle eyebrow={`Progetto · ${projectName}`} title="Generatore">
         <UploadButton />
         {/* Sul telefono "Genera reel" sta nella barra in fondo, sempre a portata di pollice. */}

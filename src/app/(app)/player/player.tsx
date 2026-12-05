@@ -296,7 +296,7 @@ export function Player() {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:gap-4 max-md:px-4 max-md:py-4">
+    <main data-haptics className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:gap-4 max-md:px-4 max-md:py-4">
       <PageTitle eyebrow={`${reel.length} clip · ${formatTime(total)}`} title={`${projectName} · versione ${version}`}>
         <ButtonLink href="/editor">Apri nell&apos;Editor</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
