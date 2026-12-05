@@ -60,8 +60,8 @@ export function DriveAccountSheet({
         <div className="flex items-center gap-2.5 px-3 pb-2">
           <GoogleG />
           <div className="flex flex-col">
-            <h2 className="text-[16px] font-semibold">Scegli un account</h2>
-            <span className="text-[13px] text-muted">per salvare i file nel suo Google Drive</span>
+            <h2 className="text-[1rem] font-semibold">Scegli un account</h2>
+            <span className="text-[0.8125rem] text-muted">per salvare i file nel suo Google Drive</span>
           </div>
         </div>
 
@@ -69,7 +69,7 @@ export function DriveAccountSheet({
           <Avatar name={me.name} color={me.color} src={me.avatar} size={40} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-semibold">{me.name}</span>
-            <span className="truncate text-[13px] text-muted">{me.email}</span>
+            <span className="truncate text-[0.8125rem] text-muted">{me.email}</span>
           </span>
           <span className="shrink-0 text-xs text-faint">{going === "me" ? "Apertura…" : "Account di Reelhub"}</span>
         </button>
@@ -83,7 +83,7 @@ export function DriveAccountSheet({
           </span>
           <span className="flex flex-1 flex-col">
             <span className="text-sm font-semibold">Usa un altro account</span>
-            <span className="text-[13px] text-muted">Scegli tra gli account Google del dispositivo</span>
+            <span className="text-[0.8125rem] text-muted">Scegli tra gli account Google del dispositivo</span>
           </span>
           {going === "other" && <span className="shrink-0 text-xs text-faint">Apertura…</span>}
         </button>

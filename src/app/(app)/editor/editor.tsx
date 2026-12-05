@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ButtonLink, PageTitle } from "@/components/ui";
 import {
   IconClose,
@@ -50,9 +50,11 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const toolBtn = (on: boolean) =>
-  `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium whitespace-nowrap max-md:min-h-11 ${
+  `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium whitespace-nowrap max-md:min-h-11 ${
     on ? "bg-accent/30 text-white" : "text-muted hover:bg-white/10 hover:text-ink"
   } disabled:opacity-40 disabled:hover:bg-transparent`;
+
+const PANELS_KEY = "reelhub.editor.altezza";
 
 export function Editor() {
   const r = useReel();
@@ -93,6 +95,41 @@ export function Editor() {
   const [fitPps, setFitPps] = useState(20);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const wrap = useRef<HTMLDivElement>(null);
+  const panels = useRef<HTMLDivElement>(null);
+
+  // Altezza di monitor e pannelli scelta trascinando la maniglia sopra la timeline; ricordata in questo browser.
+  const setPanelsHeight = (h: number | null) => {
+    const el = panels.current;
+    if (!el) return;
+    if (h === null) {
+      el.style.removeProperty("--alto");
+      localStorage.removeItem(PANELS_KEY);
+      return;
+    }
+    const v = Math.round(Math.max(220, Math.min(window.innerHeight - 160, h)));
+    el.style.setProperty("--alto", `${v}px`);
+    localStorage.setItem(PANELS_KEY, String(v));
+  };
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(PANELS_KEY));
+    if (saved > 0) panels.current?.style.setProperty("--alto", `${saved}px`);
+  }, []);
+  const onDividerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = panels.current;
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    const y0 = e.clientY;
+    const h0 = el.getBoundingClientRect().height;
+    const move = (ev: PointerEvent) => setPanelsHeight(h0 + ev.clientY - y0);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.removeProperty("cursor");
+    };
+    document.body.style.cursor = "row-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   const pps = zoom ?? fitPps;
   const index = indexAt(times.starts, Math.min(t, total - 1e-3));
@@ -124,7 +161,10 @@ export function Editor() {
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const section = el.firstElementChild;
-      const head = section ? parseFloat(getComputedStyle(section).getPropertyValue("--head")) || 84 : 84;
+      const v = section ? getComputedStyle(section).getPropertyValue("--head").trim() : "";
+      // --head è in rem: va convertito in pixel con la dimensione del testo della pagina.
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const head = (parseFloat(v) || 5.25) * (v.endsWith("px") ? 1 : rem);
       setFitPps(Math.max(4, (el.clientWidth - head - 60) / Math.max(total, 1)));
     });
     ro.observe(el);
@@ -428,7 +468,10 @@ export function Editor() {
       )}
 
       {/* Sul telefono il gruppo si scioglie: monitor, strumenti, timeline, poi i controlli effetti. */}
-      <div className="grid grid-cols-[220px_minmax(0,1fr)_300px] gap-3 max-xl:grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1 max-md:contents lg:h-[clamp(320px,calc(100vh-430px),560px)]">
+      <div
+        ref={panels}
+        className="grid grid-cols-[13.75rem_minmax(0,1fr)_18.75rem] gap-3 max-xl:grid-cols-[minmax(0,1fr)_18.75rem] max-lg:grid-cols-1 max-md:contents lg:h-[var(--alto,clamp(20rem,calc(100vh-26.875rem),35rem))]"
+      >
         {/* Progetto: tutte le clip caricate */}
         <section
           aria-label="Progetto"
@@ -441,8 +484,8 @@ export function Editor() {
             <div key={c.id} className="flex items-center gap-2 rounded-lg p-1 hover:bg-white/5">
               <div className="h-9 w-14 shrink-0 rounded bg-cover bg-center" style={{ background: thumb(c) }} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[13px] font-medium">{c.name}</span>
-                <span className="text-[11px] text-faint tabular-nums">{formatTime(c.seconds)}</span>
+                <span className="truncate text-[0.8125rem] font-medium">{c.name}</span>
+                <span className="text-[0.6875rem] text-faint tabular-nums">{formatTime(c.seconds)}</span>
               </div>
               <button
                 type="button"
@@ -488,7 +531,7 @@ export function Editor() {
           mute={recording !== null}
         >
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-            <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
+            <span className="min-w-[9.375rem] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
               {timecode(t)} <span className="font-normal text-faint">/ {timecode(total)}</span>
             </span>
             <div className="flex flex-1 items-center justify-center gap-1 max-md:order-last max-md:basis-full max-md:justify-between max-md:border-t max-md:border-white/10 max-md:pt-2">
@@ -653,7 +696,7 @@ export function Editor() {
             onDelete={rippleDelete}
           />
         ) : (
-          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted max-md:order-4 max-md:p-3 max-md:text-[13px]">
+          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted max-md:order-4 max-md:p-3 max-md:text-[0.8125rem]">
             <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>
             <p>
               Seleziona una clip nella timeline per regolare attacco, stacco, velocità, volume, colore e transizione.
@@ -661,6 +704,26 @@ export function Editor() {
             <p>Con «Testo» aggiungi una scritta al cursore: la sposti trascinandola sul monitor.</p>
           </section>
         )}
+      </div>
+
+      {/* Come in Premiere: trascinando la maniglia la timeline si abbassa o si alza (solo su schermi larghi). */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Altezza di monitor e timeline: trascina o usa le frecce, doppio clic per tornare all'altezza iniziale"
+        tabIndex={0}
+        title="Trascina per abbassare o alzare la timeline · doppio clic: altezza iniziale"
+        onPointerDown={onDividerDown}
+        onDoubleClick={() => setPanelsHeight(null)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          const h = panels.current?.getBoundingClientRect().height ?? 0;
+          setPanelsHeight(h + (e.key === "ArrowDown" ? 24 : -24));
+        }}
+        className="group -my-2 flex h-4 cursor-row-resize touch-none items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-accent max-lg:hidden"
+      >
+        <span className="h-1 w-12 rounded-full bg-white/15 transition-colors group-hover:bg-white/50 group-active:bg-accent" />
       </div>
 
       {/* Barra degli strumenti */}
@@ -676,7 +739,7 @@ export function Editor() {
           onClick={() => setTool("select")}
           title="Selezione (V): seleziona, sposta e rifila trascinando i bordi"
         >
-          <IconCursor size={15} /> Selezione <kbd className="text-[10px] text-faint max-md:hidden">V</kbd>
+          <IconCursor size={15} /> Selezione <kbd className="text-[0.625rem] text-faint max-md:hidden">V</kbd>
         </button>
         <button
           type="button"
@@ -685,7 +748,7 @@ export function Editor() {
           onClick={() => setTool("razor")}
           title="Lama (C): clicca su una clip per tagliarla in due"
         >
-          <IconScissors size={15} /> Lama <kbd className="text-[10px] text-faint max-md:hidden">C</kbd>
+          <IconScissors size={15} /> Lama <kbd className="text-[0.625rem] text-faint max-md:hidden">C</kbd>
         </button>
         <button
           type="button"
@@ -831,13 +894,13 @@ export function Editor() {
               <div
                 role="dialog"
                 aria-label="Scorciatoie da tastiera"
-                className="absolute right-0 bottom-11 z-30 w-[380px] rounded-xl border border-line-strong bg-raised p-3 shadow-2xl"
+                className="absolute right-0 bottom-11 z-30 w-[23.75rem] rounded-xl border border-line-strong bg-raised p-3 shadow-2xl"
               >
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[0.8125rem]">
                   {SHORTCUTS.map(([k, v]) => (
                     <div key={k} className="contents">
                       <dt>
-                        <kbd className="rounded border border-white/20 px-1.5 py-0.5 font-sans text-[11px] whitespace-nowrap">
+                        <kbd className="rounded border border-white/20 px-1.5 py-0.5 font-sans text-[0.6875rem] whitespace-nowrap">
                           {k}
                         </kbd>
                       </dt>
@@ -897,7 +960,7 @@ export function Editor() {
             className="flex max-h-[70vh] w-full max-w-md flex-col gap-2 rounded-t-2xl border border-line-strong bg-raised p-4 shadow-2xl md:rounded-2xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Sovrapponi una clip</h2>
+              <h2 className="text-[0.9375rem] font-semibold">Sovrapponi una clip</h2>
               <button
                 type="button"
                 aria-label="Chiudi"
@@ -919,8 +982,8 @@ export function Editor() {
                   className="flex flex-col gap-1 rounded-xl p-1.5 text-left hover:bg-white/10"
                 >
                   <span className="aspect-video w-full rounded-lg" style={{ background: thumb(c) }} />
-                  <span className="truncate text-[13px] font-medium">{c.name}</span>
-                  <span className="text-[11px] text-faint tabular-nums">{formatTime(c.seconds)}</span>
+                  <span className="truncate text-[0.8125rem] font-medium">{c.name}</span>
+                  <span className="text-[0.6875rem] text-faint tabular-nums">{formatTime(c.seconds)}</span>
                 </button>
               ))}
             </div>

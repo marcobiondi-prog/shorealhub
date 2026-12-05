@@ -18,7 +18,7 @@ export function Pricing() {
   return (
     <>
       <header className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-[34px] font-bold tracking-tight">Scegli il piano adatto al tuo lavoro</h1>
+        <h1 className="text-[2.125rem] font-bold tracking-tight">Scegli il piano adatto al tuo lavoro</h1>
         <p className="text-base text-muted">Per studenti, freelance e studi creativi. Disdici quando vuoi.</p>
         {live && (
           <p className="mt-2 max-w-xl rounded-lg border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm text-ink-soft">
@@ -34,7 +34,7 @@ export function Pricing() {
         <div
           role="group"
           aria-label="Fatturazione"
-          className="mt-4 flex overflow-hidden rounded-[9px] border border-line-strong"
+          className="mt-4 flex overflow-hidden rounded-[0.5625rem] border border-line-strong"
         >
           {[
             { v: false, label: "Mensile" },
@@ -45,7 +45,7 @@ export function Pricing() {
               type="button"
               aria-pressed={yearly === o.v}
               onClick={() => setYearly(o.v)}
-              className={`inline-flex min-h-[38px] items-center gap-3 px-4 text-sm font-medium ${
+              className={`inline-flex min-h-[2.375rem] items-center gap-3 px-4 text-sm font-medium ${
                 yearly === o.v ? "bg-primary text-white" : "bg-bar text-muted"
               }`}
             >
@@ -56,7 +56,7 @@ export function Pricing() {
         </div>
       </header>
 
-      <div className="grid w-full max-w-[1200px] grid-cols-[repeat(auto-fit,minmax(230px,1fr))] items-start gap-4.5">
+      <div className="grid w-full max-w-[75rem] grid-cols-[repeat(auto-fit,minmax(14.375rem,1fr))] items-start gap-4.5">
         {plans.map((p) => (
           <section
             key={p.id}
@@ -67,26 +67,26 @@ export function Pricing() {
             <div className="flex min-h-8 items-center justify-between gap-2.5">
               <h2 className="text-lg font-semibold">{p.name}</h2>
               {p.featured && (
-                <span className="rounded-md border border-accent-soft/60 bg-[#4664aa]/25 px-2.5 py-1 text-[13px] font-medium">
+                <span className="rounded-md border border-accent-soft/60 bg-[#4664aa]/25 px-2.5 py-1 text-[0.8125rem] font-medium">
                   Consigliato
                 </span>
               )}
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-[40px] font-bold tracking-tight">€{yearly ? p.yearly : p.monthly}</span>
-              <span className="text-[15px] text-faint">/mese</span>
+              <span className="text-[2.5rem] font-bold tracking-tight">€{yearly ? p.yearly : p.monthly}</span>
+              <span className="text-[0.9375rem] text-faint">/mese</span>
             </div>
-            <p className="min-h-[45px] text-[15px] leading-normal text-muted">{p.description}</p>
+            <p className="min-h-[2.8125rem] text-[0.9375rem] leading-normal text-muted">{p.description}</p>
             <Button
               variant={p.featured ? "primary" : "secondary"}
-              className="text-[15px]"
+              className="text-[0.9375rem]"
               disabled={live}
               title={live ? "Il piano lo assegna l'amministratore" : undefined}
             >
               {live ? (current === p.id ? "Il tuo piano" : "Su richiesta") : p.cta}
             </Button>
             <hr className="border-line" />
-            <ul className="flex flex-col gap-3 text-[15px] text-ink-soft">
+            <ul className="flex flex-col gap-3 text-[0.9375rem] text-ink-soft">
               {p.features.map((f) => (
                 <li key={f} className="flex items-center gap-3">
                   <IconCheck size={16} className="shrink-0 text-success" strokeWidth={2.2} />

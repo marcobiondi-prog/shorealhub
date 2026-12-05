@@ -142,7 +142,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
           >
             {drive.connected === null ? "…" : drive.connected ? "Collegato" : "Non collegato"}
           </span>
-          <DriveIcon className={`mr-2 h-12 w-[54px] ${drive.connected ? "" : "opacity-60 grayscale"}`} />
+          <DriveIcon className={`mr-2 h-12 w-[3.375rem] ${drive.connected ? "" : "opacity-60 grayscale"}`} />
         </div>
       </div>
 
@@ -159,7 +159,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
         <>
           {quota && (
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2 text-[0.8125rem]">
                 <span className="text-muted">Spazio Google (Drive, Gmail, Foto)</span>
                 <span className="font-semibold tabular-nums">
                   {formatBytes(quota.usage)}
@@ -256,7 +256,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
           <button
             type="button"
             onClick={() => setChoosing(true)}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-white px-4 text-sm font-semibold text-[#1f1f1f]"
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-[0.625rem] bg-white px-4 text-sm font-semibold text-[#1f1f1f]"
           >
             <DriveIcon /> Collega Google Drive
           </button>

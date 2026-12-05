@@ -73,7 +73,7 @@ export function Admin() {
   return (
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
       <PageTitle eyebrow="Amministrazione" title="Piani degli utenti" />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11.25rem,1fr))] gap-3">
         {counts.map(({ p, n }) => (
           <Card key={p} className="flex flex-col gap-1 p-4">
             <span className="text-xs text-faint uppercase">{PLAN_NAMES[p]}</span>
@@ -89,7 +89,7 @@ export function Admin() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Nome o email"
-          className="min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent"
+          className="min-h-10 rounded-[0.625rem] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent"
         />
       </label>
       {error && (
@@ -107,7 +107,7 @@ export function Admin() {
               <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={name} initials={initialsOf(name)} color={colorOf(u.id)} size={36} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[15px] font-semibold">
+                  <span className="truncate text-[0.9375rem] font-semibold">
                     {name}
                     {u.is_admin && <span className="ml-2 text-xs font-normal text-accent-soft">amministratore</span>}
                   </span>
@@ -121,7 +121,7 @@ export function Admin() {
                     value={u.plan}
                     disabled={saving === u.id}
                     onChange={(e) => void setPlan(u, e.target.value as PlanId)}
-                    className="min-h-10 rounded-[10px] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent"
+                    className="min-h-10 rounded-[0.625rem] border border-line-strong bg-field px-3 text-sm text-ink outline-none focus:border-accent"
                   >
                     {PLAN_IDS.map((p) => (
                       <option key={p} value={p}>

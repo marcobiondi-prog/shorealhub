@@ -15,7 +15,7 @@ export function EditorGate({ children }: { children: ReactNode }) {
       <PageTitle eyebrow="Montaggio" title="Editor" />
       <Card className="flex max-w-xl flex-col gap-3 p-6">
         <h2 className="text-lg font-semibold">L&apos;Editor è incluso nei piani Pro e Studio</h2>
-        <p className="text-[15px] text-muted">
+        <p className="text-[0.9375rem] text-muted">
           Sei sul piano {PLAN_NAMES[planOf(me.plan)]}: puoi creare il reel automaticamente con il Generatore ed
           esportarlo. Con Pro o Studio lo rifinisci a mano nella timeline: tagli, transizioni, titoli e musica.
         </p>

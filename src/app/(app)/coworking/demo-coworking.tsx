@@ -70,12 +70,12 @@ export function DemoCoworking() {
         </ButtonLink>
       </PageTitle>
 
-      <div className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
+      <div className="relative min-h-[38.75rem] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
         <div ref={scroller} className="absolute inset-0 overflow-auto overscroll-contain">
           <div style={sizer}>
             <div
               ref={board}
-              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
+              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:1.375rem_1.375rem] ${
                 tool === "note" ? "cursor-copy" : ""
               }`}
               style={content}
@@ -104,7 +104,7 @@ export function DemoCoworking() {
             >
               <div className="pointer-events-none absolute top-8 left-24 flex flex-col gap-1.5">
                 <h2 className="text-xl font-bold">Brief · reel di studio 2026</h2>
-                <span className="text-[13px] text-faint">Durata 90 s · consegna venerdì</span>
+                <span className="text-[0.8125rem] text-faint">Durata 90 s · consegna venerdì</span>
               </div>
 
               {notes.map((n, i) => (
@@ -118,27 +118,27 @@ export function DemoCoworking() {
                     const { x, y } = local(e);
                     drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
                   }}
-                  className="absolute h-28 w-[200px] resize-none rounded-md p-3.5 text-sm leading-snug font-semibold text-[#1b1d22] shadow-lg outline-none"
+                  className="absolute h-28 w-[12.5rem] resize-none rounded-md p-3.5 text-sm leading-snug font-semibold text-[#1b1d22] shadow-lg outline-none"
                   style={{ left: n.x, top: n.y, background: n.color, rotate: `${((n.id % 3) - 1) * 1.2}deg` }}
                 />
               ))}
 
-              <div className="absolute top-26 right-10 left-[580px] flex max-w-[560px] flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4.5 backdrop-blur">
+              <div className="absolute top-26 right-10 left-[36.25rem] flex max-w-[35rem] flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4.5 backdrop-blur">
                 <span className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Sequenza proposta</span>
                 <div className="flex flex-wrap gap-2">
                   {sequence.map(([label, a, b]) => (
-                    <div key={label} className="flex w-[92px] flex-col gap-1.5">
+                    <div key={label} className="flex w-[5.75rem] flex-col gap-1.5">
                       <div
-                        className="h-[54px] rounded-lg"
+                        className="h-[3.375rem] rounded-lg"
                         style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
                       />
-                      <span className="text-[11px] font-medium text-ink-soft">{label}</span>
+                      <span className="text-[0.6875rem] font-medium text-ink-soft">{label}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="absolute top-[300px] left-[580px] flex w-[280px] flex-col gap-1.5 rounded-xl border border-accent/35 bg-navy-900/90 px-4 py-3.5">
+              <div className="absolute top-[18.75rem] left-[36.25rem] flex w-[17.5rem] flex-col gap-1.5 rounded-xl border border-accent/35 bg-navy-900/90 px-4 py-3.5">
                 <span className="text-xs font-bold text-accent-soft">Paolo Marini · commento a 0:24</span>
                 <span className="text-sm leading-normal">
                   Qui serve una pausa: due secondi di nero prima del cambio di musica.

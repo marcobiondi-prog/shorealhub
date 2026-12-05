@@ -25,7 +25,7 @@ export function InstallApp({ className = "", children }: { className?: string; c
         {children ?? "Installa l'app"}
       </button>
       {help && (
-        <p className="px-6 pb-2 text-[13px] text-nav-muted">
+        <p className="px-6 pb-2 text-[0.8125rem] text-nav-muted">
           Su iPhone: tocca Condividi (il quadrato con la freccia) in Safari, poi &quot;Aggiungi alla schermata
           Home&quot;.
         </p>
@@ -41,7 +41,7 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-40 bg-[#5a3d12] px-4 py-2 text-center text-[13px] font-medium text-[#ffe2b0]"
+      className="sticky top-0 z-40 bg-[#5a3d12] px-4 py-2 text-center text-[0.8125rem] font-medium text-[#ffe2b0]"
     >
       Sei offline: quando torna la connessione Reelhub riprende da solo.
     </div>

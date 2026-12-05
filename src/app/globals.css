@@ -110,6 +110,8 @@
   }
   html {
     color-scheme: dark;
+    /* Schermi oltre i 1920 px (2K, 4K): tutta l'interfaccia cresce in proporzione, come se lo schermo fosse un Full HD. */
+    font-size: clamp(100%, 100vw / 120, 175%);
     /* Solo scorrimento: niente zoom con due dita o doppio tocco (anche dove il browser ignora il viewport). */
     touch-action: pan-x pan-y;
   }

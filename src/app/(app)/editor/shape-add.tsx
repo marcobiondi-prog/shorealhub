@@ -24,7 +24,7 @@ export function ShapeAdd({
         className="flex max-h-[75vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line-strong bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Sticker e forme</h2>
+          <h2 className="text-[0.9375rem] font-semibold">Sticker e forme</h2>
           <button
             type="button"
             aria-label="Chiudi"
@@ -53,7 +53,7 @@ export function ShapeAdd({
                 <span className="flex h-12 items-center justify-center">
                   <ShapeGlyph layer={{ ...preview, color: "#ffffff" }} width={h * shapeAspect(preview)} height={h} />
                 </span>
-                <span className="text-[12px] font-medium">{s.label}</span>
+                <span className="text-[0.75rem] font-medium">{s.label}</span>
               </button>
             );
           })}
@@ -66,7 +66,7 @@ export function ShapeAdd({
               type="button"
               aria-label={`Sticker ${e}`}
               onClick={() => onAdd("emoji", e)}
-              className="flex aspect-square items-center justify-center rounded-xl bg-white/5 text-[26px] hover:bg-white/10"
+              className="flex aspect-square items-center justify-center rounded-xl bg-white/5 text-[1.625rem] hover:bg-white/10"
             >
               {e}
             </button>

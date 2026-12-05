@@ -51,8 +51,8 @@ export function Row({
     <button type="button" disabled={disabled} onClick={onClick} className={rowClass}>
       <span className={`${iconBoxClass} bg-white/10`}>{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[15px] font-semibold">{title}</span>
-        <span className="text-[13px] leading-snug text-muted">{text}</span>
+        <span className="text-[0.9375rem] font-semibold">{title}</span>
+        <span className="text-[0.8125rem] leading-snug text-muted">{text}</span>
       </span>
       {tail}
     </button>
@@ -60,7 +60,7 @@ export function Row({
 }
 
 const Pill = ({ children }: { children: ReactNode }) => (
-  <span className="shrink-0 rounded-full bg-accent/20 px-2.5 py-1 text-[12px] font-semibold text-accent">
+  <span className="shrink-0 rounded-full bg-accent/20 px-2.5 py-1 text-[0.75rem] font-semibold text-accent">
     {children}
   </span>
 );
@@ -161,7 +161,7 @@ export function VimeoRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Row
       icon={
-        <span className="flex size-6 items-center justify-center rounded-md bg-[#17d5ff] text-[13px] font-black text-black">
+        <span className="flex size-6 items-center justify-center rounded-md bg-[#17d5ff] text-[0.8125rem] font-black text-black">
           v
         </span>
       }
@@ -224,11 +224,11 @@ export function VimeoPanel({
         >
           <IconArrowLeft size={18} />
         </button>
-        <h3 className="flex-1 text-[16px] font-semibold">I tuoi video su Vimeo</h3>
+        <h3 className="flex-1 text-[1rem] font-semibold">I tuoi video su Vimeo</h3>
         {list.state === "on" && (
           <button
             type="button"
-            className="text-[13px] text-muted underline-offset-2 hover:underline"
+            className="text-[0.8125rem] text-muted underline-offset-2 hover:underline"
             onClick={async () => {
               await fetch("/api/vimeo/disconnect", { method: "POST" });
               setPicked([]);
@@ -252,7 +252,7 @@ export function VimeoPanel({
           {list.configured && (
             <a
               href="/api/vimeo/connect"
-              className="inline-flex h-11 items-center rounded-xl bg-[#17d5ff] px-4 text-[15px] font-semibold text-black"
+              className="inline-flex h-11 items-center rounded-xl bg-[#17d5ff] px-4 text-[0.9375rem] font-semibold text-black"
             >
               Collega Vimeo
             </a>
@@ -265,7 +265,7 @@ export function VimeoPanel({
       {list.state === "on" && videos.length > 0 && (
         <>
           {!anyDownloadable && (
-            <p className="px-1 text-[13px] leading-snug text-muted">
+            <p className="px-1 text-[0.8125rem] leading-snug text-muted">
               Il tuo piano Vimeo non permette di scaricare i video: puoi aggiungerli come riferimento.
             </p>
           )}
@@ -285,7 +285,7 @@ export function VimeoPanel({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={v.thumb} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                     )}
-                    <span className="absolute right-1.5 bottom-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
+                    <span className="absolute right-1.5 bottom-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums">
                       {formatTime(v.duration)}
                     </span>
                     {on && (
@@ -295,8 +295,8 @@ export function VimeoPanel({
                     )}
                   </span>
                   <span className="flex flex-col gap-0.5 px-2.5 py-2">
-                    <span className="line-clamp-2 text-[13px] leading-snug font-semibold">{v.name}</span>
-                    <span className="text-[11px] text-faint">
+                    <span className="line-clamp-2 text-[0.8125rem] leading-snug font-semibold">{v.name}</span>
+                    <span className="text-[0.6875rem] text-faint">
                       {v.downloadable ? "Clip o riferimento" : "Solo riferimento"}
                     </span>
                   </span>
@@ -306,7 +306,7 @@ export function VimeoPanel({
           </div>
           {list.more && <Button onClick={() => void load(list.page + 1)}>Mostra altri video</Button>}
           {note && (
-            <p role="status" className="px-1 text-[13px] text-[#8de0a8]">
+            <p role="status" className="px-1 text-[0.8125rem] text-[#8de0a8]">
               {note}
             </p>
           )}

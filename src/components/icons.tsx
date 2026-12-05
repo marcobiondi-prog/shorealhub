@@ -3,11 +3,13 @@ import type { SVGProps } from "react";
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
 function make(d: string, opts: { fill?: boolean } = {}) {
-  return function Icon({ size = 20, ...rest }: IconProps) {
+  // In rem: le icone crescono insieme al testo sugli schermi 2K e 4K.
+  return function Icon({ size = 20, style, ...rest }: IconProps) {
     return (
       <svg
         width={size}
         height={size}
+        style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, ...style }}
         viewBox="0 0 24 24"
         fill={opts.fill ? "currentColor" : "none"}
         stroke={opts.fill ? "none" : "currentColor"}

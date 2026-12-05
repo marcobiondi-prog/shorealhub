@@ -35,7 +35,7 @@ export function SwipeToDelete({
             setX(0);
             onDelete();
           }}
-          className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 rounded-xl bg-accent-strong text-[14px] font-semibold text-white"
+          className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 rounded-xl bg-accent-strong text-[0.875rem] font-semibold text-white"
           style={{ width: Math.max(OPEN, -x) }}
         >
           <IconTrash size={18} />
