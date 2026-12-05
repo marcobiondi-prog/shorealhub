@@ -13,7 +13,6 @@ import {
 } from "@/lib/google/drive";
 import { filesToMove, moveFilesToDrive, type MoveProgress } from "@/lib/supabase/clips";
 import { DriveAccountSheet } from "./drive-account-sheet";
-import { isInstalledAndroid, onReturn } from "@/lib/open-in-chrome";
 import type { Me } from "@/lib/me";
 import { formatBytes, refreshStorage, useStorageUsage } from "@/lib/storage-usage";
 
@@ -62,10 +61,11 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
       setNotice(NOTICES[result] ?? NOTICES.errore);
       void recheckDrive();
     });
-    const stopReturn = onReturn(() => void recheckDrive());
+    const onFocus = () => void recheckDrive();
+    window.addEventListener("focus", onFocus);
     return () => {
       stop();
-      stopReturn();
+      window.removeEventListener("focus", onFocus);
     };
   }, [waiting]);
 
@@ -266,11 +266,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
           onOpened={() => {
             setChoosing(false);
             setWaiting(true);
-            setNotice({
-              text: isInstalledAndroid()
-                ? "Completa il collegamento in Chrome, poi torna qui: Reelhub si aggiorna da solo."
-                : "Completa il collegamento nella finestra di Google: poi torna qui.",
-            });
+            setNotice({ text: "Completa il collegamento nella finestra di Google: poi torna qui." });
           }}
         />
       )}

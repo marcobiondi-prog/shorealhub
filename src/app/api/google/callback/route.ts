@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const next = savedNext?.startsWith("/") && !savedNext.startsWith("//") ? savedNext : "/profilo";
   const back = (msg: string) => {
     const target = `${origin}${next}?drive=${encodeURIComponent(msg)}`;
-    const res = popup === "1" || popup === "2" ? windowDone(msg, target, popup === "2") : NextResponse.redirect(target);
+    const res = popup === "1" ? windowDone(msg, target) : NextResponse.redirect(target);
     res.cookies.set(STATE_COOKIE, "", cookieOptions(0));
     return res;
   };
@@ -57,17 +57,12 @@ const DONE_TEXT: Record<string, string> = {
 };
 
 /** Fine nella finestra separata: avvisa l'app (stessa origine) e prova a chiudersi. */
-function windowDone(msg: string, target: string, inChrome: boolean) {
+function windowDone(msg: string, target: string) {
   const text = DONE_TEXT[msg] ?? DONE_TEXT.errore;
-  // In Chrome (aperto dall'app installata) la scheda non si chiude da sola: si torna all'app.
-  const hint = inChrome
-    ? "Torna all'app Reelhub: si aggiorna da sola. Puoi chiudere questa scheda."
-    : "Puoi chiudere questa finestra e tornare a Reelhub.";
-  const link = inChrome ? "Continua qui nel browser" : "Torna a Reelhub";
   const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reelhub</title><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#1e1f24;color:#e9ecf2;font:16px system-ui,sans-serif;text-align:center}
 a{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:10px;background:#3b6fe0;color:#fff;text-decoration:none;font-weight:600}p{color:#a9b0bd;font-size:14px}</style></head>
-<body><main><h1 style="font-size:20px">${text}</h1><p>${hint}</p><a href="${target}">${link}</a></main>
+<body><main><h1 style="font-size:20px">${text}</h1><p>Puoi chiudere questa finestra e tornare a Reelhub.</p><a href="${target}">Torna a Reelhub</a></main>
 <script>(function(){var m={type:"reelhub-drive",result:${JSON.stringify(msg)}};
 try{new BroadcastChannel("reelhub-drive").postMessage(m)}catch(e){}
 try{window.opener&&window.opener.postMessage(m,location.origin)}catch(e){}
