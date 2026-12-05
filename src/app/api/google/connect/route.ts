@@ -8,7 +8,11 @@ import {
   STATE_COOKIE,
 } from "@/lib/google/server";
 
-/** Avvia il collegamento: porta alla pagina di consenso di Google. */
+/**
+ * Avvia il collegamento: porta alla pagina di consenso di Google.
+ * `account`: email scelta nel cassetto dell'app (Google salta la scelta dell'account);
+ * `altro=1`: l'utente vuole un altro account, Google mostra la sua lista.
+ */
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const rawNext = searchParams.get("next") ?? "/profilo";
@@ -22,13 +26,17 @@ export async function GET(request: NextRequest) {
 
   const state = crypto.randomUUID();
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  const account = searchParams.get("account") ?? "";
+  const hint = /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(account) ? account : null;
+  const other = searchParams.get("altro") === "1";
   url.search = new URLSearchParams({
     client_id: config.id,
     redirect_uri: `${origin}/api/google/callback`,
     response_type: "code",
     scope: DRIVE_SCOPE,
     access_type: "offline",
-    prompt: "consent",
+    prompt: other ? "select_account consent" : "consent",
+    ...(hint && !other ? { login_hint: hint } : {}),
     include_granted_scopes: "true",
     state,
   }).toString();
