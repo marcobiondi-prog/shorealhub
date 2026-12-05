@@ -25,6 +25,13 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
   const [joined, setJoined] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deafened, setDeafened] = useState(false);
+  const [since, setSince] = useState<number | null>(null);
+  /** Chi sta parlando adesso (in base al volume del suo audio). */
+  const [speaking, setSpeaking] = useState<Record<string, boolean>>({});
+  const ctx = useRef<AudioContext | null>(null);
+  const analysers = useRef(new Map<string, AnalyserNode>());
+  const deafRef = useRef(false);
 
   const channels = useRef(new Map<string, RealtimeChannel>());
   const peers = useRef(new Map<string, RTCPeerConnection>());
@@ -33,7 +40,41 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
   const joinedRef = useRef<string | null>(null);
   const roomsKey = rooms.join("|");
 
+  const watchLevel = useCallback((id: string, stream: MediaStream) => {
+    try {
+      ctx.current ??= new AudioContext();
+      const an = ctx.current.createAnalyser();
+      an.fftSize = 512;
+      ctx.current.createMediaStreamSource(stream).connect(an);
+      analysers.current.set(id, an);
+    } catch {
+      // Senza Web Audio non si mostra chi parla, l'audio funziona comunque.
+    }
+  }, []);
+
+  // Legge il volume di ognuno qualche volta al secondo.
+  useEffect(() => {
+    if (!joined) return;
+    const buf = new Uint8Array(512);
+    const t = setInterval(() => {
+      const next: Record<string, boolean> = {};
+      for (const [id, an] of analysers.current) {
+        an.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += (v - 128) * (v - 128);
+        next[id] = Math.sqrt(sum / buf.length) > 6;
+      }
+      setSpeaking((prev) => {
+        const same =
+          Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k] === next[k]);
+        return same ? prev : next;
+      });
+    }, 150);
+    return () => clearInterval(t);
+  }, [joined]);
+
   const closePeer = useCallback((id: string) => {
+    analysers.current.delete(id);
     peers.current.get(id)?.close();
     peers.current.delete(id);
     const a = audios.current.get(id);
@@ -63,10 +104,12 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
         if (!a) {
           a = new Audio();
           a.autoplay = true;
+          a.muted = deafRef.current;
           audios.current.set(other, a);
         }
         a.srcObject = e.streams[0];
         void a.play().catch(() => {});
+        if (!analysers.current.has(other)) watchLevel(other, e.streams[0]);
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "failed") closePeer(other);
@@ -74,7 +117,7 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
       peers.current.set(other, pc);
       return pc;
     },
-    [me, send, closePeer],
+    [me, send, closePeer, watchLevel],
   );
 
   // Ogni stanza è un canale Realtime che osserviamo sempre, per mostrare chi c'è.
@@ -140,8 +183,11 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
     for (const id of [...peers.current.keys()]) closePeer(id);
     local.current?.getTracks().forEach((t) => t.stop());
     local.current = null;
+    if (me) analysers.current.delete(me.id);
+    setSince(null);
+    setSpeaking({});
     if (room) await channels.current.get(room)?.untrack();
-  }, [closePeer]);
+  }, [closePeer, me]);
 
   const join = useCallback(
     async (room: string) => {
@@ -157,12 +203,23 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
         return;
       }
       setMuted(false);
+      watchLevel(me.id, local.current);
+      void ctx.current?.resume();
       joinedRef.current = room;
       setJoined(room);
+      setSince(Date.now());
       await channels.current.get(room)?.track({ name: me.name, muted: false });
     },
-    [me, leave],
+    [me, leave, watchLevel],
   );
+
+  /** Altoparlante: spegne o riaccende l'audio degli altri. */
+  const toggleDeafen = useCallback(() => {
+    const next = !deafRef.current;
+    deafRef.current = next;
+    setDeafened(next);
+    for (const a of audios.current.values()) a.muted = next;
+  }, []);
 
   const toggleMute = useCallback(async () => {
     const next = !muted;
@@ -180,5 +237,5 @@ export function useVoiceRooms(rooms: string[], me: { id: string; name: string } 
     [leave],
   );
 
-  return { members, joined, muted, error, join, leave, toggleMute };
+  return { members, joined, muted, deafened, since, speaking, error, join, leave, toggleMute, toggleDeafen };
 }

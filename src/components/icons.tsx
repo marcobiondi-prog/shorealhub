@@ -43,6 +43,9 @@ export const IconCheck = make("M5 12l5 5 9-10");
 export const IconPlay = make("M6 4l14 8-14 8z", { fill: true });
 export const IconPause = make("M6 5h4v14H6z M14 5h4v14h-4z", { fill: true });
 export const IconMic = make("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3");
+export const IconMicOff = make(
+  "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-.4 1.5 M9 9v2a3 3 0 0 0 4.6 2.5 M5 11a7 7 0 0 0 11.5 5.4 M19 11a7 7 0 0 1-.6 2.8 M12 18v3 M3 3l18 18",
+);
 export const IconSend = make("M4 12l16-8-6 16-2.5-6.5z M13.5 9.5l-2 2");
 export const IconPlus = make("M12 5v14 M5 12h14");
 export const IconMinus = make("M5 12h14");
@@ -55,6 +58,8 @@ export const IconArrowRight = make("M9 18l6-6-6-6");
 export const IconHistory = make("M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l3 2");
 export const IconTrash = make("M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13");
 export const IconVolume = make("M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6");
+export const IconVolumeOff = make("M4 9h4l5-4v14l-5-4H4z M16.5 9.5l5 5 M21.5 9.5l-5 5");
+export const IconHangup = make("M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.3-1.4v-2.4a10 10 0 0 0-5 0v2.4l-3.3 1.4z");
 export const IconExpand = make("M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5");
 export const IconCursor = make("M4 3l16 8-7 2-3 7z");
 export const IconNote = make("M4 4h16v10l-6 6H4z M14 20v-6h6");

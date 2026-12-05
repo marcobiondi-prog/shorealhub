@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconArrowLeft, IconClose, IconFilm, IconPlay, IconSearch, IconTrash } from "@/components/icons";
 import { PlanNotice } from "@/components/plan-notice";
-import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
+import { Avatar, useMe } from "@/lib/me";
 import { limitsOf } from "@/lib/plans";
 import { formatTime } from "@/lib/reel-store";
 import {
@@ -31,7 +31,8 @@ import {
   showcaseUrl,
 } from "@/lib/supabase/community";
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
-import { useVoiceRooms } from "@/lib/voice";
+import { VoiceRoomBar } from "@/components/voice-room";
+import { VOICE_ROOMS, useVoiceSession } from "@/lib/voice-session";
 import { VOICE_BUCKET, VOICE_PLACEHOLDER, VoiceMessage, voiceExtension, type Recording } from "./voice-message";
 import { AttachmentView, PendingAttachment, type Pending } from "./attachments";
 import { ComposerExtras } from "./composer-extras";
@@ -39,10 +40,6 @@ import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { SwipeToDelete } from "./swipe-to-delete";
 import { VoiceComposer } from "./voice-composer";
 
-const VOICE_ROOMS = [
-  { id: "review-live", name: "Review live" },
-  { id: "lounge", name: "Lounge" },
-];
 const LAST_READ_KEY = "reelhub.lastRead.v1";
 const PAGE = 100;
 
@@ -94,10 +91,19 @@ export function LiveChat() {
   // Il canale che si sta davvero leggendo (sul telefono, nessuno finché si guarda la lista).
   const activeId = chosen || wide ? channelId : null;
   const channel = channels.find((c) => c.id === channelId) ?? channels[0];
-  const voice = useVoiceRooms(
-    VOICE_ROOMS.map((r) => r.id),
-    me,
-  );
+  const voice = useVoiceSession();
+  const room = voice.room;
+  const roomBar = room ? (
+    <VoiceRoomBar
+      name={room.name}
+      count={voice.people.length}
+      muted={voice.muted}
+      anyoneTalking={voice.people.some((p) => !p.muted && voice.speaking[p.id])}
+      onOpen={voice.show}
+      onMute={voice.toggleMute}
+      onLeave={voice.leave}
+    />
+  ) : null;
 
   const setChannel = (id: string) => {
     setSearch(null);
@@ -519,15 +525,15 @@ export function LiveChat() {
           </h2>
           <div className="flex gap-2 px-2">
             {VOICE_ROOMS.map((v) => {
-              const people = voice.members[v.id] ?? [];
-              const here = voice.joined === v.id;
+              const people = voice.membersOf(v.id);
+              const here = room?.id === v.id;
               return (
                 <button
                   key={v.id}
                   type="button"
                   aria-pressed={here}
-                  onClick={() => (here ? voice.leave() : voice.join(v.id))}
-                  title={here ? "Esci dalla stanza" : "Entra nella stanza"}
+                  onClick={() => voice.open(v.id)}
+                  title={here ? "Apri la stanza" : "Entra nella stanza"}
                   className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
                     here ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
                   }`}
@@ -542,7 +548,7 @@ export function LiveChat() {
                   <span className="flex min-h-6 items-center">
                     {people.slice(0, 2).map((p, k) => (
                       <span key={p.id} className={`rounded-full border-2 border-card ${k ? "-ml-1.5" : ""}`}>
-                        <Avatar name={p.name} initials={initialsOf(p.name)} color={colorOf(p.id)} size={22} />
+                        <Avatar name={p.name} initials={p.initials} color={p.color} size={22} />
                       </span>
                     ))}
                     <span className={`text-[12px] whitespace-nowrap text-faint ${people.length ? "ml-1.5" : ""}`}>
@@ -553,35 +559,7 @@ export function LiveChat() {
               );
             })}
           </div>
-          {voice.joined && (
-            <div className="mx-2 mt-2 flex flex-col gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
-              <ul className="flex flex-col gap-1 text-[13px]">
-                {(voice.members[voice.joined] ?? []).map((p) => (
-                  <li key={p.id} className="flex items-center gap-2">
-                    <span className={`size-1.5 rounded-full ${p.muted ? "bg-faint" : "bg-success"}`} />
-                    <span className="truncate">{p.id === me?.id ? `${p.name} (tu)` : p.name}</span>
-                    {p.muted && <span className="text-faint">· muto</span>}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void voice.toggleMute()}
-                  className="min-h-8 flex-1 rounded-lg border border-line-strong px-2.5 text-[12px]"
-                >
-                  {voice.muted ? "Riattiva microfono" : "Silenzia"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void voice.leave()}
-                  className="min-h-8 flex-1 rounded-lg border border-danger/50 px-2.5 text-[12px] text-danger"
-                >
-                  Esci
-                </button>
-              </div>
-            </div>
-          )}
+          {roomBar && <div className="mx-2 mt-2 overflow-hidden rounded-xl">{roomBar}</div>}
           {voice.error && <p className="px-2 pt-2 text-[12px] text-danger">{voice.error}</p>}
 
           <h2 className="px-2 pt-5 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
@@ -693,6 +671,7 @@ export function LiveChat() {
             </label>
           )}
         </header>
+        {roomBar && <div className="md:hidden">{roomBar}</div>}
 
         <div
           ref={list}

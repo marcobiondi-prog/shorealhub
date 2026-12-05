@@ -8,6 +8,8 @@ import { LocalAttachmentView, PendingAttachment, type Pending } from "./attachme
 import { ComposerExtras } from "./composer-extras";
 import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { VoiceComposer } from "./voice-composer";
+import { VoiceRoomBar } from "@/components/voice-room";
+import { DEMO_ROOM_PEOPLE, useVoiceSession } from "@/lib/voice-session";
 import { channels, currentUser, initialMessages, voiceRooms, type Message } from "@/lib/data";
 
 const previews: Record<string, { who: string; text: string; time: string }> = {
@@ -16,19 +18,6 @@ const previews: Record<string, { who: string; text: string; time: string }> = {
   "modellazione-3d": { who: "Luca M.", text: "Qualcuno ha provato il nuovo denoiser?", time: "ieri" },
   "motion-design": { who: "Chiara", text: "Ecco il pack di transizioni che dicevo", time: "ieri" },
   "opportunità-lavoro": { who: "Agenzia Fluo", text: "Cerchiamo un editor freelance per 3 settimane", time: "lun" },
-};
-const roomPeople: Record<string, [string, string][]> = {
-  "review-live": [
-    ["ML", "#9c5468"],
-    ["AB", "#3e7f6a"],
-    ["LM", "#8c7448"],
-  ],
-  lounge: [
-    ["CM", "#b5543f"],
-    ["PM", "#2f6b45"],
-    ["GR", "#5c6478"],
-    ["SB", "#3e6f8a"],
-  ],
 };
 const online: [string, string, string][] = [
   ["Marco Leone", "ML", "#9c5468"],
@@ -90,6 +79,19 @@ export function DemoChat() {
     });
   };
   const [draft, setDraft] = useState("");
+  const voice = useVoiceSession();
+  const room = voice.room;
+  const roomBar = room ? (
+    <VoiceRoomBar
+      name={room.name}
+      count={voice.people.length}
+      muted={voice.muted}
+      anyoneTalking
+      onOpen={voice.show}
+      onMute={voice.toggleMute}
+      onLeave={voice.leave}
+    />
+  ) : null;
   const [query, setQuery] = useState("");
 
   const channel = channels.find((c) => c.id === channelId)!;
@@ -144,14 +146,18 @@ export function DemoChat() {
               <button
                 key={v.id}
                 type="button"
-                className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-card p-3 text-left hover:border-accent/40"
+                aria-pressed={room?.id === v.id}
+                onClick={() => voice.open(v.id)}
+                className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
+                  room?.id === v.id ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
+                }`}
               >
                 <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                   <span className="size-2 rounded-full bg-success" aria-hidden="true" />
                   <span className="truncate">{v.name}</span>
                 </span>
                 <span className="flex items-center">
-                  {(roomPeople[v.id] ?? []).slice(0, 2).map(([i, c], k) => (
+                  {(DEMO_ROOM_PEOPLE[v.id] ?? []).slice(0, 2).map(([i, c], k) => (
                     <span
                       key={i}
                       className={`flex size-6 items-center justify-center rounded-full border-2 border-card text-[9px] font-bold ${k ? "-ml-1.5" : ""}`}
@@ -160,11 +166,14 @@ export function DemoChat() {
                       {i}
                     </span>
                   ))}
-                  <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">{v.people} dentro</span>
+                  <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">
+                    {room?.id === v.id ? "Sei dentro" : `${v.people} dentro`}
+                  </span>
                 </span>
               </button>
             ))}
           </div>
+          {roomBar && <div className="mx-2 mb-3 overflow-hidden rounded-xl">{roomBar}</div>}
 
           <h2 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
           {shown.map((c) => {
@@ -246,6 +255,7 @@ export function DemoChat() {
             <IconSearch size={18} />
           </button>
         </header>
+        {roomBar && <div className="md:hidden">{roomBar}</div>}
 
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3" aria-live="polite">
           <div className="flex-1" />
