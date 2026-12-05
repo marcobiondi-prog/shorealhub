@@ -69,3 +69,7 @@ export const IconPalette = make(
 );
 export const IconTransition = make("M3 5h7v14H3z M14 5h7v14h-7z M9 12h6 M13 10l2 2-2 2");
 export const IconCopy = make("M8 8h12v12H8z M16 8V4H4v12h4");
+export const IconFilters = make(
+  "M9 8.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M15 8.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M12 3.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+);
+export const IconMagic = make("M4 20L14 10 M14 10l2-2 M17 3v3 M15.5 4.5h3 M20 8v2 M19 9h2 M10 4v2 M9 5h2");

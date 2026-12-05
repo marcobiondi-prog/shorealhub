@@ -15,6 +15,8 @@ export type TimelineEntry = {
   speed?: number;
   volume?: number;
   color?: { brightness: number; contrast: number; saturation: number };
+  look?: string;
+  anim?: { in: string; out: string; combo: string; dur: number };
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

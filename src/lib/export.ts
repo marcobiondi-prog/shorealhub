@@ -23,6 +23,7 @@ import {
   WebMOutputFormat,
 } from "mediabunny";
 import { overlaps, transitionFrame, type Transition } from "./transitions";
+import { animFrame, IDENTITY, type Anim, type Frame } from "./effects";
 import { drawTitles, type Titles } from "./titles";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
@@ -74,8 +75,16 @@ export type ExportResult = {
   height: number;
 };
 
-/** Un segmento da esportare: file sorgente, attacco e stacco (secondi), velocità, volume 0-1 e filtro colore CSS. */
-export type ExportClip = { url: string; in: number; out: number; speed: number; volume: number; filter: string };
+/** Un segmento da esportare: file sorgente, attacco e stacco (secondi), velocità, volume 0-1, filtro CSS e animazioni. */
+export type ExportClip = {
+  url: string;
+  in: number;
+  out: number;
+  speed: number;
+  volume: number;
+  filter: string;
+  anim?: Anim;
+};
 
 export async function renderReel(opts: {
   clips: ExportClip[];
@@ -124,6 +133,7 @@ export async function renderReel(opts: {
           speed: seg.speed,
           volume: seg.volume,
           filter: seg.filter,
+          anim: seg.anim,
           frames: Math.max(1, Math.round(((to - from) / seg.speed) * FPS)),
         };
       }),
@@ -256,14 +266,29 @@ export async function renderReel(opts: {
       if (!done && value) r.last = value.canvas;
       return r.last;
     };
-    const draw = (img: CanvasImageSource | null, color: string, x = 0, alpha = 1, blur = 0) => {
+    /** Animazione della clip `k` al fotogramma `n` del reel. */
+    const frameOf = (k: number, n: number): Frame =>
+      animFrame(clips[k].anim, (n - offsets[k]) / FPS, clips[k].frames / FPS);
+    const draw = (img: CanvasImageSource | null, color: string, x = 0, alpha = 1, blur = 0, f: Frame = IDENTITY) => {
       if (!img) return;
       ctx.save();
-      ctx.globalAlpha = alpha;
-      const filter = [color, blur ? `blur(${blur}px)` : ""].filter(Boolean).join(" ");
+      ctx.globalAlpha = alpha * f.opacity;
+      const totalBlur = Math.max(blur, f.blur * width);
+      const filter = [color, totalBlur ? `blur(${totalBlur}px)` : ""].filter(Boolean).join(" ");
       if (filter) ctx.filter = filter;
-      ctx.drawImage(img, x * width, 0, width, height);
+      // Come nell'anteprima: spostamento, poi scala e rotazione attorno al centro.
+      ctx.translate(width / 2 + (x + f.x) * width, height / 2 + f.y * height);
+      ctx.scale(f.scale, f.scale);
+      ctx.rotate((f.rotate * Math.PI) / 180);
+      ctx.drawImage(img, -width / 2, -height / 2, width, height);
       ctx.restore();
+      if (f.flash > 0) {
+        ctx.save();
+        ctx.globalAlpha = f.flash * alpha;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      }
     };
 
     for (let n = 0; n < totalFrames; n++) {
@@ -272,7 +297,7 @@ export async function renderReel(opts: {
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, width, height);
       if (active.length === 1) {
-        draw(await nextFrame(active[0]), clips[active[0]].filter);
+        draw(await nextFrame(active[0]), clips[active[0]].filter, 0, 1, 0, frameOf(active[0], n));
       } else if (active.length >= 2) {
         const [a, b] = active;
         const p = (n - offsets[b] + 0.5) / overlapFrames[a];
@@ -280,8 +305,8 @@ export async function renderReel(opts: {
         const blur = f.blur * width;
         const imgA = await nextFrame(a);
         const imgB = await nextFrame(b);
-        draw(imgA, clips[a].filter, f.outX, 1, blur);
-        draw(imgB, clips[b].filter, f.inX, f.inOpacity, blur);
+        draw(imgA, clips[a].filter, f.outX, 1, blur, frameOf(a, n));
+        draw(imgB, clips[b].filter, f.inX, f.inOpacity, blur, frameOf(b, n));
       }
       // Le clip finite liberano il decoder.
       for (const [k, r] of readers) {
