@@ -128,7 +128,7 @@ export function GoogleRows({
                 onNote({
                   ok: false,
                   reconnect: true,
-                  text: "Per Google Foto serve un permesso in più: ricollega l'account Google una volta.",
+                  text: "Per Google Foto serve un permesso in più: Google mostrerà un avviso perché l'app non è ancora verificata. Tocca Avanzate e poi Apri.",
                 });
                 return [];
               }

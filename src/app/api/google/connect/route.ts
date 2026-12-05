@@ -35,7 +35,8 @@ export async function GET(request: NextRequest) {
     client_id: config.id,
     redirect_uri: `${origin}/api/google/callback`,
     response_type: "code",
-    scope: `${DRIVE_SCOPE} ${PHOTOS_SCOPE}`,
+    // Google Foto è un permesso "sensibile": si chiede solo quando serve (`foto=1`), così Drive non mostra avvisi.
+    scope: searchParams.get("foto") === "1" ? `${DRIVE_SCOPE} ${PHOTOS_SCOPE}` : DRIVE_SCOPE,
     access_type: "offline",
     prompt: other ? "select_account consent" : "consent",
     ...(hint && !other ? { login_hint: hint } : {}),
