@@ -292,7 +292,7 @@ export function VoiceDock() {
   const path = usePathname();
   if (!v.room || path.startsWith("/discussioni")) return null;
   return (
-    <div className="sticky top-14 z-20 glass md:top-0">
+    <div className="sticky top-14 z-20 bg-canvas md:top-0">
       <VoiceRoomBar
         name={v.room.name}
         count={v.people.length}

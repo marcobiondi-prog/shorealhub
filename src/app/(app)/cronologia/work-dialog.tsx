@@ -32,7 +32,7 @@ export function WorkDialog({
   const valid = (draft.title.trim() || draft.client.trim()) && ids.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center scrim md:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onClose}>
       <form
         role="dialog"
         aria-modal
@@ -48,7 +48,7 @@ export function WorkDialog({
             setBusy(false);
           }
         }}
-        className="flex max-h-[88vh] w-full max-w-xl flex-col gap-3.5 overflow-y-auto rounded-t-2xl border border-line-strong glass-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
+        className="flex max-h-[88vh] w-full max-w-xl flex-col gap-3.5 overflow-y-auto rounded-t-2xl border border-line-strong bg-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[16px] font-semibold">{work ? "Modifica lavoro" : "Nuovo lavoro"}</h2>

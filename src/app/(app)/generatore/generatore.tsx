@@ -418,7 +418,7 @@ export function Generatore() {
       </div>
 
       {/* Barra fissa in fondo sul telefono: riepilogo e "Genera reel". */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line glass px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         <p className="text-[13px] leading-snug text-ink-soft">
           <strong className="text-white">
             {selected.length} di {allClips.length}
