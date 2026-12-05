@@ -124,7 +124,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
   const ratio = quota?.limit ? Math.min(1, quota.usage / quota.limit) : 0;
 
   return (
-    <Card className="flex max-w-2xl flex-col gap-4 p-6 max-md:p-4">
+    <Card className="flex max-w-2xl lg:max-w-none flex-col gap-4 p-6 max-md:p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="font-semibold">Archivio dei file</span>

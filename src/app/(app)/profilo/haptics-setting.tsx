@@ -28,7 +28,7 @@ export function HapticsSetting() {
     listeners.forEach((f) => f());
   };
   return (
-    <Card className="flex max-w-2xl items-center justify-between gap-4 p-6 max-md:p-4">
+    <Card className="flex max-w-2xl lg:max-w-none items-center justify-between gap-4 p-6 max-md:p-4">
       <div className="flex flex-col gap-1">
         <span className="font-semibold">Vibrazioni</span>
         <span className="text-sm text-muted">
