@@ -18,7 +18,7 @@ import { AudioLayersPlayer } from "@/components/audio-layers-player";
 import { duckAt } from "@/lib/audio-layers";
 import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
 import { freeRotation } from "@/lib/pwa";
-import { newSeed, useAiEnabled, usePace } from "@/lib/pace";
+import { newSeed, useAiEnabled, useCaptions, usePace } from "@/lib/pace";
 
 export function Player() {
   const {
@@ -42,6 +42,7 @@ export function Player() {
   } = useReel();
   const [pace] = usePace();
   const [ai] = useAiEnabled();
+  const [captions] = useCaptions();
   const [format, setFormat] = useReelFormat(projectId);
   const ratio = formatInfo(format).ratio;
   /** Schermo intero nel formato del reel: l'unica fase in cui il telefono può ruotare. */
@@ -377,7 +378,9 @@ export function Player() {
           onClick={() => {
             setPlaying(false);
             goTo(0);
-            void generate({ seed: newSeed(), pace, ai }).then(() => saveToHistory("generato"));
+            void generate({ seed: newSeed(), pace, ai, captions: captions === "off" ? null : captions }).then(() =>
+              saveToHistory("generato"),
+            );
           }}
         >
           <IconSparkle size={16} /> {generating ? "Rigenerazione…" : "Rigenera"}

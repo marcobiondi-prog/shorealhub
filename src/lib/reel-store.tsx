@@ -61,6 +61,7 @@ import { autoReel, type Pace } from "./autoreel";
 import { musicBeats } from "./beats";
 import { currentStorage, formatBytes, refreshStorage, setStorageUsage, STORAGE_QUOTA } from "./storage-usage";
 import { NO_ANIM } from "./effects";
+import { isAutoText, lowerThirds, type CaptionLang } from "./lower-thirds";
 import { aiColumns, analyzeImage, categoryBonus, demoAi, loadVision, parseAi, AI_MODEL_MB } from "./vision-ai";
 import { isPhoto } from "./photo-video";
 import { curveFromUrl, demoCurve, parseCurve } from "./moments";
@@ -139,7 +140,7 @@ type ReelContext = ReelState & {
    * Genera lo showreel automatico: analizza i momenti migliori delle clip che non li hanno ancora, i battiti
    * della musica, poi monta. In modalità live si risolve quando la versione è salvata.
    */
-  generate: (opts?: { seed?: number; pace?: Pace; ai?: boolean }) => Promise<void>;
+  generate: (opts?: { seed?: number; pace?: Pace; ai?: boolean; captions?: CaptionLang | null }) => Promise<void>;
   /** Avanzamento della generazione in corso. */
   generating: { label: string; ratio: number } | null;
   removeFromReel: (id: string) => void;
@@ -868,9 +869,13 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             beats = await musicBeats(musicUrl);
           }
           setGenerating({ label: "Montaggio", ratio: 1 });
-          await apply(autoReel(pool, preset, state.length, { beats, seed: opts.seed, pace: opts.pace, bonus }), {
-            immediate: true,
-          });
+          const built = autoReel(pool, preset, state.length, { beats, seed: opts.seed, pace: opts.pace, bonus });
+          // Sottopancia: quelli della generazione precedente si sostituiscono, i testi scritti a mano restano.
+          const kept = stateRef.current.texts.filter((l) => !isAutoText(l));
+          const captions = opts.captions
+            ? lowerThirds(built.segments, built.transitions, new Map(pool.map((c) => [c.id, c])), opts.captions)
+            : [];
+          await apply({ ...built, texts: [...kept, ...captions] }, { immediate: true });
         } finally {
           setGenerating(null);
         }

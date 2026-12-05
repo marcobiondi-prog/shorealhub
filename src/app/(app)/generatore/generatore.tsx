@@ -9,7 +9,7 @@ import { StorageMeter } from "@/components/storage-meter";
 import { thumb, weights } from "@/lib/data";
 import { PRESETS, presetById, presetScore } from "@/lib/presets";
 import { autoReel, PACES, type Pace } from "@/lib/autoreel";
-import { newSeed, useAiEnabled, usePace } from "@/lib/pace";
+import { newSeed, useAiEnabled, useCaptions, usePace, type Captions } from "@/lib/pace";
 import { AI_MODEL_MB } from "@/lib/vision-ai";
 import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
@@ -48,6 +48,7 @@ export function Generatore() {
   const [filter, setFilter] = useState<Filter>("tutte");
   const [pace, setPace] = usePace();
   const [ai, setAi] = useAiEnabled();
+  const [captions, setCaptions] = useCaptions();
   /** Carosello del telefono: clip in vista. */
   const strip = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -68,7 +69,7 @@ export function Generatore() {
     return filter === "tutte" || (filter === "selezionate" ? isSel : !isSel);
   });
   const startGenerate = async () => {
-    await generate({ seed: newSeed(), pace, ai });
+    await generate({ seed: newSeed(), pace, ai, captions: captions === "off" ? null : captions });
     void saveToHistory("generato");
     router.push("/player");
   };
@@ -376,6 +377,23 @@ export function Generatore() {
                 className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform ${ai ? "translate-x-5" : ""}`}
               />
             </button>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <span className="text-[13px] text-ink-soft">Sottopancia automatici</span>
+            <Segmented<Captions>
+              label="Sottopancia automatici"
+              value={captions}
+              onChange={setCaptions}
+              options={[
+                { value: "off", label: "No" },
+                { value: "it", label: "Italiano" },
+                { value: "en", label: "English" },
+              ]}
+            />
+            <span className="text-xs text-faint">
+              Alla prima comparsa di ogni lavoro: titolo, cliente e tipo dai Lavori della Cronologia, altrimenti il nome
+              della clip. Si modificano nell&apos;Editor come gli altri testi.
+            </span>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>

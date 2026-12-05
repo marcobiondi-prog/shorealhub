@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { Pace } from "./autoreel";
+import type { CaptionLang } from "./lower-thirds";
 
 const KEY = "reelhub.pace";
 const listeners = new Set<() => void>();
@@ -48,4 +49,28 @@ export function useAiEnabled() {
     aiListeners.forEach((l) => l());
   };
   return [on, setOn] as const;
+}
+
+const CAP_KEY = "reelhub.captions";
+const capListeners = new Set<() => void>();
+/** Sottopancia automatici: "off", oppure la lingua. */
+export type Captions = "off" | CaptionLang;
+
+export function useCaptions() {
+  const value = useSyncExternalStore(
+    (l) => {
+      capListeners.add(l);
+      return () => capListeners.delete(l);
+    },
+    (): Captions => {
+      const v = localStorage.getItem(CAP_KEY);
+      return v === "it" || v === "en" ? v : "off";
+    },
+    (): Captions => "off",
+  );
+  const set = (v: Captions) => {
+    localStorage.setItem(CAP_KEY, v);
+    capListeners.forEach((l) => l());
+  };
+  return [value, set] as const;
 }
