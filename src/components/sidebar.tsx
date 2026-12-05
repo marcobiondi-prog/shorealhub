@@ -200,12 +200,15 @@ export function MobileNav() {
   /** Animazioni di chiusura: del pannello intero e del sottomenu. */
   const [closing, setClosing] = useState(false);
   const [subClosing, setSubClosing] = useState(false);
+  /** Chiusura in corso: prima rientra il sottomenu, poi il menu. */
+  const [exiting, setExiting] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  const closeRef = useRef(() => {});
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
   // Cambiando pagina il menu si chiude.
-  if (open && openedAt !== pathname && !closing) setClosing(true);
+  if (open && openedAt !== pathname && !closing && !exiting) setClosing(true);
 
   // Fine dell'animazione di chiusura: il pannello si toglie.
   useEffect(() => {
@@ -213,6 +216,8 @@ export function MobileNav() {
     const t = window.setTimeout(() => {
       setOpen(false);
       setClosing(false);
+      setExiting(false);
+      setSubClosing(false);
     }, 220);
     return () => window.clearTimeout(t);
   }, [closing]);
@@ -224,7 +229,7 @@ export function MobileNav() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const btn = opener.current;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setClosing(true);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
@@ -245,7 +250,16 @@ export function MobileNav() {
   const current = navItems.find((i) => isActive(i.href));
   const sectionOf = (id: string) => sections.find((x) => x.id === id);
   const active = section ? sectionOf(section) : undefined;
-  const close = () => setClosing(true);
+  /** Chiude il menu: se è aperto un sottomenu, rientra prima lui e poi il menu. */
+  const close = () => {
+    if (closing || exiting) return;
+    setExiting(true);
+    window.clearTimeout(timer.current);
+    if (section) {
+      setSubClosing(true);
+      timer.current = window.setTimeout(() => setClosing(true), 200);
+    } else setClosing(true);
+  };
 
   const openSection = (x: Section) => {
     // Una sezione con una sola voce (Panoramica) porta direttamente alla pagina.
@@ -254,6 +268,10 @@ export function MobileNav() {
     setSubClosing(false);
     setSection(x.id);
   };
+
+  useEffect(() => {
+    closeRef.current = close;
+  });
 
   /** Chiude il sottomenu (torna all'elenco delle sezioni) con l'animazione di uscita. */
   const closeSection = () => {
@@ -300,6 +318,7 @@ export function MobileNav() {
             setSection(null);
             setSubClosing(false);
             setClosing(false);
+            setExiting(false);
             setOpen(true);
           }}
           aria-label="Apri il menu"
