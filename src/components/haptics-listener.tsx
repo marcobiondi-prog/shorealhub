@@ -10,6 +10,8 @@ import { haptic } from "@/lib/haptics";
  */
 export function HapticsListener() {
   useEffect(() => {
+    // Ogni cursore ha 20 tacche: uno scatto quando se ne supera una, non a ogni pixel.
+    const notches = new WeakMap<HTMLInputElement, number>();
     const onInput = (e: Event) => {
       const el = e.target as HTMLInputElement;
       if (el.type !== "range") return;
@@ -17,7 +19,13 @@ export function HapticsListener() {
       const min = Number(el.min || 0);
       const max = Number(el.max || 100);
       const neutral = min < 1 && max > 1 && v === 1;
-      haptic(v === min || v === max || neutral ? "snap" : "tick");
+      if (v === min || v === max || neutral) {
+        notches.set(el, -1);
+        return haptic("snap");
+      }
+      const notch = Math.floor(((v - min) / (max - min || 1)) * 20);
+      if (notch !== notches.get(el)) haptic("tick");
+      notches.set(el, notch);
     };
     // In cattura, prima dei gestori dei pulsanti: così una loro vibrazione più forte prende il posto di questa.
     const onClick = (e: MouseEvent) => {

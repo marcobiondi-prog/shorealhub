@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Card } from "@/components/ui";
-import { hapticsEnabled, hapticsSupported, setHapticsEnabled } from "@/lib/haptics";
+import { haptic, hapticsEnabled, hapticsSupported, setHapticsEnabled } from "@/lib/haptics";
 
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => {
@@ -27,6 +27,19 @@ export function HapticsSetting() {
             ? "Un tocco leggero quando muovi i cursori, la timeline si aggancia o inserisci effetti e livelli."
             : "Questo dispositivo non può vibrare: le vibrazioni funzionano sui telefoni Android e su iPhone con iOS 18 o successivo."}
         </span>
+        {on && supported && (
+          <button
+            type="button"
+            onClick={() => {
+              haptic("tick");
+              window.setTimeout(() => haptic("snap"), 400);
+              window.setTimeout(() => haptic("success"), 900);
+            }}
+            className="mt-1 self-start rounded-lg border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-white/10"
+          >
+            Prova la vibrazione
+          </button>
+        )}
       </div>
       <button
         type="button"
