@@ -20,6 +20,7 @@ import {
   updateProjectPreset,
   uploadClip,
   type UploadStep,
+  saveClipCurve,
 } from "./supabase/clips";
 import type { ClipRow, ProjectRow } from "./supabase/types";
 import { reelTimes, type Transition } from "./transitions";
@@ -40,7 +41,10 @@ import { audioDuration, newAudioLayer, parseAudioLayers, type AudioLayer, type A
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
 import { MAX_UPLOAD_BYTES } from "./compress";
-import { buildReel, presetById, type PresetId } from "./presets";
+import { presetById, type PresetId } from "./presets";
+import { autoReel, type Pace } from "./autoreel";
+import { musicBeats } from "./beats";
+import { curveFromUrl, demoCurve, parseCurve } from "./moments";
 
 export type ReelLength = 30 | 60 | 90;
 
@@ -112,8 +116,13 @@ type ReelContext = ReelState & {
   setLength: (l: ReelLength) => void;
   /** Sceglie il preset di categoria e ne applica la durata. */
   setPreset: (id: PresetId) => void;
-  /** Genera una nuova versione; in modalità live si risolve quando è salvata. */
-  generate: () => Promise<void>;
+  /**
+   * Genera lo showreel automatico: analizza i momenti migliori delle clip che non li hanno ancora, i battiti
+   * della musica, poi monta. In modalità live si risolve quando la versione è salvata.
+   */
+  generate: (opts?: { seed?: number; pace?: Pace }) => Promise<void>;
+  /** Avanzamento della generazione in corso. */
+  generating: { label: string; ratio: number } | null;
   removeFromReel: (id: string) => void;
   moveInReel: (id: string, dir: -1 | 1) => void;
   /** Sposta un segmento alla posizione `to` (indice finale). */
@@ -204,6 +213,8 @@ const statusTag: Record<ClipRow["status"], string> = {
   failed: "analisi non riuscita",
 };
 
+const part = (v: unknown, fallback: number | null) => (typeof v === "number" ? v : (fallback ?? 0));
+
 function toClip(row: ClipRow, urls: Record<string, string>): Clip {
   const palette = row.palette.length >= 2 ? row.palette : ["#3a3c42", "#5c6478"];
   const tags = [...row.tags, statusTag[row.status]].filter(Boolean).join(" · ");
@@ -214,11 +225,12 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     score: row.score ?? 0,
     breakdown: row.score_breakdown
       ? {
-          quality: row.score_breakdown.quality ?? row.score ?? 0,
-          motion: row.score_breakdown.motion ?? row.score ?? 0,
-          variety: row.score_breakdown.variety ?? row.score ?? 0,
+          quality: part(row.score_breakdown.quality, row.score),
+          motion: part(row.score_breakdown.motion, row.score),
+          variety: part(row.score_breakdown.variety, row.score),
         }
       : undefined,
+    curve: parseCurve(row.score_breakdown),
     seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
     duration: Number(row.duration_seconds) > 0 ? Number(row.duration_seconds) : 1,
     colors: [palette[0], palette[1]],
@@ -258,6 +270,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const { me } = useMe();
   const [demoTitles, setDemoTitles] = useState<Partial<Titles>>({});
   const [musicUrl, setMusicUrl] = useState<string | undefined>();
+  const [generating, setGenerating] = useState<{ label: string; ratio: number } | null>(null);
 
   // In modalità demo lo stato vive nel localStorage.
   useEffect(() => {
@@ -633,7 +646,54 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, preset: id, length }));
         if (mode === "live" && project) updateProjectPreset(project.id, id, length).catch(report);
       },
-      generate: () => apply(buildReel(selected, presetById(state.preset), state.length), { immediate: true }),
+      generating,
+      generate: async (opts = {}) => {
+        const preset = presetById(state.preset);
+        try {
+          let pool = selected;
+          // Clip caricate prima dell'analisi dei momenti: si analizzano ora, una volta sola.
+          const missing =
+            mode === "live"
+              ? rows.filter((r) => selected.some((c) => c.id === r.id) && !parseCurve(r.score_breakdown))
+              : [];
+          if (missing.length) {
+            setGenerating({ label: `Ricerca dei momenti migliori · 0 di ${missing.length}`, ratio: 0 });
+            const signed = await signedUrls(missing.map((r) => r.storage_path));
+            const updated = new Map<string, ClipRow>();
+            for (const [k, r] of missing.entries()) {
+              const label = `Ricerca dei momenti migliori · ${k + 1} di ${missing.length}`;
+              try {
+                const curve = await curveFromUrl(signed[r.storage_path], (p) =>
+                  setGenerating({ label, ratio: (k + p) / missing.length }),
+                );
+                if (curve) updated.set(r.id, await saveClipCurve(r, curve));
+              } catch {
+                /* clip non leggibile: si usa la parte centrale */
+              }
+            }
+            if (updated.size) {
+              setRows((list) => list.map((r) => updated.get(r.id) ?? r));
+              pool = selected.map((c) => {
+                const row = updated.get(c.id);
+                return row ? { ...c, curve: parseCurve(row.score_breakdown) } : c;
+              });
+            }
+          }
+          if (mode !== "live")
+            pool = pool.map((c) => ({ ...c, curve: c.curve ?? demoCurve(c.id, c.duration ?? c.seconds) }));
+          let beats = null;
+          if (musicUrl) {
+            setGenerating({ label: "Ricerca del ritmo della musica", ratio: 1 });
+            beats = await musicBeats(musicUrl);
+          }
+          setGenerating({ label: "Montaggio", ratio: 1 });
+          await apply(autoReel(pool, preset, state.length, { beats, seed: opts.seed, pace: opts.pace }), {
+            immediate: true,
+          });
+        } finally {
+          setGenerating(null);
+        }
+      },
       removeFromReel: (id) => {
         const t = { ...transitions };
         delete t[id];
@@ -888,6 +948,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     report,
     titles,
     musicUrl,
+    generating,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -899,4 +960,7 @@ export function useReel() {
   return ctx;
 }
 
-export const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export const formatTime = (s: number) => {
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+};

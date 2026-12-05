@@ -1,5 +1,7 @@
 // Dati di esempio usati finché non c'è un backend.
 
+import type { Curve } from "./moments";
+
 export type Clip = {
   id: string;
   name: string;
@@ -16,6 +18,8 @@ export type Clip = {
   thumbUrl?: string;
   /** Percorso del file nel bucket (solo clip caricate). */
   storagePath?: string;
+  /** Voto dei tratti della clip, per scegliere il momento migliore. */
+  curve?: Curve | null;
 };
 
 export const clips: Clip[] = [

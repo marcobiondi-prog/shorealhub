@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ButtonLink, PageTitle } from "@/components/ui";
-import { IconExpand, IconPause, IconPlay, IconVolume } from "@/components/icons";
+import { Button, ButtonLink, PageTitle } from "@/components/ui";
+import { IconExpand, IconPause, IconPlay, IconSparkle, IconVolume } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
@@ -18,6 +18,7 @@ import { AudioLayersPlayer } from "@/components/audio-layers-player";
 import { duckAt } from "@/lib/audio-layers";
 import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
 import { freeRotation } from "@/lib/pwa";
+import { newSeed, usePace } from "@/lib/pace";
 
 export function Player() {
   const {
@@ -34,7 +35,11 @@ export function Player() {
     audios,
     shapes,
     allClips,
+    generate,
+    generating,
+    selected,
   } = useReel();
+  const [pace] = usePace();
   const [format, setFormat] = useReelFormat(projectId);
   const ratio = formatInfo(format).ratio;
   /** Schermo intero nel formato del reel: l'unica fase in cui il telefono può ruotare. */
@@ -364,6 +369,17 @@ export function Player() {
   return (
     <main data-haptics className="flex flex-1 flex-col gap-5 px-7 py-6 max-md:gap-4 max-md:px-4 max-md:py-4">
       <PageTitle eyebrow={`${reel.length} clip · ${formatTime(total)}`} title={`${projectName} · versione ${version}`}>
+        <Button
+          disabled={!!generating || selected.length === 0}
+          title="Un altro montaggio con le stesse clip"
+          onClick={() => {
+            setPlaying(false);
+            goTo(0);
+            void generate({ seed: newSeed(), pace });
+          }}
+        >
+          <IconSparkle size={16} /> {generating ? "Rigenerazione…" : "Rigenera"}
+        </Button>
         <ButtonLink href="/editor">Apri nell&apos;Editor</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
           Esporta

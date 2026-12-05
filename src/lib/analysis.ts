@@ -1,5 +1,7 @@
 "use client";
 
+import { analyzeCurve, type Curve } from "./moments";
+
 /**
  * Analisi delle clip nel browser, senza servizi esterni.
  * Si campionano alcuni fotogrammi e si misurano nitidezza, esposizione, contrasto e movimento.
@@ -16,13 +18,15 @@ export type Analysis = {
   palette: [string, string];
   tags: string[];
   thumbnail: Blob | null;
+  /** Voto dei tratti della clip (lib/moments). */
+  curve: Curve | null;
 };
 
 /** Pesi del punteggio finale. I volti non sono rilevati, quindi non pesano. */
 export const SCORE_WEIGHTS = { quality: 0.5, motion: 0.3, variety: 0.2 } as const;
 
-const SAMPLE_W = 160;
-const SAMPLE_H = 90;
+export const SAMPLE_W = 160;
+export const SAMPLE_H = 90;
 const SAMPLES = 8;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -43,7 +47,7 @@ function loadVideo(file: File): Promise<{ video: HTMLVideoElement; url: string }
   });
 }
 
-function seek(video: HTMLVideoElement, t: number): Promise<void> {
+export function seek(video: HTMLVideoElement, t: number): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       video.removeEventListener("seeked", done);
@@ -63,7 +67,7 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 /** Statistiche di un fotogramma: luminanza, varianza del Laplaciano (nitidezza), colori medi. */
-function frameStats(data: Uint8ClampedArray) {
+export function frameStats(data: Uint8ClampedArray) {
   const n = SAMPLE_W * SAMPLE_H;
   const gray = new Float32Array(n);
   let sum = 0;
@@ -164,7 +168,11 @@ export async function analyzeVideo(file: File, onProgress?: (p: number) => void)
     if (mean < 0.25) tags.push("scuro");
     else if (mean > 0.7) tags.push("luminoso");
 
+    // Seconda passata, più fitta: il voto di ogni tratto, per scegliere i momenti migliori.
+    const curve = await analyzeCurve(video, duration).catch(() => null);
+
     return {
+      curve,
       duration: Math.round(duration * 100) / 100,
       width,
       height,

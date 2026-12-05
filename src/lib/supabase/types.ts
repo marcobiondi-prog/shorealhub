@@ -85,7 +85,8 @@ export type ClipRow = {
   duration_seconds: number | null;
   status: ClipStatus;
   score: number | null;
-  score_breakdown: Record<string, number> | null;
+  /** Voti parziali e, dalle analisi più recenti, la curva dei momenti (curve, curve_step, curve_motion). */
+  score_breakdown: Record<string, number | number[]> | null;
   tags: string[];
   excluded: boolean;
   thumbnail_path: string | null;
