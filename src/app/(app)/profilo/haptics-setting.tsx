@@ -2,7 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 import { Card } from "@/components/ui";
-import { haptic, hapticsEnabled, hapticsSupported, setHapticsEnabled } from "@/lib/haptics";
+import {
+  haptic,
+  hapticsEnabled,
+  hapticStrength,
+  hapticsSupported,
+  setHapticsEnabled,
+  setHapticStrength,
+  STRENGTHS,
+} from "@/lib/haptics";
 
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => {
@@ -14,6 +22,7 @@ const subscribe = (f: () => void) => {
 export function HapticsSetting() {
   const on = useSyncExternalStore(subscribe, hapticsEnabled, () => true);
   const supported = useSyncExternalStore(subscribe, hapticsSupported, () => true);
+  const strength = useSyncExternalStore(subscribe, hapticStrength, () => "media");
   const toggle = () => {
     setHapticsEnabled(!on);
     listeners.forEach((f) => f());
@@ -27,6 +36,27 @@ export function HapticsSetting() {
             ? "Un tocco leggero quando muovi i cursori, la timeline si aggancia o inserisci effetti e livelli."
             : "Questo dispositivo non può vibrare: le vibrazioni funzionano sui telefoni Android e su iPhone con iOS 18 o successivo."}
         </span>
+        {on && supported && (
+          <div role="radiogroup" aria-label="Intensità" className="mt-1 flex gap-1.5">
+            {STRENGTHS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={strength === s.id}
+                onClick={() => {
+                  setHapticStrength(s.id);
+                  listeners.forEach((f) => f());
+                }}
+                className={`min-h-9 rounded-lg border px-3 text-[13px] font-medium ${
+                  strength === s.id ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
         {on && supported && (
           <button
             type="button"
