@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconMic, IconPlay, IconPlus, IconThumb, IconTrash } from "@/components/icons";
+import { IconArrowLeft, IconClose, IconFilm, IconPlay, IconPlus, IconSearch, IconTrash } from "@/components/icons";
 import { PlanNotice } from "@/components/plan-notice";
-import { Avatar, useMe } from "@/lib/me";
+import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
 import { limitsOf } from "@/lib/plans";
 import { formatTime } from "@/lib/reel-store";
 import { dayLabel, db, formatClock, loadPeople, loadShowcase, personOf, showcaseUrl } from "@/lib/supabase/community";
@@ -40,7 +40,10 @@ export function LiveChat() {
   const [myReels, setMyReels] = useState<ShowcaseRankingRow[]>([]);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [members, setMembers] = useState(0);
-  const [online, setOnline] = useState(0);
+  const [onlineIds, setOnlineIds] = useState<string[]>([]);
+  const [previews, setPreviews] = useState<Record<string, MessageRow>>({});
+  const [search, setSearch] = useState<string | null>(null);
+  const [channelQuery, setChannelQuery] = useState("");
   const [, setPeopleVersion] = useState(0);
   const [draft, setDraft] = useState("");
   const [attach, setAttach] = useState<ShowcaseRankingRow | null>(null);
@@ -49,14 +52,40 @@ export function LiveChat() {
   const [loading, setLoading] = useState(true);
   const list = useRef<HTMLDivElement>(null);
 
-  const channelId = params.get("canale") ?? "feedback-showreel";
+  // Sul telefono senza canale scelto si vede la lista; su PC si apre il canale predefinito.
+  const chosen = params.get("canale");
+  const channelId = chosen ?? "feedback-showreel";
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  // Il canale che si sta davvero leggendo (sul telefono, nessuno finché si guarda la lista).
+  const activeId = chosen || wide ? channelId : null;
   const channel = channels.find((c) => c.id === channelId) ?? channels[0];
   const voice = useVoiceRooms(
     VOICE_ROOMS.map((r) => r.id),
     me,
   );
 
-  const setChannel = (id: string) => router.replace(`/discussioni?canale=${encodeURIComponent(id)}`, { scroll: false });
+  const setChannel = (id: string) => {
+    setSearch(null);
+    const url = `/discussioni?canale=${encodeURIComponent(id)}`;
+    // Sul telefono la conversazione si apre come una nuova schermata: il tasto Indietro torna alla lista.
+    if (!chosen && window.matchMedia("(max-width: 767px)").matches) router.push(url, { scroll: false });
+    else router.replace(url, { scroll: false });
+  };
+  const backToList = () => {
+    setSearch(null);
+    router.replace("/discussioni", { scroll: false });
+  };
+  const notePreview = (m: MessageRow) =>
+    setPreviews((p) =>
+      p[m.channel_id] && p[m.channel_id].created_at > m.created_at ? p : { ...p, [m.channel_id]: m },
+    );
 
   const ensurePeople = useCallback(async (ids: string[]) => {
     await loadPeople(ids);
@@ -97,6 +126,21 @@ export function LiveChat() {
           }),
         );
         if (!cancelled) setUnread(Object.fromEntries(counts));
+        // Ultimo messaggio di ogni canale, per l'anteprima nella lista.
+        const lasts = await Promise.all(
+          (ch ?? []).map(async (c) => {
+            const { data: last } = await supabase
+              .from("messages")
+              .select("*")
+              .eq("channel_id", c.id)
+              .order("created_at", { ascending: false })
+              .limit(1);
+            return last?.[0];
+          }),
+        );
+        const found = lasts.filter((x): x is MessageRow => !!x);
+        await ensurePeople(found.map((m) => m.author_id));
+        if (!cancelled) setPreviews(Object.fromEntries(found.map((m) => [m.channel_id, m])));
       } catch (e) {
         if (!cancelled) setError((e as Error).message);
       }
@@ -104,7 +148,7 @@ export function LiveChat() {
     return () => {
       cancelled = true;
     };
-  }, [me]);
+  }, [me, ensurePeople]);
 
   // Messaggi del canale aperto.
   useEffect(() => {
@@ -146,12 +190,13 @@ export function LiveChat() {
 
   // Segna il canale come letto.
   useEffect(() => {
+    if (!activeId) return;
     const lastRead = readLastRead();
-    lastRead[channelId] = new Date().toISOString();
+    lastRead[activeId] = new Date().toISOString();
     localStorage.setItem(LAST_READ_KEY, JSON.stringify(lastRead));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- azzera il contatore del canale aperto
-    setUnread((u) => ({ ...u, [channelId]: 0 }));
-  }, [channelId, messages.length]);
+    setUnread((u) => ({ ...u, [activeId]: 0 }));
+  }, [activeId, messages.length]);
 
   // Tempo reale: nuovi messaggi, eliminazioni, "mi piace", persone online.
   useEffect(() => {
@@ -161,10 +206,10 @@ export function LiveChat() {
       .channel("discussioni")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, async ({ new: row }) => {
         const m = row as MessageRow;
-        if (m.channel_id !== channelId) {
-          if (m.author_id !== me.id) setUnread((u) => ({ ...u, [m.channel_id]: (u[m.channel_id] ?? 0) + 1 }));
-          return;
-        }
+        void ensurePeople([m.author_id]).then(() => notePreview(m));
+        if (m.channel_id !== activeId && m.author_id !== me.id)
+          setUnread((u) => ({ ...u, [m.channel_id]: (u[m.channel_id] ?? 0) + 1 }));
+        if (m.channel_id !== channelId) return;
         await Promise.all([ensurePeople([m.author_id]), m.showcase_id ? ensureReels([m.showcase_id]) : null]);
         setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
       })
@@ -182,7 +227,10 @@ export function LiveChat() {
       .subscribe();
     const presence = supabase.channel("online", { config: { presence: { key: me.id } } });
     presence
-      .on("presence", { event: "sync" }, () => setOnline(Object.keys(presence.presenceState()).length))
+      .on("presence", { event: "sync" }, () => {
+        const ids = Object.keys(presence.presenceState());
+        void ensurePeople(ids).then(() => setOnlineIds(ids));
+      })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void presence.track({ at: Date.now() });
       });
@@ -190,7 +238,7 @@ export function LiveChat() {
       void supabase.removeChannel(ch);
       void supabase.removeChannel(presence);
     };
-  }, [channelId, me, ensurePeople, ensureReels]);
+  }, [channelId, activeId, me, ensurePeople, ensureReels]);
 
   // Si scorre in fondo all'arrivo di nuovi messaggi.
   useEffect(() => {
@@ -203,10 +251,21 @@ export function LiveChat() {
     return out;
   }, [likes]);
 
-  const recentAuthors = useMemo(
-    () => [...new Set([...messages].reverse().map((m) => m.author_id))].slice(0, 3),
-    [messages],
+  const sharedReels = useMemo(
+    () =>
+      [...new Set([...messages].reverse().flatMap((m) => (m.showcase_id ? [m.showcase_id] : [])))]
+        .map((id) => reels[id])
+        .filter((r): r is ShowcaseRankingRow => !!r)
+        .slice(0, 6),
+    [messages, reels],
   );
+  const shownMessages = useMemo(() => {
+    const q = search?.trim().toLowerCase();
+    if (!q) return messages;
+    return messages.filter(
+      (m) => m.body.toLowerCase().includes(q) || personOf(m.author_id).name.toLowerCase().includes(q),
+    );
+  }, [messages, search]);
 
   const send = async () => {
     const body = draft.trim() || (attach ? `Ecco il mio reel: ${attach.title}` : "");
@@ -226,6 +285,7 @@ export function LiveChat() {
     }
     await ensurePeople([me.id]);
     if (showcase_id) await ensureReels([showcase_id]);
+    notePreview(data);
     setMessages((list) => (list.some((x) => x.id === data.id) ? list : [...list, data]));
   };
 
@@ -271,6 +331,7 @@ export function LiveChat() {
         return;
       }
       await ensurePeople([me.id]);
+      notePreview(data);
       setMessages((list) => (list.some((x) => x.id === data.id) ? list : [...list, data]));
     },
     [me, channelId, ensurePeople],
@@ -283,127 +344,214 @@ export function LiveChat() {
     if (m.audio_path) await db().storage.from(VOICE_BUCKET).remove([m.audio_path]);
   };
 
+  const shownChannels = channels.filter((c) => c.id.includes(channelQuery.trim().toLowerCase()));
+  const canPost = !me || limitsOf(me.plan).post;
+
   return (
-    <div className="flex min-h-screen flex-1 flex-wrap max-md:min-h-0">
+    <div className="flex h-screen min-h-0 flex-1 max-md:h-[calc(100dvh-56px)] max-md:flex-none">
+      {/* Elenco dei canali */}
       <nav
         aria-label="Canali"
-        className="bg-nav flex min-w-[220px] flex-[0_1_264px] flex-col gap-1 border-l border-white/10 px-3 py-5.5 max-md:flex-[1_1_100%]"
+        className={`flex w-[300px] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${chosen ? "max-md:hidden" : ""}`}
       >
-        <h1 className="px-3 pt-1 pb-2.5 text-[13px] tracking-[0.08em] text-nav-muted uppercase">Canali</h1>
-        {channels.map((c) => {
-          const on = c.id === channel?.id;
-          const n = unread[c.id] ?? 0;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              aria-current={on ? "page" : undefined}
-              onClick={() => setChannel(c.id)}
-              className={`flex min-h-11 items-center gap-3 rounded-[9px] border-l-[3px] px-3 text-left text-[15px] font-medium ${
-                on
-                  ? "border-accent-soft bg-white/[0.13] text-white"
-                  : "border-transparent text-nav-text hover:bg-white/[0.06]"
-              }`}
-            >
-              <span aria-hidden="true" className="text-lg text-nav-muted">
-                #
-              </span>
-              <span className="flex-1 truncate">{c.id}</span>
-              {n > 0 && !on && (
-                <span className="min-w-5 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
-                  {n}
-                  <span className="sr-only"> non letti</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-        <h2 className="px-3 pt-5.5 pb-2.5 text-[13px] tracking-[0.08em] text-nav-muted uppercase">Vocali</h2>
-        {VOICE_ROOMS.map((v) => {
-          const people = voice.members[v.id] ?? [];
-          const here = voice.joined === v.id;
-          return (
-            <div key={v.id} className="flex flex-col">
+        <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
+          <h1 className="text-xl font-bold">Discussioni</h1>
+          <label className="flex h-10 items-center gap-2 rounded-lg border border-line bg-field px-3 text-faint focus-within:border-accent/60">
+            <IconSearch size={16} />
+            <span className="sr-only">Cerca un canale</span>
+            <input
+              value={channelQuery}
+              onChange={(e) => setChannelQuery(e.target.value)}
+              placeholder="Cerca un canale"
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+            />
+          </label>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
+          <h2 className="px-2 pt-2 pb-2 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">
+            Stanze vocali
+          </h2>
+          <div className="flex gap-2 px-2">
+            {VOICE_ROOMS.map((v) => {
+              const people = voice.members[v.id] ?? [];
+              const here = voice.joined === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={here}
+                  onClick={() => (here ? voice.leave() : voice.join(v.id))}
+                  title={here ? "Esci dalla stanza" : "Entra nella stanza"}
+                  className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
+                    here ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold">
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${people.length ? "bg-success" : "bg-faint/50"}`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{v.name}</span>
+                  </span>
+                  <span className="flex min-h-6 items-center">
+                    {people.slice(0, 2).map((p, k) => (
+                      <span key={p.id} className={`rounded-full border-2 border-card ${k ? "-ml-1.5" : ""}`}>
+                        <Avatar name={p.name} initials={initialsOf(p.name)} color={colorOf(p.id)} size={22} />
+                      </span>
+                    ))}
+                    <span className={`text-[12px] whitespace-nowrap text-faint ${people.length ? "ml-1.5" : ""}`}>
+                      {here ? "Sei dentro" : people.length ? `${people.length} dentro` : "Vuota · entra"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {voice.joined && (
+            <div className="mx-2 mt-2 flex flex-col gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
+              <ul className="flex flex-col gap-1 text-[13px]">
+                {(voice.members[voice.joined] ?? []).map((p) => (
+                  <li key={p.id} className="flex items-center gap-2">
+                    <span className={`size-1.5 rounded-full ${p.muted ? "bg-faint" : "bg-success"}`} />
+                    <span className="truncate">{p.id === me?.id ? `${p.name} (tu)` : p.name}</span>
+                    {p.muted && <span className="text-faint">· muto</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void voice.toggleMute()}
+                  className="min-h-8 flex-1 rounded-lg border border-line-strong px-2.5 text-[12px]"
+                >
+                  {voice.muted ? "Riattiva microfono" : "Silenzia"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void voice.leave()}
+                  className="min-h-8 flex-1 rounded-lg border border-danger/50 px-2.5 text-[12px] text-danger"
+                >
+                  Esci
+                </button>
+              </div>
+            </div>
+          )}
+          {voice.error && <p className="px-2 pt-2 text-[12px] text-danger">{voice.error}</p>}
+
+          <h2 className="px-2 pt-5 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
+          {shownChannels.map((c) => {
+            const on = c.id === channel?.id;
+            const n = c.id === activeId ? 0 : (unread[c.id] ?? 0);
+            const last = previews[c.id];
+            const author = last ? personOf(last.author_id) : null;
+            const text = last ? (last.audio_path ? "🎤 Messaggio vocale" : last.body) : c.topic;
+            return (
               <button
+                key={c.id}
                 type="button"
-                aria-pressed={here}
-                onClick={() => (here ? voice.leave() : voice.join(v.id))}
-                className={`flex min-h-11 items-center gap-3 rounded-[9px] border-l-[3px] px-3 text-left text-[15px] font-medium ${
-                  here
-                    ? "border-success bg-white/[0.13] text-white"
-                    : "border-transparent text-nav-text hover:bg-white/[0.06]"
+                aria-current={on ? "page" : undefined}
+                onClick={() => setChannel(c.id)}
+                className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left ${
+                  on ? "md:bg-accent/15 md:ring-1 md:ring-accent/30" : "hover:bg-white/5"
                 }`}
               >
-                <IconMic size={17} className={here ? "text-success" : "text-nav-muted"} />
-                <span className="flex-1">{v.name}</span>
-                <span className="text-[13px] text-nav-muted" aria-label={`${people.length} persone`}>
-                  {people.length}
+                <span
+                  aria-hidden="true"
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold ${
+                    on ? "md:bg-accent/30 md:text-white" : ""
+                  } bg-raised text-muted`}
+                >
+                  #
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={`truncate text-[15px] ${n ? "font-bold text-white" : "font-medium"}`}>{c.id}</span>
+                    {last && <span className="shrink-0 text-[11px] text-faint">{shortWhen(last.created_at)}</span>}
+                  </span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`truncate text-[13px] ${n ? "text-ink-soft" : "text-faint"}`}>
+                      {author && last
+                        ? `${last.author_id === me?.id ? "Tu" : author.name.split(" ")[0]}: ${text}`
+                        : text}
+                    </span>
+                    {n > 0 && (
+                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                        {n}
+                        <span className="sr-only"> non letti</span>
+                      </span>
+                    )}
+                  </span>
                 </span>
               </button>
-              {people.length > 0 && (
-                <ul className="flex flex-col gap-1 py-1 pl-10 text-[13px] text-nav-text">
-                  {people.map((p) => (
-                    <li key={p.id} className="flex items-center gap-2">
-                      <span className={`size-1.5 rounded-full ${p.muted ? "bg-nav-muted" : "bg-success"}`} />
-                      <span className="truncate">{p.id === me?.id ? `${p.name} (tu)` : p.name}</span>
-                      {p.muted && <span className="text-nav-muted">· muto</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {here && (
-                <div className="flex gap-2 py-1.5 pl-10">
-                  <button
-                    type="button"
-                    onClick={() => void voice.toggleMute()}
-                    className="min-h-8 rounded-md border border-white/20 px-2.5 text-[12px] text-white"
-                  >
-                    {voice.muted ? "Riattiva microfono" : "Silenzia"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void voice.leave()}
-                    className="min-h-8 rounded-md border border-[#f29a8a]/50 px-2.5 text-[12px] text-[#f5b2a6]"
-                  >
-                    Esci
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {voice.error && <p className="px-3 pt-2 text-[12px] text-[#f5b2a6]">{voice.error}</p>}
+            );
+          })}
+        </div>
       </nav>
 
-      <main className="flex h-screen min-w-0 flex-[999_1_480px] flex-col max-md:h-[80vh]">
-        <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-line px-7 py-3 max-md:px-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-3.5">
-            <span aria-hidden="true" className="text-[22px] text-muted">
-              #
-            </span>
-            <h2 className="text-[17px] font-bold">{channel?.id ?? channelId}</h2>
-            {channel && <span className="text-[15px] text-faint">· {channel.topic}</span>}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex">
-              {recentAuthors.map((id, k) => {
-                const p = personOf(id);
-                return (
-                  <span key={id} className={`rounded-full border-2 border-canvas ${k ? "-ml-2" : ""}`}>
-                    <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={28} />
-                  </span>
-                );
-              })}
-            </div>
-            <span className="text-[15px] text-faint">
-              {members.toLocaleString("it-IT")} {members === 1 ? "membro" : "membri"} · {online} online
-            </span>
-          </div>
+      {/* Conversazione */}
+      <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${chosen ? "" : "max-md:hidden"}`}>
+        <header className="flex min-h-16 items-center gap-3 border-b border-line px-6 py-2.5 max-md:px-3">
+          <button
+            type="button"
+            aria-label="Torna ai canali"
+            onClick={backToList}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 md:hidden"
+          >
+            <IconArrowLeft size={20} />
+          </button>
+          {search === null ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/30 text-lg font-semibold"
+              >
+                #
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <h2 className="truncate text-[16px] font-bold">{channel?.id ?? channelId}</h2>
+                <span className="truncate text-[13px] text-faint">
+                  <span className="text-success">● {onlineIds.length} online</span> · {members.toLocaleString("it-IT")}{" "}
+                  {members === 1 ? "membro" : "membri"}
+                  {channel && ` · ${channel.topic}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerca nella conversazione"
+                onClick={() => setSearch("")}
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-white/10"
+              >
+                <IconSearch size={18} />
+              </button>
+            </>
+          ) : (
+            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-accent/60 bg-field px-3 text-faint">
+              <IconSearch size={16} />
+              <span className="sr-only">Cerca in #{channelId}</span>
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setSearch(null)}
+                placeholder={`Cerca in #${channelId}`}
+                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+              />
+              <button
+                type="button"
+                aria-label="Chiudi la ricerca"
+                onClick={() => setSearch(null)}
+                className="flex size-7 items-center justify-center rounded-md hover:bg-white/10"
+              >
+                <IconClose size={14} />
+              </button>
+            </label>
+          )}
         </header>
 
         <div
           ref={list}
-          className="flex flex-1 flex-col gap-5.5 overflow-y-auto px-7 py-5.5 max-md:px-4"
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3"
           aria-live="polite"
         >
           <div className="flex-1" />
@@ -411,24 +559,52 @@ export function LiveChat() {
             <p className="text-center text-sm text-faint">Caricamento…</p>
           ) : messages.length === 0 ? (
             <p className="text-center text-sm text-faint">Nessun messaggio in #{channelId}. Scrivi il primo.</p>
+          ) : search && shownMessages.length === 0 ? (
+            <p className="text-center text-sm text-faint">Nessun messaggio contiene «{search}».</p>
           ) : null}
           {!loading &&
-            messages.map((m, i) => {
+            shownMessages.map((m, i) => {
               const p = personOf(m.author_id);
               const who = likesBy.get(m.id) ?? [];
               const isLiked = !!me && who.includes(me.id);
+              const mine = m.author_id === me?.id;
               const reel = m.showcase_id ? reels[m.showcase_id] : undefined;
-              const newDay = i === 0 || dayLabel(messages[i - 1].created_at) !== dayLabel(m.created_at);
+              const newDay = i === 0 || dayLabel(shownMessages[i - 1].created_at) !== dayLabel(m.created_at);
+              const like = (
+                <button
+                  type="button"
+                  aria-pressed={isLiked}
+                  onClick={() => void toggleLike(m.id)}
+                  className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[13px] ${
+                    isLiked ? "border-accent bg-accent/20" : "border-line-strong bg-white/[0.03]"
+                  }`}
+                >
+                  👍 {who.length > 0 && <span className="text-muted">{who.length}</span>}
+                  <span className="sr-only">mi piace</span>
+                </button>
+              );
               return (
                 <Fragment key={m.id}>
-                  {newDay && <div className="text-center text-[13px] text-faint">{dayLabel(m.created_at)}</div>}
-                  <article className="group flex gap-3.5">
+                  {newDay && (
+                    <div className="my-3 flex items-center gap-3 text-[12px] font-semibold text-faint">
+                      <span className="h-px flex-1 bg-line" />
+                      {dayLabel(m.created_at)}
+                      <span className="h-px flex-1 bg-line" />
+                    </div>
+                  )}
+                  <article className="group relative -mx-3 flex gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]">
                     <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={40} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-[15px] font-bold">{p.name}</span>
-                        {p.role && <span className="text-[13px] text-faint">{p.role}</span>}
-                        <time className="text-[13px] text-faint" dateTime={m.created_at}>
+                        <span className="truncate text-[15px] font-bold">{p.name}</span>
+                        {mine ? (
+                          <span className="rounded bg-accent/20 px-1.5 text-[11px] font-semibold text-accent-soft">
+                            tu
+                          </span>
+                        ) : (
+                          p.role && <span className="truncate text-[12px] text-faint">{p.role}</span>
+                        )}
+                        <time className="shrink-0 text-[12px] text-faint" dateTime={m.created_at}>
                           {formatClock(m.created_at)}
                         </time>
                       </div>
@@ -443,42 +619,63 @@ export function LiveChat() {
                           )}
                         </div>
                       ) : (
-                        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
+                        <p className="max-w-[640px] text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
                           {m.body}
                         </p>
                       )}
                       {reel && <ReelCard reel={reel} />}
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={isLiked}
-                          onClick={() => void toggleLike(m.id)}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px] ${
-                            isLiked ? "border-accent bg-accent/20" : "border-line-strong"
-                          }`}
-                        >
-                          <IconThumb size={14} className="text-warning" />
-                          {who.length}
-                          <span className="sr-only">mi piace</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDraft(`@${p.name} `)}
-                          className="min-h-8 rounded-md border border-line-strong px-3 text-[13px] text-muted"
-                        >
-                          Rispondi
-                        </button>
-                        {m.author_id === me?.id && (
+                      {/* Su PC: "mi piace" visibile solo se ce ne sono; sul telefono anche Rispondi ed Elimina. */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 empty:hidden">
+                        {who.length > 0 ? like : <span className="hidden [@media(hover:none)]:contents">{like}</span>}
+                        <span className="hidden gap-1.5 [@media(hover:none)]:flex">
                           <button
                             type="button"
-                            aria-label="Elimina messaggio"
-                            onClick={() => void remove(m)}
-                            className="min-h-8 rounded-md border border-transparent px-2 text-faint opacity-0 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100"
+                            onClick={() => setDraft(`@${p.name} `)}
+                            className="h-7 rounded-full border border-line-strong px-2.5 text-[12px] text-muted"
                           >
-                            <IconTrash size={14} />
+                            Rispondi
                           </button>
-                        )}
+                          {mine && (
+                            <button
+                              type="button"
+                              aria-label="Elimina messaggio"
+                              onClick={() => void remove(m)}
+                              className="flex h-7 items-center rounded-full border border-line-strong px-2 text-faint"
+                            >
+                              <IconTrash size={13} />
+                            </button>
+                          )}
+                        </span>
                       </div>
+                    </div>
+                    {/* Azioni rapide al passaggio del mouse */}
+                    <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong bg-raised p-0.5 shadow-lg group-focus-within:flex group-hover:flex [@media(hover:none)]:!hidden">
+                      <button
+                        type="button"
+                        aria-label={isLiked ? "Togli mi piace" : "Mi piace"}
+                        aria-pressed={isLiked}
+                        onClick={() => void toggleLike(m.id)}
+                        className={`flex size-8 items-center justify-center rounded-md hover:bg-white/10 ${isLiked ? "bg-accent/25" : ""}`}
+                      >
+                        👍
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDraft(`@${p.name} `)}
+                        className="h-8 rounded-md px-2 text-[13px] text-muted hover:bg-white/10"
+                      >
+                        Rispondi
+                      </button>
+                      {mine && (
+                        <button
+                          type="button"
+                          aria-label="Elimina messaggio"
+                          onClick={() => void remove(m)}
+                          className="flex size-8 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-danger"
+                        >
+                          <IconTrash size={14} />
+                        </button>
+                      )}
                     </div>
                   </article>
                 </Fragment>
@@ -487,12 +684,12 @@ export function LiveChat() {
         </div>
 
         {error && (
-          <p role="alert" className="px-7 pb-2 text-[13px] text-danger">
+          <p role="alert" className="px-6 pb-2 text-[13px] text-danger max-md:px-3">
             {error}
           </p>
         )}
-        {me && !limitsOf(me.plan).post ? (
-          <div className="px-7 pt-2 pb-6 max-md:px-4">
+        {!canPost ? (
+          <div className="px-6 pt-2 pb-5 max-md:px-3 max-md:pb-3">
             <div className="rounded-xl border border-line bg-card px-4 py-3">
               <PlanNotice>
                 Con il piano Free puoi leggere le discussioni e mettere &quot;mi piace&quot;; per scrivere serve un
@@ -502,7 +699,7 @@ export function LiveChat() {
           </div>
         ) : (
           <form
-            className="relative px-7 pt-2 pb-6 max-md:px-4"
+            className="relative px-6 pt-2 pb-5 max-md:px-3 max-md:pb-3"
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -510,14 +707,15 @@ export function LiveChat() {
           >
             {attach && (
               <div className="mb-2 flex items-center gap-2 text-[13px] text-muted">
-                Allegato: <strong className="text-ink">{attach.title}</strong>
+                <IconFilm size={14} className="text-accent-soft" />
+                Allegato: <strong className="truncate text-ink">{attach.title}</strong>
                 <button type="button" onClick={() => setAttach(null)} className="text-faint underline">
                   rimuovi
                 </button>
               </div>
             )}
             {menu && (
-              <div className="absolute bottom-[84px] left-7 z-10 flex w-80 flex-col rounded-xl border border-line-strong bg-raised p-1.5 shadow-2xl">
+              <div className="absolute bottom-[76px] left-6 z-10 flex w-80 max-w-[calc(100%-1.5rem)] flex-col rounded-xl border border-line-strong bg-raised p-1.5 shadow-2xl max-md:left-3">
                 <span className="px-2.5 py-1.5 text-xs text-faint">Allega un tuo reel pubblicato</span>
                 {myReels.length === 0 ? (
                   <span className="px-2.5 py-2 text-sm text-muted">
@@ -544,15 +742,15 @@ export function LiveChat() {
                 )}
               </div>
             )}
-            <VoiceComposer onRecorded={sendVoice} sending={sendingVoice}>
+            <VoiceComposer onRecorded={sendVoice} sending={sendingVoice} ready={!!draft.trim() || !!attach}>
               <button
                 type="button"
                 aria-label="Allega un reel"
                 aria-expanded={menu}
                 onClick={() => setMenu((x) => !x)}
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-ink"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10 hover:text-ink"
               >
-                <IconPlus size={16} />
+                <IconPlus size={18} />
               </button>
               <label className="flex min-w-0 flex-1">
                 <span className="sr-only">Messaggio</span>
@@ -561,41 +759,109 @@ export function LiveChat() {
                   maxLength={4000}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={`Scrivi in #${channelId}`}
-                  className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+                  className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
                 />
               </label>
             </VoiceComposer>
           </form>
         )}
       </main>
+
+      {/* Informazioni sul canale, solo su schermi larghi */}
+      <aside className="flex w-[260px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-5 py-5 max-xl:hidden">
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
+          <p className="text-[14px] leading-relaxed text-ink-soft">{channel?.topic ?? ""}</p>
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">
+            Online ora · {onlineIds.length}
+          </h3>
+          {onlineIds.slice(0, 12).map((id) => {
+            const p = personOf(id);
+            return (
+              <div key={id} className="flex items-center gap-2.5">
+                <span className="relative">
+                  <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={32} />
+                  <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas bg-success" />
+                </span>
+                <span className="truncate text-[14px]">{id === me?.id ? `${p.name} (tu)` : p.name}</span>
+              </div>
+            );
+          })}
+          {onlineIds.length > 12 && <span className="text-[13px] text-faint">e altri {onlineIds.length - 12}</span>}
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
+          {sharedReels.length === 0 ? (
+            <p className="text-[13px] text-faint">Ancora nessun reel in questo canale.</p>
+          ) : (
+            sharedReels.map((r) => {
+              const thumb = showcaseUrl(r.thumbnail_path);
+              return (
+                <Link
+                  key={r.id}
+                  href={`/classifica?reel=${r.id}`}
+                  className="flex items-center gap-2.5 rounded-lg hover:bg-white/5"
+                >
+                  <span
+                    className="h-10 w-16 shrink-0 rounded-md bg-[#1c1214] bg-cover bg-center"
+                    style={thumb ? { backgroundImage: `url(${thumb})` } : undefined}
+                  />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13px] font-semibold">{r.title}</span>
+                    <span className="text-[12px] text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
+                  </span>
+                </Link>
+              );
+            })
+          )}
+        </section>
+      </aside>
     </div>
   );
+}
+
+/** Ora per i messaggi di oggi, "ieri", poi giorno della settimana o data. */
+function shortWhen(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
+  if (days <= 0) return formatClock(iso);
+  if (days === 1) return "ieri";
+  if (days < 7) return d.toLocaleDateString("it-IT", { weekday: "short" });
+  return d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 }
 
 function ReelCard({ reel }: { reel: ShowcaseRankingRow }) {
   const thumb = showcaseUrl(reel.thumbnail_path);
   return (
-    <div className="flex max-w-[420px] flex-wrap items-start gap-3.5 rounded-xl border border-white/10 bg-card p-2.5">
-      <div
-        className="relative h-[78px] w-[140px] shrink-0 rounded-lg bg-[#1c1214] bg-cover bg-center"
+    <Link
+      href={`/classifica?reel=${reel.id}`}
+      className="group/reel mt-1 flex w-full max-w-[360px] flex-col overflow-hidden rounded-xl border border-white/10 bg-card hover:border-accent/40"
+    >
+      <span
+        className="relative block aspect-video bg-[#1c1214] bg-cover bg-center"
         style={thumb ? { backgroundImage: `url(${thumb})` } : undefined}
       >
-        <span className="absolute right-2 bottom-1.5 rounded bg-black/60 px-1 text-xs font-semibold">
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-black/45 backdrop-blur group-hover/reel:bg-accent">
+            <IconPlay size={18} />
+          </span>
+        </span>
+        <span className="absolute right-2 bottom-2 rounded bg-black/60 px-1.5 text-xs font-semibold">
           {formatTime(Math.round(reel.duration_seconds))}
         </span>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-[15px] font-bold">{reel.title}</span>
-        <span className="text-[13px] text-faint">
-          {reel.category} · {reel.height >= 1000 ? "1080p+" : `${reel.height}p`} · {reel.votes} voti
+      </span>
+      <span className="flex items-center gap-2 px-3 py-2.5">
+        <IconFilm size={16} className="shrink-0 text-accent-soft" />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[14px] font-bold">{reel.title}</span>
+          <span className="text-[12px] text-faint">
+            {reel.category} · {reel.height >= 1000 ? "1080p+" : `${reel.height}p`} · {reel.votes} voti
+          </span>
         </span>
-        <Link
-          href={`/classifica?reel=${reel.id}`}
-          className="mt-1.5 inline-flex min-h-9 items-center gap-2 self-start rounded-md border border-line-strong bg-raised px-3.5 text-sm font-medium"
-        >
-          <IconPlay size={12} /> Riproduci
-        </Link>
-      </div>
-    </div>
+      </span>
+    </Link>
   );
 }
