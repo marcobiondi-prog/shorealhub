@@ -269,7 +269,7 @@ export function Waveform({ levels }: { levels: number[] }) {
       {bars.map((l, i) => (
         <span
           key={i}
-          className="w-[3px] shrink-0 rounded-full bg-ink/70"
+          className="w-[3px] shrink-0 rounded-full bg-accent-soft"
           style={{ height: `${Math.max(12, l * 100)}%` }}
         />
       ))}
@@ -288,12 +288,25 @@ async function signedUrl(path: string) {
   return data.signedUrl;
 }
 
+/** Altezze (in %) della forma d'onda disegnata, ricavate dal nome del file: sempre uguali per lo stesso vocale. */
+function barsFor(path: string, n = 32) {
+  let h = 2166136261;
+  for (const c of path) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return Array.from({ length: n }, (_, i) => {
+    h = Math.imul(h ^ (h >>> 13), 1274126177) + i;
+    const r = ((h >>> 0) % 1000) / 1000;
+    const envelope = Math.sin(Math.PI * ((i + 0.5) / n)) * 0.5 + 0.5;
+    return Math.round(20 + 75 * r * envelope);
+  });
+}
+
 /** Lettore di un messaggio vocale: la durata arriva dal database, perché i file WebM registrati non la riportano. */
 export function VoiceMessage({ path, seconds }: { path: string; seconds: number }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [rate, setRate] = useState(1);
   const total = Math.max(seconds, 0.1);
 
   const toggle = async () => {
@@ -302,6 +315,7 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
     if (!a.paused) return a.pause();
     try {
       if (!a.src) a.src = await signedUrl(path);
+      a.playbackRate = rate;
       // Le altre note vocali si fermano.
       document.querySelectorAll<HTMLAudioElement>("audio[data-voice]").forEach((x) => x !== a && x.pause());
       await a.play();
@@ -317,28 +331,57 @@ export function VoiceMessage({ path, seconds }: { path: string; seconds: number 
     if (a.src) a.currentTime = t;
   };
 
+  const progress = Math.min(1, time / total);
   return (
-    <div className="flex w-full max-w-[360px] items-center gap-3 rounded-full border border-white/10 bg-card py-1.5 pr-4 pl-1.5">
+    <div className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-white/10 bg-card p-2 pr-3">
       <button
         type="button"
         onClick={() => void toggle()}
         aria-label={playing ? "Metti in pausa il messaggio vocale" : "Ascolta il messaggio vocale"}
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent/85"
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white hover:bg-accent-strong/85"
       >
-        {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+        {playing ? <IconPause size={18} /> : <IconPlay size={18} />}
       </button>
-      <input
-        type="range"
-        min={0}
-        max={total}
-        step={0.1}
-        value={Math.min(time, total)}
-        onChange={(e) => seek(Number(e.target.value))}
-        aria-label="Posizione nel messaggio vocale"
-        className="h-1 min-w-0 flex-1 accent-accent"
-      />
-      <span className="w-10 text-right text-[13px] text-muted tabular-nums">
-        {failed ? "—" : formatTime(Math.round(playing || time > 0 ? time : total))}
+      {/* Forma d'onda (stabile per ogni vocale): la parte ascoltata si colora. Sopra c'è il cursore, invisibile. */}
+      <span className="relative flex h-9 min-w-0 flex-1 items-center">
+        <span aria-hidden className="flex h-full w-full items-center justify-between gap-[2px]">
+          {barsFor(path).map((h, i, all) => (
+            <span
+              key={i}
+              className={`w-[3px] shrink-0 rounded-full transition-colors ${
+                (i + 0.5) / all.length <= progress ? "bg-accent-soft" : "bg-white/25"
+              }`}
+              style={{ height: `${h}%` }}
+            />
+          ))}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={total}
+          step={0.1}
+          value={Math.min(time, total)}
+          onChange={(e) => seek(Number(e.target.value))}
+          aria-label="Posizione nel messaggio vocale"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-0.5">
+        <span className="text-[13px] font-semibold text-ink-soft tabular-nums">
+          {failed ? "—" : formatTime(Math.round(playing || time > 0 ? time : total))}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const next = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1;
+            setRate(next);
+            if (audio.current) audio.current.playbackRate = next;
+          }}
+          aria-label={`Velocità ${rate}x`}
+          className="rounded-md bg-white/10 px-1.5 text-[11px] font-semibold text-muted tabular-nums hover:bg-white/15"
+        >
+          {String(rate).replace(".", ",")}×
+        </button>
       </span>
       <audio
         ref={audio}
