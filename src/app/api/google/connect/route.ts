@@ -5,6 +5,7 @@ import {
   currentUserId,
   DRIVE_SCOPE,
   googleConfig,
+  PHOTOS_SCOPE,
   STATE_COOKIE,
 } from "@/lib/google/server";
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     client_id: config.id,
     redirect_uri: `${origin}/api/google/callback`,
     response_type: "code",
-    scope: DRIVE_SCOPE,
+    scope: `${DRIVE_SCOPE} ${PHOTOS_SCOPE}`,
     access_type: "offline",
     prompt: other ? "select_account consent" : "consent",
     ...(hint && !other ? { login_hint: hint } : {}),

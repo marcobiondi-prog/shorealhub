@@ -7,6 +7,8 @@ import { getServerSupabase } from "@/lib/supabase/server";
  */
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+/** Google Foto: solo le foto e i video che l'utente sceglie nel selettore di Google. */
+export const PHOTOS_SCOPE = "https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
 export const RT_COOKIE = "reelhub_gdrive";
 export const STATE_COOKIE = "reelhub_gdrive_state";
 export const COOKIE_PATH = "/api/google";
@@ -39,3 +41,24 @@ export const cookieOptions = (maxAge: number) => ({
   path: COOKIE_PATH,
   maxAge,
 });
+
+/** Permesso breve (un'ora) a partire dalla chiave di rinnovo. */
+export async function refreshAccessToken(config: { id: string; secret: string }, rt: string) {
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: config.id,
+      client_secret: config.secret,
+      refresh_token: rt,
+      grant_type: "refresh_token",
+    }),
+  });
+  const data = (await r.json().catch(() => ({}))) as {
+    access_token?: string;
+    expires_in?: number;
+    scope?: string;
+    error?: string;
+  };
+  return { ok: r.ok && !!data.access_token, ...data };
+}
