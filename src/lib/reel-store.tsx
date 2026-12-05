@@ -12,6 +12,7 @@ import {
   removeMusic as removeMusicFile,
   updateProject,
   uploadMusic as uploadMusicFile,
+  uploadProjectAudio,
   saveReelVersion,
   setClipExcluded,
   signedUrls,
@@ -34,6 +35,7 @@ import {
 import type { Titles } from "./titles";
 import { newTextLayer, parseTextLayers, type TextLayer } from "./text-layers";
 import { newOverlay, parseOverlays, type OverlayLayer } from "./overlays";
+import { audioDuration, newAudioLayer, parseAudioLayers, type AudioLayer, type AudioTrack } from "./audio-layers";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
 import { MAX_UPLOAD_BYTES } from "./compress";
@@ -71,6 +73,8 @@ type ReelState = {
   texts: TextLayer[];
   /** Overlay video sopra il montaggio. */
   overlays: OverlayLayer[];
+  /** Voce fuori campo ed effetti sonori. */
+  audios: AudioLayer[];
   version: number;
 };
 
@@ -82,6 +86,7 @@ type Snapshot = {
   transitions: Record<string, Transition>;
   texts: TextLayer[];
   overlays: OverlayLayer[];
+  audios: AudioLayer[];
 };
 
 type ReelContext = ReelState & {
@@ -136,6 +141,11 @@ type ReelContext = ReelState & {
   updateOverlay: (id: string, patch: Partial<Omit<OverlayLayer, "id" | "clipId">>, key?: string) => void;
   removeOverlay: (id: string) => void;
   duplicateOverlay: (id: string) => string | null;
+  /** Carica (o, in demo, tiene in memoria) un file audio e lo mette sulla traccia all'istante `at`. */
+  addAudio: (file: Blob, name: string, track: AudioTrack, at: number, total: number) => Promise<string | null>;
+  updateAudio: (id: string, patch: Partial<Omit<AudioLayer, "id" | "path">>, key?: string) => void;
+  removeAudio: (id: string) => void;
+  duplicateAudio: (id: string) => string | null;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
   setTitles: (patch: Partial<Titles>) => Promise<void>;
@@ -159,6 +169,7 @@ const demoInitial: ReelState = {
   transitions: {},
   texts: [],
   overlays: [],
+  audios: [],
   version: 3,
 };
 
@@ -220,6 +231,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           transitions: {},
           texts: [],
           overlays: [],
+          audios: [],
           version: 0,
         },
   );
@@ -275,7 +287,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       const saved = await saveReelVersion(
         project.id,
         version,
-        toTimeline(snap.segments, snap.transitions, snap.texts, snap.overlays),
+        toTimeline(snap.segments, snap.transitions, snap.texts, snap.overlays, snap.audios),
       );
       if (saved.version > versionRef.current) {
         versionRef.current = saved.version;
@@ -309,6 +321,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         transitions: cur.transitions,
         texts: cur.texts,
         overlays: cur.overlays,
+        audios: cur.audios,
         ...patch,
       };
       const h = history.current;
@@ -321,6 +334,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             transitions: cur.transitions,
             texts: cur.texts,
             overlays: cur.overlays,
+            audios: cur.audios,
           });
         if (h.past.length > 100) h.past.shift();
         h.future = [];
@@ -347,7 +361,13 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       const snap = from.pop();
       if (!snap) return;
       const cur = stateRef.current;
-      to.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts, overlays: cur.overlays });
+      to.push({
+        segments: cur.segments,
+        transitions: cur.transitions,
+        texts: cur.texts,
+        overlays: cur.overlays,
+        audios: cur.audios,
+      });
       h.key = undefined;
       setHistorySize({ past: h.past.length, future: h.future.length });
       void apply(snap, { record: false });
@@ -391,9 +411,19 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
         const texts = parseTextLayers(reel?.timeline?.[0]?.texts);
         const overlays = parseOverlays(reel?.timeline?.[0]?.overlays);
+        const audios = parseAudioLayers(reel?.timeline?.[0]?.audios);
         versionRef.current = remote;
-        stateRef.current = { ...stateRef.current, ...base, segments, transitions, texts, overlays, version: remote };
-        setState((s) => ({ ...s, ...base, segments, transitions, texts, overlays, version: remote }));
+        stateRef.current = {
+          ...stateRef.current,
+          ...base,
+          segments,
+          transitions,
+          texts,
+          overlays,
+          audios,
+          version: remote,
+        };
+        setState((s) => ({ ...s, ...base, segments, transitions, texts, overlays, audios, version: remote }));
         // Annulla/Ripeti riguardano le modifiche fatte qui, non quelle arrivate da altri dispositivi.
         if (loaded.current) {
           history.current = { past: [], future: [], at: 0 };
@@ -430,6 +460,8 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             ...saved,
             texts: parseTextLayers(saved.texts),
             overlays: parseOverlays(saved.overlays),
+            // In demo l'audio vive solo in memoria: dopo un ricaricamento non c'è più.
+            audios: [],
           });
           versionRef.current = saved.version ?? demoInitial.version;
         }
@@ -735,6 +767,33 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         if (!l) return null;
         const copy = { ...l, id: newOverlay(l.clipId, 0, 1, 1).id, start: l.start + l.dur };
         void apply({ overlays: [...state.overlays, copy] });
+        return copy.id;
+      },
+      addAudio: async (file, name, track, at, total) => {
+        try {
+          const local = URL.createObjectURL(file);
+          const length = await audioDuration(local);
+          let path = local;
+          if (mode === "live" && project) {
+            path = await uploadProjectAudio(project, file, name);
+            URL.revokeObjectURL(local);
+          }
+          const layer = newAudioLayer(path, name, track, at, total, length);
+          void apply({ audios: [...stateRef.current.audios, layer] });
+          return layer.id;
+        } catch (e) {
+          report(e);
+          return null;
+        }
+      },
+      updateAudio: (id, patch, key) =>
+        void apply({ audios: state.audios.map((l) => (l.id === id ? { ...l, ...patch } : l)) }, { key }),
+      removeAudio: (id) => void apply({ audios: state.audios.filter((l) => l.id !== id) }),
+      duplicateAudio: (id) => {
+        const l = state.audios.find((x) => x.id === id);
+        if (!l) return null;
+        const copy = { ...l, id: newAudioLayer("", "", l.track, 0, 1, 1).id, start: l.start + l.dur };
+        void apply({ audios: [...state.audios, copy] });
         return copy.id;
       },
       undo: () => travel("undo"),

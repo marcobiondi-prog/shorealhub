@@ -13,9 +13,11 @@ import { FxOverlay } from "@/components/fx-overlay";
 import { titleOpacity } from "@/lib/titles";
 import { fitBox, TextLayersView } from "@/components/text-layers-view";
 import { OverlayLayersView } from "@/components/overlay-layers-view";
+import { AudioLayersPlayer } from "@/components/audio-layers-player";
+import { duckAt } from "@/lib/audio-layers";
 
 export function Player() {
-  const { reel, version, projectName, mode, transitions, titles, music, texts, overlays, allClips } = useReel();
+  const { reel, version, projectName, mode, transitions, titles, music, texts, overlays, audios, allClips } = useReel();
   const musicRef = useRef<HTMLAudioElement>(null);
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -61,7 +63,7 @@ export function Player() {
     return () => ro.disconnect();
   }, []);
   const [textT, setTextT] = useState(0);
-  const hasTexts = texts.length > 0 || overlays.length > 0;
+  const hasTexts = texts.length > 0 || overlays.length > 0 || audios.length > 0;
   useEffect(() => {
     if (!hasTexts || !clip) return;
     let raf = 0;
@@ -85,14 +87,20 @@ export function Player() {
     }
     if (Math.abs(a.currentTime - now) > 0.35 && now < (a.duration || Infinity)) a.currentTime = now;
     const fade = Math.max(0, Math.min(1, (times.total - now) / 2));
-    a.volume = muted ? 0 : music.volume * fade;
+    a.volume = muted ? 0 : music.volume * fade * duckAt(audios, now);
     if (a.paused) void a.play().catch(() => {});
-  }, [playing, now, music, muted, times.total]);
+  }, [playing, now, music, muted, times.total, audios]);
 
   const src = live && clip?.storagePath ? videoUrls[clip.storagePath] : undefined;
   const overlayPaths = overlays.map((l) => allClips.find((c) => c.id === l.clipId)?.storagePath);
   const paths = live
-    ? [...new Set([...reel.map((c) => c.storagePath), ...overlayPaths].filter((p): p is string => !!p))]
+    ? [
+        ...new Set(
+          [...reel.map((c) => c.storagePath), ...overlayPaths, ...audios.map((l) => l.path)].filter(
+            (p): p is string => !!p,
+          ),
+        ),
+      ]
     : [];
   const pathsKey = paths.join("|");
 
@@ -125,6 +133,13 @@ export function Player() {
   const speed = seg?.speed ?? 1;
   const segVolume = seg?.volume ?? 1;
   const color = seg ? segmentFilter(seg) : "";
+
+  // Mentre parla la voce fuori campo, l'audio della clip scende.
+  const duck = audios.length ? duckAt(audios, textT) : 1;
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v && audios.length) v.volume = Math.min(1, segVolume * duck);
+  }, [duck, segVolume, audios.length]);
 
   // Se l'utente salta a una clip, si riparte dal suo attacco e senza effetti di transizione rimasti.
   useEffect(() => {
@@ -359,6 +374,7 @@ export function Player() {
           <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
           <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
           {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
+          <AudioLayersPlayer layers={audios} urls={videoUrls} t={textT} playing={playing} muted={muted} />
           {overlays.length > 0 && screen.w > 0 && (
             <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
               <OverlayLayersView

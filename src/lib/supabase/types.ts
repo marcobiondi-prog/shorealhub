@@ -22,6 +22,8 @@ export type TimelineEntry = {
   texts?: unknown[];
   /** Solo sul primo elemento: overlay video (lib/overlays). */
   overlays?: unknown[];
+  /** Solo sul primo elemento: tracce audio aggiuntive (lib/audio-layers). */
+  audios?: unknown[];
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

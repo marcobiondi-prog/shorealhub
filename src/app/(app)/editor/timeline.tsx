@@ -7,6 +7,7 @@ import { titleSeconds, type Titles } from "@/lib/titles";
 import { TRANSITIONS, type Transition } from "@/lib/transitions";
 import { MIN_TEXT, type TextLayer } from "@/lib/text-layers";
 import { MIN_OVERLAY, type OverlayLayer } from "@/lib/overlays";
+import { MIN_AUDIO, TRACKS, type AudioLayer } from "@/lib/audio-layers";
 
 export type Tool = "select" | "razor";
 
@@ -21,7 +22,7 @@ type Drag =
   | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; from: number; speed: number; start: number }
   | {
       kind: "layer";
-      which: "text" | "overlay";
+      which: "text" | "overlay" | "audio";
       id: string;
       mode: "move" | "in" | "out";
       x0: number;
@@ -54,6 +55,9 @@ export function Timeline({
   overlays,
   selOverlayId,
   onSelectOverlay,
+  audios,
+  selAudioId,
+  onSelectAudio,
 }: {
   reel: ReelItem[];
   starts: number[];
@@ -76,8 +80,11 @@ export function Timeline({
   overlays: OverlayLayer[];
   selOverlayId: string | null;
   onSelectOverlay: (id: string) => void;
+  audios: AudioLayer[];
+  selAudioId: string | null;
+  onSelectAudio: (id: string) => void;
 }) {
-  const { trimSegment, moveSegment, splitAt, updateText, updateOverlay, allClips } = useReel();
+  const { trimSegment, moveSegment, splitAt, updateText, updateOverlay, updateAudio, allClips } = useReel();
   const lanes = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [razorX, setRazorX] = useState<number | null>(null);
@@ -158,6 +165,24 @@ export function Timeline({
     });
   };
 
+  const onAudioDown = (e: ReactPointerEvent, l: AudioLayer, mode: "move" | "in" | "out") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    onSelectAudio(l.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({
+      kind: "layer",
+      which: "audio",
+      id: l.id,
+      mode,
+      x0: e.clientX,
+      start: l.start,
+      dur: l.dur,
+      from: l.from,
+      max: l.length,
+    });
+  };
+
   const onMove = (e: ReactPointerEvent) => {
     if (tool === "razor") setRazorX(timeAt(e) * pps);
     if (!drag) return;
@@ -167,10 +192,15 @@ export function Timeline({
       const pts = [...edits, t];
       const d = dx / pps;
       const key = `${drag.which}-${drag.mode}:${drag.id}`;
-      const overlay = drag.which === "overlay";
-      const min = overlay ? MIN_OVERLAY : MIN_TEXT;
+      // Overlay e audio hanno un file sorgente: rifilando l'inizio si sposta anche l'attacco nel file.
+      const overlay = drag.which !== "text";
+      const min = drag.which === "overlay" ? MIN_OVERLAY : drag.which === "audio" ? MIN_AUDIO : MIN_TEXT;
       const update = (patch: { start?: number; dur?: number; from?: number }) =>
-        overlay ? updateOverlay(drag.id, patch, key) : updateText(drag.id, patch, key);
+        drag.which === "overlay"
+          ? updateOverlay(drag.id, patch, key)
+          : drag.which === "audio"
+            ? updateAudio(drag.id, patch, key)
+            : updateText(drag.id, patch, key);
       if (drag.mode === "move") {
         let start = Math.max(0, Math.min(total - drag.dur, drag.start + d));
         const end = snapTo(start + drag.dur, pts);
@@ -371,6 +401,52 @@ export function Timeline({
                 </div>
               ))}
             </Lane>
+
+            {TRACKS.map((track) => {
+              const list = audios.filter((l) => l.track === track.id);
+              return (
+                <Lane key={track.id} label={track.label} short={track.short} small>
+                  {list.length === 0 && (
+                    <span className="py-1.5 text-[11px] text-faint">
+                      {track.id === "voce" ? "Nessuna voce · usa «Audio»" : "Nessun effetto sonoro"}
+                    </span>
+                  )}
+                  {list.map((l) => {
+                    const on = l.id === selAudioId;
+                    return (
+                      <div
+                        key={l.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={on}
+                        aria-label={`Audio: ${l.name}`}
+                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectAudio(l.id)}
+                        onPointerDown={(e) => onAudioDown(e, l, "move")}
+                        className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                          on ? "z-10 border-white" : track.id === "voce" ? "border-[#5ab0ff]/60" : "border-[#ff8f5a]/60"
+                        } ${track.id === "voce" ? "bg-[repeating-linear-gradient(90deg,rgb(90_176_255/0.55)_0_2px,rgb(90_176_255/0.18)_2px_4px)]" : "bg-[repeating-linear-gradient(90deg,rgb(255_143_90/0.55)_0_2px,rgb(255_143_90/0.18)_2px_4px)]"}`}
+                        style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
+                      >
+                        <span className="truncate rounded bg-black/50 px-1">
+                          {l.name}
+                          {l.duck ? " · ↓ resto" : ""}
+                        </span>
+                        <span
+                          aria-hidden
+                          onPointerDown={(e) => onAudioDown(e, l, "in")}
+                          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                        />
+                        <span
+                          aria-hidden
+                          onPointerDown={(e) => onAudioDown(e, l, "out")}
+                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                        />
+                      </div>
+                    );
+                  })}
+                </Lane>
+              );
+            })}
 
             <Lane label="Testi" short="Tx" small>
               {texts.length === 0 && <span className="py-1.5 text-[11px] text-faint">Nessun testo · usa «Testo»</span>}

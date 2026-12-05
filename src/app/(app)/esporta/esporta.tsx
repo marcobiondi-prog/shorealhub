@@ -51,7 +51,7 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts, overlays, allClips } =
+  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts, overlays, audios, allClips } =
     useReel();
   const live = mode === "live";
   const { me } = useMe();
@@ -103,7 +103,13 @@ export function Esporta() {
       const path = allClips.find((c) => c.id === l.clipId)?.storagePath;
       return path ? [{ layer: l, path }] : [];
     });
-    const paths = [...new Set([...withVideo.map((c) => c.storagePath!), ...overlayClips.map((o) => o.path)])];
+    const paths = [
+      ...new Set([
+        ...withVideo.map((c) => c.storagePath!),
+        ...overlayClips.map((o) => o.path),
+        ...audios.map((l) => l.path),
+      ]),
+    ];
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError(null);
@@ -140,6 +146,7 @@ export function Esporta() {
         titles,
         texts,
         overlays: overlayClips.filter((o) => urls[o.path]).map((o) => ({ layer: o.layer, url: urls[o.path] })),
+        audios: audios.filter((l) => urls[l.path]).map((l) => ({ layer: l, url: urls[l.path] })),
         music: music?.url ? { url: music.url, volume: music.volume } : null,
         aspect: format,
         quality,
