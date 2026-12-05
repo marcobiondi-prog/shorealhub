@@ -18,17 +18,44 @@ export type HapticKind =
   | "warn";
 
 // Sotto i 10-15 ms molti motori di vibrazione Android non partono nemmeno: durate ben percepibili.
+// Il web non permette di scegliere la potenza del motore, solo la durata: più lunga = più forte.
 const PATTERNS: Record<HapticKind, number | number[]> = {
-  tick: 15,
-  select: 22,
-  snap: 35,
-  success: [25, 70, 35],
-  warn: [45, 70, 45],
+  tick: 25,
+  select: 35,
+  snap: 55,
+  success: [45, 80, 60],
+  warn: [75, 80, 75],
+};
+
+export type HapticStrength = "leggera" | "media" | "forte";
+export const STRENGTHS: { id: HapticStrength; label: string }[] = [
+  { id: "leggera", label: "Leggera" },
+  { id: "media", label: "Media" },
+  { id: "forte", label: "Forte" },
+];
+/** Moltiplicatore delle durate di vibrazione (le pause tra due impulsi restano uguali). */
+const SCALE: Record<HapticStrength, number> = { leggera: 0.6, media: 1, forte: 1.7 };
+const STRENGTH_KEY = "reelhub.haptics.strength";
+
+export function hapticStrength(): HapticStrength {
+  if (typeof window === "undefined") return "media";
+  const v = localStorage.getItem(STRENGTH_KEY);
+  return v === "leggera" || v === "forte" ? v : "media";
+}
+
+export function setHapticStrength(s: HapticStrength) {
+  localStorage.setItem(STRENGTH_KEY, s);
+  haptic("snap");
+}
+
+const scaled = (p: number | number[]) => {
+  const k = SCALE[hapticStrength()];
+  return Array.isArray(p) ? p.map((v, i) => (i % 2 === 0 ? Math.round(v * k) : v)) : Math.round(p * k);
 };
 /** Quanti "tap" su iPhone per ogni tipo (distanziati), dato che l'intensità non si sceglie. */
 const IOS_TAPS: Record<HapticKind, number> = { tick: 1, select: 1, snap: 1, success: 2, warn: 3 };
 /** Distanza minima tra due scatti uguali, per non far ronzare il telefono mentre si trascina. */
-const MIN_GAP: Record<HapticKind, number> = { tick: 60, select: 30, snap: 80, success: 120, warn: 120 };
+const MIN_GAP: Record<HapticKind, number> = { tick: 80, select: 40, snap: 100, success: 150, warn: 150 };
 
 const KEY = "reelhub.haptics";
 const last: Partial<Record<HapticKind, number>> = {};
@@ -81,7 +108,7 @@ export function haptic(kind: HapticKind = "select") {
   last[kind] = now;
   if (typeof navigator.vibrate === "function") {
     try {
-      navigator.vibrate(PATTERNS[kind]);
+      navigator.vibrate(scaled(PATTERNS[kind]));
     } catch {
       /* alcuni browser rifiutano la vibrazione senza un gesto dell'utente */
     }
