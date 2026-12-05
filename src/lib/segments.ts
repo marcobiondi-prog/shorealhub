@@ -97,8 +97,13 @@ export function fromTimeline(timeline: TimelineEntry[], durationOf: (clipId: str
   return { segments, transitions };
 }
 
-export function toTimeline(segments: Segment[], transitions: Record<string, Transition>): TimelineEntry[] {
-  return segments.map((s) => ({
+/** I livelli di testo viaggiano sul primo elemento della timeline. */
+export function toTimeline(
+  segments: Segment[],
+  transitions: Record<string, Transition>,
+  texts: unknown[] = [],
+): TimelineEntry[] {
+  return segments.map((s, i) => ({
     clip_id: s.clipId,
     seg_id: s.id,
     in: Math.round(s.in * 1000) / 1000,
@@ -110,5 +115,6 @@ export function toTimeline(segments: Segment[], transitions: Record<string, Tran
     ...(s.look && s.look !== "nessuno" ? { look: s.look } : {}),
     ...(s.anim ? { anim: s.anim } : {}),
     ...(s.fx ? { fx: s.fx } : {}),
+    ...(i === 0 && texts.length ? { texts } : {}),
   }));
 }

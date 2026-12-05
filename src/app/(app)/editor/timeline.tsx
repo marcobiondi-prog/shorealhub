@@ -5,6 +5,7 @@ import { thumb } from "@/lib/data";
 import { formatTime, useReel, type ReelItem } from "@/lib/reel-store";
 import { titleSeconds, type Titles } from "@/lib/titles";
 import { TRANSITIONS, type Transition } from "@/lib/transitions";
+import { MIN_TEXT, type TextLayer } from "@/lib/text-layers";
 
 export type Tool = "select" | "razor";
 
@@ -17,6 +18,7 @@ const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
 type Drag =
   | { kind: "move"; id: string; x0: number; dx: number; active: boolean }
   | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; from: number; speed: number; start: number }
+  | { kind: "text"; id: string; mode: "move" | "in" | "out"; x0: number; start: number; dur: number }
   | null;
 
 export function Timeline({
@@ -34,6 +36,9 @@ export function Timeline({
   transitions,
   titles,
   music,
+  texts,
+  selTextId,
+  onSelectText,
 }: {
   reel: ReelItem[];
   starts: number[];
@@ -50,8 +55,11 @@ export function Timeline({
   transitions: Record<string, Transition>;
   titles: Titles;
   music: { name: string; volume: number } | null;
+  texts: TextLayer[];
+  selTextId: string | null;
+  onSelectText: (id: string) => void;
 }) {
-  const { trimSegment, moveSegment, splitAt } = useReel();
+  const { trimSegment, moveSegment, splitAt, updateText } = useReel();
   const lanes = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [razorX, setRazorX] = useState<number | null>(null);
@@ -104,10 +112,38 @@ export function Timeline({
     });
   };
 
+  const onTextDown = (e: ReactPointerEvent, l: TextLayer, mode: "move" | "in" | "out") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    onSelectText(l.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ kind: "text", id: l.id, mode, x0: e.clientX, start: l.start, dur: l.dur });
+  };
+
   const onMove = (e: ReactPointerEvent) => {
     if (tool === "razor") setRazorX(timeAt(e) * pps);
     if (!drag) return;
     const dx = e.clientX - drag.x0;
+    if (drag.kind === "text") {
+      // Testi: si spostano o si allungano liberamente, agganciandosi ai tagli e al cursore.
+      const pts = [...edits, t];
+      const d = dx / pps;
+      const key = `text-${drag.mode}:${drag.id}`;
+      if (drag.mode === "move") {
+        let start = Math.max(0, Math.min(total - drag.dur, drag.start + d));
+        const end = snapTo(start + drag.dur, pts);
+        start = snapTo(start, pts) !== start ? snapTo(start, pts) : end - drag.dur;
+        updateText(drag.id, { start: Math.max(0, start) }, key);
+      } else if (drag.mode === "in") {
+        const end = drag.start + drag.dur;
+        const start = Math.max(0, Math.min(end - MIN_TEXT, snapTo(drag.start + d, pts)));
+        updateText(drag.id, { start, dur: end - start }, key);
+      } else {
+        const end = Math.max(drag.start + MIN_TEXT, Math.min(total, snapTo(drag.start + drag.dur + d, pts)));
+        updateText(drag.id, { dur: end - drag.start }, key);
+      }
+      return;
+    }
     if (drag.kind === "move") {
       setDrag({ ...drag, dx, active: drag.active || Math.abs(dx) > 4 });
       return;
@@ -248,6 +284,40 @@ export function Timeline({
                   </span>
                 </div>
               ))}
+            </Lane>
+
+            <Lane label="Testi" short="Tx" small>
+              {texts.length === 0 && <span className="py-1.5 text-[11px] text-faint">Nessun testo · usa «Testo»</span>}
+              {texts.map((l) => {
+                const on = l.id === selTextId;
+                return (
+                  <div
+                    key={l.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={on}
+                    aria-label={`Testo: ${l.text}`}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectText(l.id)}
+                    onPointerDown={(e) => onTextDown(e, l, "move")}
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                      on ? "z-10 border-white bg-[#f0b429]/55" : "border-[#f0b429]/60 bg-[#f0b429]/30"
+                    }`}
+                    style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
+                  >
+                    <span className="truncate">{l.text.replace(/\n/g, " ") || "Testo"}</span>
+                    <span
+                      aria-hidden
+                      onPointerDown={(e) => onTextDown(e, l, "in")}
+                      className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                    />
+                    <span
+                      aria-hidden
+                      onPointerDown={(e) => onTextDown(e, l, "out")}
+                      className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                    />
+                  </div>
+                );
+              })}
             </Lane>
 
             <Lane label="Titoli" short="T" small>

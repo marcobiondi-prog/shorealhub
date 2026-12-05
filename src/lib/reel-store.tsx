@@ -32,6 +32,7 @@ import {
   type Segment,
 } from "./segments";
 import type { Titles } from "./titles";
+import { newTextLayer, parseTextLayers, type TextLayer } from "./text-layers";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
 import { MAX_UPLOAD_BYTES } from "./compress";
@@ -65,13 +66,15 @@ type ReelState = {
   segments: Segment[];
   /** Transizione in uscita di ogni segmento del reel (assente = taglio). */
   transitions: Record<string, Transition>;
+  /** Livelli di testo sopra il video. */
+  texts: TextLayer[];
   version: number;
 };
 
 /** Elemento del reel: la clip con i dati del segmento. `id` è quello del segmento, `seconds` la sua durata nel reel. */
 export type ReelItem = Clip & { seg: Segment; clipId: string; clipSeconds: number };
 
-type Snapshot = { segments: Segment[]; transitions: Record<string, Transition> };
+type Snapshot = { segments: Segment[]; transitions: Record<string, Transition>; texts: TextLayer[] };
 
 type ReelContext = ReelState & {
   /** "demo" con i dati di esempio, "live" con le clip dell'utente su Supabase. */
@@ -116,6 +119,11 @@ type ReelContext = ReelState & {
   canUndo: boolean;
   canRedo: boolean;
   setTransition: (id: string, t: Transition) => void;
+  /** Aggiunge un testo all'istante `at` del reel; restituisce il suo id. */
+  addText: (at: number, total: number) => string;
+  updateText: (id: string, patch: Partial<Omit<TextLayer, "id">>, key?: string) => void;
+  removeText: (id: string) => void;
+  duplicateText: (id: string) => string | null;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
   setTitles: (patch: Partial<Titles>) => Promise<void>;
@@ -137,6 +145,7 @@ const demoInitial: ReelState = {
     wholeClip(id, demoClips.find((c) => c.id === id)?.seconds ?? 5),
   ),
   transitions: {},
+  texts: [],
   version: 3,
 };
 
@@ -190,7 +199,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ReelState>(
     mode === "demo"
       ? demoInitial
-      : { excluded: [], length: 60, preset: "auto", segments: [], transitions: {}, version: 0 },
+      : { excluded: [], length: 60, preset: "auto", segments: [], transitions: {}, texts: [], version: 0 },
   );
   const [rows, setRows] = useState<ClipRow[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -241,7 +250,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, version }));
     if (mode !== "live" || !project) return;
     try {
-      const saved = await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions));
+      const saved = await saveReelVersion(project.id, version, toTimeline(snap.segments, snap.transitions, snap.texts));
       if (saved.version > versionRef.current) {
         versionRef.current = saved.version;
         setState((s) => ({ ...s, version: saved.version }));
@@ -267,13 +276,14 @@ export function ReelProvider({ children }: { children: ReactNode }) {
   const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
 
   const apply = useCallback(
-    (next: Snapshot, opts: { key?: string; immediate?: boolean; record?: boolean } = {}) => {
+    (patch: Partial<Snapshot>, opts: { key?: string; immediate?: boolean; record?: boolean } = {}) => {
       const cur = stateRef.current;
+      const next: Snapshot = { segments: cur.segments, transitions: cur.transitions, texts: cur.texts, ...patch };
       const h = history.current;
       if (opts.record !== false) {
         const now = Date.now();
         const coalesce = !!opts.key && h.key === opts.key && now - h.at < 1500;
-        if (!coalesce) h.past.push({ segments: cur.segments, transitions: cur.transitions });
+        if (!coalesce) h.past.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts });
         if (h.past.length > 100) h.past.shift();
         h.future = [];
         h.key = opts.key;
@@ -299,7 +309,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       const snap = from.pop();
       if (!snap) return;
       const cur = stateRef.current;
-      to.push({ segments: cur.segments, transitions: cur.transitions });
+      to.push({ segments: cur.segments, transitions: cur.transitions, texts: cur.texts });
       h.key = undefined;
       setHistorySize({ past: h.past.length, future: h.future.length });
       void apply(snap, { record: false });
@@ -341,9 +351,10 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           list.map((c) => [c.id, Number(c.duration_seconds) > 0 ? Number(c.duration_seconds) : 1]),
         );
         const { segments, transitions } = fromTimeline(reel?.timeline ?? [], (id) => durations.get(id));
+        const texts = parseTextLayers(reel?.timeline?.[0]?.texts);
         versionRef.current = remote;
-        stateRef.current = { ...stateRef.current, ...base, segments, transitions, version: remote };
-        setState((s) => ({ ...s, ...base, segments, transitions, version: remote }));
+        stateRef.current = { ...stateRef.current, ...base, segments, transitions, texts, version: remote };
+        setState((s) => ({ ...s, ...base, segments, transitions, texts, version: remote }));
         // Annulla/Ripeti riguardano le modifiche fatte qui, non quelle arrivate da altri dispositivi.
         if (loaded.current) {
           history.current = { past: [], future: [], at: 0 };
@@ -375,7 +386,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             );
           delete saved.order;
           // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
-          setState({ ...demoInitial, ...saved });
+          setState({ ...demoInitial, ...saved, texts: parseTextLayers(saved.texts) });
           versionRef.current = saved.version ?? demoInitial.version;
         }
       } catch {
@@ -649,6 +660,21 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         const i = Math.max(0, Math.min(segments.length, at));
         void withSegments([...segments.slice(0, i), seg, ...segments.slice(i)]);
         return seg.id;
+      },
+      addText: (at, total) => {
+        const layer = newTextLayer(at, total);
+        void apply({ texts: [...state.texts, layer] });
+        return layer.id;
+      },
+      updateText: (id, patch, key) =>
+        void apply({ texts: state.texts.map((l) => (l.id === id ? { ...l, ...patch } : l)) }, { key }),
+      removeText: (id) => void apply({ texts: state.texts.filter((l) => l.id !== id) }),
+      duplicateText: (id) => {
+        const l = state.texts.find((x) => x.id === id);
+        if (!l) return null;
+        const copy = { ...l, id: newTextLayer(0, 1).id, start: l.start + l.dur };
+        void apply({ texts: [...state.texts, copy] });
+        return copy.id;
       },
       undo: () => travel("undo"),
       redo: () => travel("redo"),

@@ -11,9 +11,10 @@ import { segmentFilter } from "@/lib/segments";
 import { clipFrame, frameFilter, frameTransform, fxOverlays } from "@/lib/effects";
 import { FxOverlay } from "@/components/fx-overlay";
 import { titleOpacity } from "@/lib/titles";
+import { fitBox, TextLayersView } from "@/components/text-layers-view";
 
 export function Player() {
-  const { reel, version, projectName, mode, transitions, titles, music } = useReel();
+  const { reel, version, projectName, mode, transitions, titles, music, texts } = useReel();
   const musicRef = useRef<HTMLAudioElement>(null);
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -47,6 +48,31 @@ export function Player() {
   const kind = clip ? (transitions[clip.id] ?? "taglio") : "taglio";
   const now = start + Math.min(elapsed, clip?.seconds ?? 0);
   const fades = titleOpacity(now, times.total);
+
+  // Livelli di testo: il tempo si legge dal video a ogni fotogramma, così le animazioni sono fluide.
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScreen({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [textT, setTextT] = useState(0);
+  const hasTexts = texts.length > 0;
+  useEffect(() => {
+    if (!hasTexts || !clip) return;
+    let raf = 0;
+    const tick = () => {
+      const v = videoRef.current;
+      const local = v && live ? Math.max(0, (v.currentTime - clip.seg.in) / clip.seg.speed) : elapsed;
+      setTextT(start + Math.min(local, clip.seconds));
+      if (playing) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [hasTexts, clip, start, playing, live, elapsed]);
 
   // Musica: segue la posizione nel reel e sfuma negli ultimi due secondi.
   useEffect(() => {
@@ -265,6 +291,7 @@ export function Player() {
         className="relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[420px] max-md:flex-none"
       >
         <div
+          ref={screenRef}
           className="relative flex-1 max-md:aspect-[4/5] max-md:flex-none"
           style={src ? undefined : { background: thumb(clip) }}
         >
@@ -328,6 +355,16 @@ export function Player() {
           <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
           <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
           {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
+          {hasTexts && screen.w > 0 && (
+            <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
+              <TextLayersView
+                layers={texts}
+                t={textT}
+                width={fitBox(screen.w, screen.h).width}
+                height={fitBox(screen.w, screen.h).height}
+              />
+            </div>
+          )}
           {titles.enabled && fades.open > 0 && (
             <div
               aria-hidden="true"

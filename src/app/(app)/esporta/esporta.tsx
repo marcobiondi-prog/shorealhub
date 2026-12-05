@@ -51,7 +51,7 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, projectId, mode, transitions, titles, music } = useReel();
+  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts } = useReel();
   const live = mode === "live";
   const { me } = useMe();
   const limits = limitsOf(me?.plan);
@@ -132,6 +132,7 @@ export function Esporta() {
           })),
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         titles,
+        texts,
         music: music?.url ? { url: music.url, volume: music.volume } : null,
         aspect: format,
         quality,

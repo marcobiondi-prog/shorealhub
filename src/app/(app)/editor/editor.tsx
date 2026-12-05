@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ButtonLink, PageTitle } from "@/components/ui";
-import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors } from "@/components/icons";
+import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors, IconText } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
@@ -10,6 +10,7 @@ import { EffectControls, type EffectTab, type PreviewKind } from "./effect-contr
 import { Monitor } from "./monitor";
 import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
+import { TextControls } from "./text-controls";
 import { FPS, indexAt, timecode, usePlayback, useReelTimes } from "./use-playback";
 
 const SHORTCUTS: [string, string][] = [
@@ -38,12 +39,18 @@ const toolBtn = (on: boolean) =>
 
 export function Editor() {
   const r = useReel();
-  const { reel, version, projectName, transitions, titles, music, mode, allClips } = r;
+  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts } = r;
   const times = useReelTimes(reel, transitions);
   const total = times.total;
   const play = usePlayback(total);
   const { t } = play;
-  const [selId, setSelId] = useState<string | null>(null);
+  const [selId, setSelIdRaw] = useState<string | null>(null);
+  const [selTextId, setSelTextId] = useState<string | null>(null);
+  /** Una sola selezione alla volta: una clip oppure un testo. */
+  const setSelId = (id: string | null) => {
+    setSelIdRaw(id);
+    if (id) setSelTextId(null);
+  };
   const [tool, setTool] = useState<Tool>("select");
   const [snap, setSnap] = useState(true);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -71,6 +78,7 @@ export function Editor() {
       : null;
   const sel = reel.find((c) => c.id === selId) ?? null;
   const selIndex = sel ? reel.indexOf(sel) : -1;
+  const selText = texts.find((l) => l.id === selTextId) ?? null;
 
   // Lo zoom "adatta" riempie la larghezza disponibile.
   useEffect(() => {
@@ -98,7 +106,7 @@ export function Editor() {
   }, [pathsKey]);
 
   // Telefono: appena si seleziona una clip, monitor e timeline salgono sopra la barra degli strumenti.
-  const hasSel = selId !== null;
+  const hasSel = selId !== null || selTextId !== null;
   useEffect(() => {
     if (!hasSel) return;
     const phone = innerWidth < 768 || document.documentElement.classList.contains("force-portrait");
@@ -120,6 +128,30 @@ export function Editor() {
       play.setRate(0);
       play.seek(from);
     }
+  };
+
+  /** Seleziona un testo e porta il cursore dentro la sua durata, per vederlo nel monitor. */
+  const selectText = (id: string) => {
+    setSelIdRaw(null);
+    setSelTextId(id);
+    const l = texts.find((x) => x.id === id);
+    if (l && (t < l.start || t > l.start + l.dur)) {
+      play.setRate(0);
+      play.seek(l.start + Math.min(l.dur / 2, 1));
+    }
+  };
+  const addText = () => {
+    const id = r.addText(t, total);
+    setSelIdRaw(null);
+    setSelTextId(id);
+    // Il testo entra in dissolvenza: il cursore va dove è già del tutto visibile.
+    play.setRate(0);
+    play.seek(Math.min(total, Math.max(0, Math.min(t, total - 3)) + 0.6));
+  };
+  const deleteText = () => {
+    if (!selTextId) return;
+    r.removeText(selTextId);
+    setSelTextId(null);
   };
 
   // Anteprima di un'animazione: si riproduce il pezzo di clip interessato e ci si ferma alla sua fine.
@@ -158,6 +190,7 @@ export function Editor() {
     if (id) setSelId(id);
   };
   const rippleDelete = () => {
+    if (selTextId) return deleteText();
     if (!sel) return;
     const next = reel[selIndex + 1] ?? reel[selIndex - 1];
     r.removeFromReel(sel.id);
@@ -258,7 +291,7 @@ export function Editor() {
 
   return (
     <main
-      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
+      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
@@ -316,6 +349,10 @@ export function Editor() {
           outgoing={outgoing}
           titles={titles}
           music={music}
+          texts={texts}
+          selTextId={selTextId}
+          onSelectText={selectText}
+          onMoveText={(id, x, y) => r.updateText(id, { x, y }, `move:${id}`)}
         >
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
             <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
@@ -396,7 +433,24 @@ export function Editor() {
           </div>
         </Monitor>
 
-        {sel ? (
+        {selText ? (
+          <TextControls
+            key={selText.id}
+            layer={selText}
+            total={total}
+            onClose={() => setSelTextId(null)}
+            onDuplicate={() => {
+              const id = r.duplicateText(selText.id);
+              if (id) setSelTextId(id);
+            }}
+            onDelete={deleteText}
+            onPreview={() => {
+              stopAt.current = Math.min(total, selText.start + Math.min(selText.dur, 2.5));
+              play.seek(selText.start);
+              play.setRate(1);
+            }}
+          />
+        ) : sel ? (
           <EffectControls
             item={sel}
             isLast={selIndex === reel.length - 1}
@@ -416,6 +470,7 @@ export function Editor() {
             <p>
               Seleziona una clip nella timeline per regolare attacco, stacco, velocità, volume, colore e transizione.
             </p>
+            <p>Con «Testo» aggiungi una scritta al cursore: la sposti trascinandola sul monitor.</p>
           </section>
         )}
       </div>
@@ -444,6 +499,15 @@ export function Editor() {
         >
           <IconScissors size={15} /> Lama <kbd className="text-[10px] text-faint max-md:hidden">C</kbd>
         </button>
+        <button
+          type="button"
+          className={toolBtn(false)}
+          onClick={addText}
+          disabled={total <= 0}
+          title="Aggiungi un testo al cursore"
+        >
+          <IconText size={15} /> Testo
+        </button>
         <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
@@ -458,7 +522,7 @@ export function Editor() {
           type="button"
           className={toolBtn(false)}
           onClick={rippleDelete}
-          disabled={!sel}
+          disabled={!sel && !selText}
           title="Elimina la clip selezionata e chiudi il vuoto (Canc)"
         >
           Elimina con chiusura
@@ -588,6 +652,9 @@ export function Editor() {
           transitions={transitions}
           titles={titles}
           music={music}
+          texts={texts}
+          selTextId={selTextId}
+          onSelectText={selectText}
         />
       </div>
       <TitlesMusic />

@@ -35,6 +35,7 @@ import {
   type Overlay,
 } from "./effects";
 import { drawTitles, type Titles } from "./titles";
+import { drawTextLayers, type TextLayer } from "./text-layers";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
 export type Quality = "720p" | "1080p" | "4K";
@@ -103,6 +104,8 @@ export async function renderReel(opts: {
   transitions?: Transition[];
   /** Titoli di apertura e chiusura. */
   titles?: Titles;
+  /** Livelli di testo sopra il video. */
+  texts?: TextLayer[];
   /** Traccia musicale (URL leggibile dal browser) e suo volume 0-1. */
   music?: { url: string; volume: number } | null;
   aspect: AspectId;
@@ -401,6 +404,7 @@ export async function renderReel(opts: {
           readers.delete(k);
         }
       }
+      if (opts.texts?.length) drawTextLayers(ctx, width, height, n / FPS, opts.texts);
       if (opts.titles) drawTitles(ctx, width, height, n / FPS, totalFrames / FPS, opts.titles);
       await videoSource.add(n / FPS, 1 / FPS);
       if (n % 5 === 0)
