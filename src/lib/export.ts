@@ -37,6 +37,7 @@ import {
 import { drawTitles, type Titles } from "./titles";
 import { drawTextLayers, type TextLayer } from "./text-layers";
 import { drawOverlay, overlayFrame, overlayHeight, type OverlayLayer } from "./overlays";
+import { DUCK_LEVEL, DUCK_RAMP, duckIntervals, type AudioLayer } from "./audio-layers";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
 export type Quality = "720p" | "1080p" | "4K";
@@ -109,6 +110,8 @@ export async function renderReel(opts: {
   texts?: TextLayer[];
   /** Overlay video, ciascuno con l'URL leggibile della sua clip. */
   overlays?: { layer: OverlayLayer; url: string }[];
+  /** Voce fuori campo ed effetti sonori, ciascuno con l'URL leggibile del suo file. */
+  audios?: { layer: AudioLayer; url: string }[];
   /** Traccia musicale (URL leggibile dal browser) e suo volume 0-1. */
   music?: { url: string; volume: number } | null;
   aspect: AspectId;
@@ -181,7 +184,15 @@ export async function renderReel(opts: {
       if (!res.ok) throw new Error("Traccia musicale non disponibile");
       musicData = await res.arrayBuffer();
     }
-    const withAudio = clips.some((c) => c.audio && c.volume > 0) || !!musicData;
+    // Voce ed effetti: si scaricano subito, come la musica.
+    const extra = await Promise.all(
+      (opts.audios ?? []).map(async ({ layer, url }) => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Audio «${layer.name}» non disponibile`);
+        return { layer, data: await res.arrayBuffer() };
+      }),
+    );
+    const withAudio = clips.some((c) => c.audio && c.volume > 0) || !!musicData || extra.length > 0;
     const audioCodec = withAudio
       ? await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(), {
           numberOfChannels: 2,
@@ -211,13 +222,23 @@ export async function renderReel(opts: {
     // Audio: un unico mix dell'intero reel, con dissolvenza incrociata dove le clip si sovrappongono.
     if (audioSource) {
       const mix = new OfflineAudioContext(2, Math.round((totalFrames / FPS) * SAMPLE_RATE), SAMPLE_RATE);
+      // Audio delle clip e musica passano da qui: mentre parla la voce fuori campo si abbassano.
+      const bed = mix.createGain();
+      bed.connect(mix.destination);
+      bed.gain.setValueAtTime(1, 0);
+      for (const [a, b] of duckIntervals((opts.audios ?? []).map((x) => x.layer))) {
+        bed.gain.setValueAtTime(1, Math.max(0, a - DUCK_RAMP));
+        bed.gain.linearRampToValueAtTime(DUCK_LEVEL, Math.max(0, a));
+        bed.gain.setValueAtTime(DUCK_LEVEL, b);
+        bed.gain.linearRampToValueAtTime(1, b + DUCK_RAMP);
+      }
       for (const [k, clip] of clips.entries()) {
         if (!clip.audio || clip.volume <= 0) continue;
         abortIfNeeded();
         const at = offsets[k] / FPS;
         const seconds = clip.frames / FPS;
         const gain = mix.createGain();
-        gain.connect(mix.destination);
+        gain.connect(bed);
         const fadeIn = k > 0 ? overlapFrames[k - 1] / FPS : 0;
         const fadeOut = overlapFrames[k] / FPS;
         const vol = clip.volume;
@@ -250,8 +271,24 @@ export async function renderReel(opts: {
         gain.gain.setValueAtTime(opts.music.volume, 0);
         gain.gain.setValueAtTime(opts.music.volume, Math.max(0, end - 2));
         gain.gain.linearRampToValueAtTime(0, end);
-        track.connect(gain).connect(mix.destination);
+        track.connect(gain).connect(bed);
         track.start(0);
+      }
+      for (const { layer, data } of extra) {
+        abortIfNeeded();
+        const node = mix.createBufferSource();
+        node.buffer = await mix.decodeAudioData(data);
+        const gain = mix.createGain();
+        const a = layer.start;
+        const b = layer.start + layer.dur;
+        gain.gain.setValueAtTime(layer.fadeIn > 0 ? 0 : layer.volume, a);
+        if (layer.fadeIn > 0) gain.gain.linearRampToValueAtTime(layer.volume, a + layer.fadeIn);
+        if (layer.fadeOut > 0) {
+          gain.gain.setValueAtTime(layer.volume, Math.max(a, b - layer.fadeOut));
+          gain.gain.linearRampToValueAtTime(0, b);
+        }
+        node.connect(gain).connect(mix.destination);
+        node.start(a, layer.from, layer.dur);
       }
       await audioSource.add(await mix.startRendering());
     }

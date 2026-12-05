@@ -11,6 +11,7 @@ import {
   IconPlus,
   IconScissors,
   IconText,
+  IconVolume,
 } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
@@ -21,6 +22,8 @@ import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
 import { TextControls } from "./text-controls";
 import { OverlayControls } from "./overlay-controls";
+import { AudioControls } from "./audio-controls";
+import { AudioAdd } from "./audio-add";
 import { FPS, indexAt, timecode, usePlayback, useReelTimes } from "./use-playback";
 
 const SHORTCUTS: [string, string][] = [
@@ -49,33 +52,31 @@ const toolBtn = (on: boolean) =>
 
 export function Editor() {
   const r = useReel();
-  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts, overlays } = r;
+  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts, overlays, audios } = r;
   const times = useReelTimes(reel, transitions);
   const total = times.total;
   const play = usePlayback(total);
   const { t } = play;
+  /** Una sola selezione alla volta: una clip oppure un livello (testo, overlay, audio). */
   const [selId, setSelIdRaw] = useState<string | null>(null);
-  const [selTextId, setSelTextIdRaw] = useState<string | null>(null);
-  const [selOverlayId, setSelOverlayIdRaw] = useState<string | null>(null);
+  const [layerSel, setLayerSel] = useState<{ kind: "text" | "overlay" | "audio"; id: string } | null>(null);
   const [pickOverlay, setPickOverlay] = useState(false);
-  const setSelTextId = (id: string | null) => {
-    setSelTextIdRaw(id);
-    if (id) setSelOverlayIdRaw(null);
+  const [audioDialog, setAudioDialog] = useState(false);
+  /** Istante del reel da cui parte la registrazione in corso. */
+  const [recording, setRecording] = useState<number | null>(null);
+  const selTextId = layerSel?.kind === "text" ? layerSel.id : null;
+  const selOverlayId = layerSel?.kind === "overlay" ? layerSel.id : null;
+  const selAudioId = layerSel?.kind === "audio" ? layerSel.id : null;
+  const selectLayer = (kind: "text" | "overlay" | "audio", id: string | null) => {
+    setLayerSel(id ? { kind, id } : null);
+    if (id) setSelIdRaw(null);
   };
-  const setSelOverlayId = (id: string | null) => {
-    setSelOverlayIdRaw(id);
-    if (id) {
-      setSelTextIdRaw(null);
-      setSelIdRaw(null);
-    }
-  };
-  /** Una sola selezione alla volta: una clip oppure un testo. */
+  const setSelTextId = (id: string | null) => selectLayer("text", id);
+  const setSelOverlayId = (id: string | null) => selectLayer("overlay", id);
+  const setSelAudioId = (id: string | null) => selectLayer("audio", id);
   const setSelId = (id: string | null) => {
     setSelIdRaw(id);
-    if (id) {
-      setSelTextIdRaw(null);
-      setSelOverlayIdRaw(null);
-    }
+    if (id) setLayerSel(null);
   };
   const [tool, setTool] = useState<Tool>("select");
   const [snap, setSnap] = useState(true);
@@ -106,6 +107,7 @@ export function Editor() {
   const selIndex = sel ? reel.indexOf(sel) : -1;
   const selText = texts.find((l) => l.id === selTextId) ?? null;
   const selOverlay = overlays.find((l) => l.id === selOverlayId) ?? null;
+  const selAudio = audios.find((l) => l.id === selAudioId) ?? null;
   const selOverlayClip = selOverlay ? allClips.find((c) => c.id === selOverlay.clipId) : undefined;
 
   // Lo zoom "adatta" riempie la larghezza disponibile.
@@ -125,7 +127,13 @@ export function Editor() {
   const overlayPaths = overlays.map((l) => allClips.find((c) => c.id === l.clipId)?.storagePath);
   const paths =
     mode === "live"
-      ? [...new Set([...reel.map((c) => c.storagePath), ...overlayPaths].filter((p): p is string => !!p))]
+      ? [
+          ...new Set(
+            [...reel.map((c) => c.storagePath), ...overlayPaths, ...audios.map((l) => l.path)].filter(
+              (p): p is string => !!p,
+            ),
+          ),
+        ]
       : [];
   const pathsKey = paths.sort().join("|");
   useEffect(() => {
@@ -138,7 +146,7 @@ export function Editor() {
   }, [pathsKey]);
 
   // Telefono: appena si seleziona una clip, monitor e timeline salgono sopra la barra degli strumenti.
-  const hasSel = selId !== null || selTextId !== null || selOverlayId !== null;
+  const hasSel = selId !== null || layerSel !== null;
   useEffect(() => {
     if (!hasSel) return;
     const phone = innerWidth < 768 || document.documentElement.classList.contains("force-portrait");
@@ -200,7 +208,22 @@ export function Editor() {
   const deleteOverlay = () => {
     if (!selOverlayId) return;
     r.removeOverlay(selOverlayId);
-    setSelOverlayIdRaw(null);
+    setLayerSel(null);
+  };
+  const selectAudio = (id: string) => {
+    setSelAudioId(id);
+    const l = audios.find((x) => x.id === id);
+    if (l && (t < l.start || t > l.start + l.dur)) {
+      play.setRate(0);
+      play.seek(l.start);
+    }
+  };
+  /** La registrazione della voce parte dal cursore: il montaggio scorre in muto. */
+  const recordFrom = useRef(0);
+  const deleteAudio = () => {
+    if (!selAudioId) return;
+    r.removeAudio(selAudioId);
+    setLayerSel(null);
   };
   const deleteText = () => {
     if (!selTextId) return;
@@ -246,6 +269,7 @@ export function Editor() {
   const rippleDelete = () => {
     if (selTextId) return deleteText();
     if (selOverlayId) return deleteOverlay();
+    if (selAudioId) return deleteAudio();
     if (!sel) return;
     const next = reel[selIndex + 1] ?? reel[selIndex - 1];
     r.removeFromReel(sel.id);
@@ -346,7 +370,7 @@ export function Editor() {
 
   return (
     <main
-      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
+      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay || selAudio ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
@@ -414,6 +438,8 @@ export function Editor() {
           selOverlayId={selOverlayId}
           onSelectOverlay={selectOverlay}
           onMoveOverlay={(id, x, y) => r.updateOverlay(id, { x, y }, `omove:${id}`)}
+          audios={audios}
+          mute={recording !== null}
         >
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
             <span className="min-w-[150px] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
@@ -494,7 +520,24 @@ export function Editor() {
           </div>
         </Monitor>
 
-        {selOverlay ? (
+        {selAudio ? (
+          <AudioControls
+            key={selAudio.id}
+            layer={selAudio}
+            total={total}
+            onClose={() => setLayerSel(null)}
+            onDuplicate={() => {
+              const id = r.duplicateAudio(selAudio.id);
+              if (id) setSelAudioId(id);
+            }}
+            onDelete={deleteAudio}
+            onPreview={() => {
+              stopAt.current = Math.min(total, selAudio.start + selAudio.dur);
+              play.seek(selAudio.start);
+              play.setRate(1);
+            }}
+          />
+        ) : selOverlay ? (
           <OverlayControls
             key={selOverlay.id}
             layer={selOverlay}
@@ -503,7 +546,7 @@ export function Editor() {
               selOverlayClip ? (selOverlayClip.duration ?? selOverlayClip.seconds) : selOverlay.from + selOverlay.dur
             }
             total={total}
-            onClose={() => setSelOverlayIdRaw(null)}
+            onClose={() => setLayerSel(null)}
             onDuplicate={() => {
               const id = r.duplicateOverlay(selOverlay.id);
               if (id) setSelOverlayId(id);
@@ -600,6 +643,16 @@ export function Editor() {
         >
           <IconFilm size={15} /> Overlay
         </button>
+        <button
+          type="button"
+          aria-expanded={audioDialog}
+          className={toolBtn(audioDialog)}
+          onClick={() => setAudioDialog((x) => !x)}
+          disabled={total <= 0}
+          title="Voce fuori campo o effetto sonoro"
+        >
+          <IconVolume size={15} /> Audio
+        </button>
         <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
         <button
           type="button"
@@ -614,7 +667,7 @@ export function Editor() {
           type="button"
           className={toolBtn(false)}
           onClick={rippleDelete}
-          disabled={!sel && !selText && !selOverlay}
+          disabled={!sel && !layerSel}
           title="Elimina la clip selezionata e chiudi il vuoto (Canc)"
         >
           Elimina con chiusura
@@ -750,6 +803,9 @@ export function Editor() {
           overlays={overlays}
           selOverlayId={selOverlayId}
           onSelectOverlay={selectOverlay}
+          audios={audios}
+          selAudioId={selAudioId}
+          onSelectAudio={selectAudio}
         />
       </div>
       {pickOverlay && (
@@ -793,6 +849,28 @@ export function Editor() {
             </div>
           </div>
         </div>
+      )}
+      {audioDialog && (
+        <AudioAdd
+          t={recording ?? t}
+          count={audios.length}
+          onClose={() => setAudioDialog(false)}
+          onRecordStart={() => {
+            recordFrom.current = t;
+            setRecording(t);
+            play.setRate(1);
+          }}
+          onRecordEnd={() => {
+            setRecording(null);
+            play.setRate(0);
+          }}
+          onAdd={async (file, name, track, recorded) => {
+            const at = recorded ? recordFrom.current : t;
+            const id = await r.addAudio(file, name, track, at, total);
+            setAudioDialog(false);
+            if (id) setSelAudioId(id);
+          }}
+        />
       )}
       <TitlesMusic />
     </main>

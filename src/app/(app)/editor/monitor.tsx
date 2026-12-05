@@ -13,6 +13,8 @@ import type { TextLayer } from "@/lib/text-layers";
 import { OverlayLayersView } from "@/components/overlay-layers-view";
 import type { OverlayLayer } from "@/lib/overlays";
 import type { Clip } from "@/lib/data";
+import { duckAt, type AudioLayer } from "@/lib/audio-layers";
+import { AudioLayersPlayer } from "@/components/audio-layers-player";
 
 /** Clip in uscita durante una transizione. */
 export type Outgoing = { item: ReelItem; start: number; url: string | undefined; kind: Transition; p: number };
@@ -30,6 +32,7 @@ function ClipLayer({
   extra,
   width,
   muted,
+  duck = 1,
 }: {
   item: ReelItem;
   start: number;
@@ -40,6 +43,8 @@ function ClipLayer({
   extra: Partial<Frame>;
   width: number;
   muted?: boolean;
+  /** Abbassamento mentre parla la voce fuori campo. */
+  duck?: number;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const seg = item.seg;
@@ -52,7 +57,7 @@ function ClipLayer({
     const wanted = Math.max(0, source);
     if (forward) {
       v.playbackRate = Math.min(16, seg.speed * rate);
-      v.volume = Math.min(1, seg.volume);
+      v.volume = Math.min(1, seg.volume * duck);
       v.muted = muted || rate !== 1;
       // Si corregge solo se il video si è allontanato troppo dall'orologio.
       if (Math.abs(v.currentTime - wanted) > 0.3) v.currentTime = wanted;
@@ -61,7 +66,7 @@ function ClipLayer({
       if (!v.paused) v.pause();
       if (Math.abs(v.currentTime - wanted) > 1 / 60) v.currentTime = wanted;
     }
-  }, [source, forward, rate, seg, url, muted]);
+  }, [source, forward, rate, seg, url, muted, duck]);
 
   const filter = segmentFilter(seg);
   const frame = merge(clipFrame(seg, Math.max(0, t - start), item.seconds), extra);
@@ -121,6 +126,8 @@ export function Monitor({
   selOverlayId,
   onSelectOverlay,
   onMoveOverlay,
+  audios,
+  mute = false,
   children,
 }: {
   item: ReelItem | undefined;
@@ -144,6 +151,9 @@ export function Monitor({
   selOverlayId: string | null;
   onSelectOverlay: (id: string) => void;
   onMoveOverlay: (id: string, x: number, y: number) => void;
+  audios: AudioLayer[];
+  /** Tutto l'audio spento (per esempio mentre si registra la voce). */
+  mute?: boolean;
   /** Comandi sotto l'immagine. */
   children: ReactNode;
 }) {
@@ -167,14 +177,14 @@ export function Monitor({
   useEffect(() => {
     const a = audio.current;
     if (!a || !music?.url) return;
-    if (rate !== 1) {
+    if (rate !== 1 || mute) {
       a.pause();
       return;
     }
     if (Math.abs(a.currentTime - t) > 0.35) a.currentTime = t;
-    a.volume = music.volume * Math.max(0, Math.min(1, (total - t) / 2));
+    a.volume = music.volume * Math.max(0, Math.min(1, (total - t) / 2)) * duckAt(audios, t);
     if (a.paused) void a.play().catch(() => {});
-  }, [rate, t, total, music]);
+  }, [rate, t, total, music, mute, audios]);
 
   const fades = titleOpacity(t, total);
   const tr = outgoing ? transitionFrame(outgoing.kind, outgoing.p) : null;
@@ -219,6 +229,8 @@ export function Monitor({
             rate={rate}
             url={url}
             width={width}
+            muted={mute}
+            duck={duckAt(audios, t)}
             extra={
               tr
                 ? {
@@ -240,6 +252,7 @@ export function Monitor({
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: tr.black }} />
         )}
         {music?.url && <audio ref={audio} src={music.url} preload="auto" />}
+        <AudioLayersPlayer layers={audios} urls={urls} t={t} playing={rate === 1} muted={mute} />
         {titles.enabled && fades.open > 0 && (
           <div
             aria-hidden

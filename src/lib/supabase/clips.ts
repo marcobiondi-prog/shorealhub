@@ -190,6 +190,20 @@ export async function updateProject(projectId: string, patch: ProjectPatch): Pro
   return data;
 }
 
+/** Carica un file audio del montaggio (voce fuori campo, effetto sonoro); restituisce il percorso. */
+export async function uploadProjectAudio(project: ProjectRow, file: Blob, name: string): Promise<string> {
+  const type = file.type.split(";")[0];
+  if (!type.startsWith("audio/")) throw new Error("Scegli un file audio (MP3, M4A, WAV…)");
+  const safeName = name
+    .normalize("NFKD")
+    .replace(/[^\w.-]+/g, "_")
+    .slice(0, 60);
+  const path = `${project.owner_id}/${project.id}/audio-${crypto.randomUUID()}-${safeName}`;
+  const { error } = await db().storage.from(CLIPS_BUCKET).upload(path, file, { contentType: type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
 /** Carica la traccia musicale del progetto, sostituendo quella precedente. */
 export async function uploadMusic(project: ProjectRow, file: File): Promise<ProjectRow> {
   if (!file.type.startsWith("audio/")) throw new Error("Scegli un file audio (MP3, M4A, WAV…)");
