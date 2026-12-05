@@ -26,6 +26,9 @@ export function startPwa() {
     notify();
   });
   keepPortrait();
+  // Safari su iPhone ignora "user-scalable=no": lo zoom con due dita si blocca qui.
+  for (const type of ["gesturestart", "gesturechange"])
+    document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
   // Nell'app installata (Android) blocca lo schermo in verticale; nel browser non è consentito e si ignora.
   if (standalone()) (screen.orientation as Lockable | undefined)?.lock?.("portrait").catch(() => {});
   if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
