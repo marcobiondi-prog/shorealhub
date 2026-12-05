@@ -10,6 +10,8 @@ import { titleOpacity, type Titles } from "@/lib/titles";
 import { FxOverlay } from "@/components/fx-overlay";
 import { fitBox, TextLayersView } from "@/components/text-layers-view";
 import type { TextLayer } from "@/lib/text-layers";
+import type { ShapeLayer } from "@/lib/shapes";
+import { ShapeLayersView } from "@/components/shape-layers-view";
 import { OverlayLayersView } from "@/components/overlay-layers-view";
 import type { OverlayLayer } from "@/lib/overlays";
 import type { Clip } from "@/lib/data";
@@ -127,6 +129,10 @@ export function Monitor({
   onSelectOverlay,
   onMoveOverlay,
   audios,
+  shapes,
+  selShapeId,
+  onSelectShape,
+  onMoveShape,
   mute = false,
   children,
 }: {
@@ -152,6 +158,10 @@ export function Monitor({
   onSelectOverlay: (id: string) => void;
   onMoveOverlay: (id: string, x: number, y: number) => void;
   audios: AudioLayer[];
+  shapes: ShapeLayer[];
+  selShapeId: string | null;
+  onSelectShape: (id: string) => void;
+  onMoveShape: (id: string, x: number, y: number) => void;
   /** Tutto l'audio spento (per esempio mentre si registra la voce). */
   mute?: boolean;
   /** Comandi sotto l'immagine. */
@@ -290,6 +300,19 @@ export function Monitor({
               selectedId={selOverlayId}
               onSelect={onSelectOverlay}
               onMove={onMoveOverlay}
+            />
+          </div>
+        )}
+        {width > 0 && height > 0 && shapes.length > 0 && (
+          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
+            <ShapeLayersView
+              layers={shapes}
+              t={t}
+              width={fitBox(width, height).width}
+              height={fitBox(width, height).height}
+              selectedId={selShapeId}
+              onSelect={onSelectShape}
+              onMove={onMoveShape}
             />
           </div>
         )}

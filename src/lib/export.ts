@@ -36,6 +36,7 @@ import {
 } from "./effects";
 import { drawTitles, type Titles } from "./titles";
 import { drawTextLayers, type TextLayer } from "./text-layers";
+import { drawShapeLayers, type ShapeLayer } from "./shapes";
 import { drawOverlay, overlayFrame, overlayHeight, type OverlayLayer } from "./overlays";
 import { DUCK_LEVEL, DUCK_RAMP, duckIntervals, type AudioLayer } from "./audio-layers";
 
@@ -108,6 +109,8 @@ export async function renderReel(opts: {
   titles?: Titles;
   /** Livelli di testo sopra il video. */
   texts?: TextLayer[];
+  /** Sticker e forme. */
+  shapes?: ShapeLayer[];
   /** Overlay video, ciascuno con l'URL leggibile della sua clip. */
   overlays?: { layer: OverlayLayer; url: string }[];
   /** Voce fuori campo ed effetti sonori, ciascuno con l'URL leggibile del suo file. */
@@ -486,6 +489,7 @@ export async function renderReel(opts: {
         if (img && f) drawOverlay(ctx, width, height, o.layer, f, img);
         if (n === o.to) void o.it?.return?.(undefined);
       }
+      if (opts.shapes?.length) drawShapeLayers(ctx, width, height, n / FPS, opts.shapes);
       if (opts.texts?.length) drawTextLayers(ctx, width, height, n / FPS, opts.texts);
       if (opts.titles) drawTitles(ctx, width, height, n / FPS, totalFrames / FPS, opts.titles);
       await videoSource.add(n / FPS, 1 / FPS);
