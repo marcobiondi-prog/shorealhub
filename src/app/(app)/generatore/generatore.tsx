@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle, IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -15,7 +15,8 @@ import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
 import { PHOTO_SECONDS } from "@/lib/photo-video";
 import { formatTime, useReel, type ReelLength } from "@/lib/reel-store";
-import { UploadButton, UploadProgressBar } from "./upload";
+import { UploadProgressBar } from "./upload";
+import { ImportButton, SharedReceiver, SocialWorks } from "./import-sheet";
 
 type Filter = "tutte" | "selezionate" | "escluse";
 
@@ -100,7 +101,7 @@ export function Generatore() {
   return (
     <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
       <PageTitle eyebrow={`Progetto · ${projectName}`} title="Generatore">
-        <UploadButton />
+        <ImportButton />
         {/* Sul telefono "Genera reel" sta nella barra in fondo, sempre a portata di pollice. */}
         <Button
           variant="primary"
@@ -128,6 +129,9 @@ export function Generatore() {
           </button>
         </div>
       )}
+      <Suspense>
+        <SharedReceiver />
+      </Suspense>
       <UploadProgressBar />
       {/* Sul computer lo spazio è nella barra laterale; sul telefono qui, vicino al caricamento. */}
       <StorageMeter className="rounded-xl border border-line bg-card px-4 py-3 md:hidden" />
@@ -230,7 +234,7 @@ export function Generatore() {
                 punteggio. Le foto diventano clip di {PHOTO_SECONDS} secondi con un movimento lento. Niente viene
                 inviato a servizi esterni oltre al tuo spazio Reelhub.
               </p>
-              <UploadButton variant="primary" />
+              <ImportButton variant="primary" />
             </Card>
           )}
           {loading && <p className="text-sm text-faint">Caricamento delle clip…</p>}
@@ -323,6 +327,7 @@ export function Generatore() {
               </span>
             </div>
           )}
+          <SocialWorks />
         </section>
 
         <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
