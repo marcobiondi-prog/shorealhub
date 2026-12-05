@@ -202,6 +202,8 @@ export function MobileNav() {
   const [subClosing, setSubClosing] = useState(false);
   /** Chiusura in corso: prima rientra il sottomenu, poi il menu. */
   const [exiting, setExiting] = useState(false);
+  /** L'elenco si anima solo all'apertura del menu, non quando si torna indietro dal sottomenu. */
+  const [listShown, setListShown] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const closeRef = useRef(() => {});
   const panel = useRef<HTMLDivElement>(null);
@@ -266,6 +268,7 @@ export function MobileNav() {
     if (x.items.length === 1) return;
     window.clearTimeout(timer.current);
     setSubClosing(false);
+    setListShown(true);
     setSection(x.id);
   };
 
@@ -319,6 +322,7 @@ export function MobileNav() {
             setSubClosing(false);
             setClosing(false);
             setExiting(false);
+            setListShown(false);
             setOpen(true);
           }}
           aria-label="Apri il menu"
@@ -382,7 +386,10 @@ export function MobileNav() {
 
             {!active ? (
               /* Primo livello: elenco delle sezioni */
-              <nav aria-label="Sezioni" className="menu-list-in flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
+              <nav
+                aria-label="Sezioni"
+                className={`${listShown ? "" : "menu-list-in"} flex min-h-0 flex-1 flex-col overflow-y-auto py-3`}
+              >
                 {sections.map((x) => {
                   const Icon = x.icon;
                   const direct = x.items.length === 1;
