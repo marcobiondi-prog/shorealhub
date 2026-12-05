@@ -7,7 +7,8 @@ import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
 import { reelTimes, transitionFrame } from "@/lib/transitions";
-import { colorFilter } from "@/lib/segments";
+import { segmentFilter } from "@/lib/segments";
+import { animFrame, frameTransform } from "@/lib/effects";
 import { titleOpacity } from "@/lib/titles";
 
 export function Player() {
@@ -27,6 +28,8 @@ export function Player() {
   /** True quando il cambio di clip avviene da solo, alla fine di quella precedente. */
   const autoAdvance = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const wraps = useRef(new Map<string, HTMLDivElement>());
+  const flashRef = useRef<HTMLDivElement>(null);
   const live = mode === "live";
 
   const times = reelTimes(
@@ -87,7 +90,7 @@ export function Player() {
   const segOut = seg?.out ?? 0;
   const speed = seg?.speed ?? 1;
   const segVolume = seg?.volume ?? 1;
-  const color = seg ? colorFilter(seg.color) : "";
+  const color = seg ? segmentFilter(seg) : "";
 
   // Se l'utente salta a una clip, si riparte dal suo attacco e senza effetti di transizione rimasti.
   useEffect(() => {
@@ -118,7 +121,7 @@ export function Player() {
   const next = reel[index + 1];
   useEffect(() => {
     if (!live || !playing || kind === "taglio" || overlap <= 0 || !next) return;
-    const nextColor = colorFilter(next.seg.color);
+    const nextColor = segmentFilter(next.seg);
     const segSeconds = (segOut - segIn) / speed;
     let raf = 0;
     const tick = () => {
@@ -149,6 +152,32 @@ export function Player() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [live, playing, kind, index, overlap, next, segIn, segOut, speed, segVolume, color]);
+
+  // Animazioni di entrata, uscita e continue: seguono il tempo reale dei video, fotogramma per fotogramma.
+  useEffect(() => {
+    if (!live) return;
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      let flash = 0;
+      const width = stageRef.current?.clientWidth ?? 0;
+      for (const [c, el] of [
+        [clip, videoRef.current],
+        [next, nextRef.current],
+      ] as const) {
+        const wrap = c && wraps.current.get(c.id);
+        if (!c || !wrap || !el) continue;
+        const f = animFrame(c.seg.anim, Math.max(0, (el.currentTime - c.seg.in) / c.seg.speed), c.seconds);
+        wrap.style.transform = frameTransform(f);
+        wrap.style.opacity = f.opacity === 1 ? "" : String(f.opacity);
+        wrap.style.filter = f.blur ? `blur(${f.blur * width}px)` : "";
+        if (c === clip || !el.paused) flash = Math.max(flash, f.flash);
+      }
+      if (flashRef.current) flashRef.current.style.opacity = String(flash);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [live, clip, next]);
 
   const goTo = (i: number, auto = false) => {
     autoAdvance.current = auto;
@@ -229,36 +258,45 @@ export function Player() {
             if (!live || !c || !url) return null;
             const current = k === 0;
             return (
-              <video
+              // Il contenitore porta le animazioni della clip; il video le transizioni.
+              <div
                 key={c.id}
-                ref={current ? videoRef : nextRef}
-                src={url}
-                poster={c.thumbUrl}
-                muted={muted}
-                playsInline
-                preload="auto"
-                aria-hidden={!current}
-                className={`absolute inset-0 size-full object-contain ${current ? "" : "invisible"}`}
-                onClick={current ? () => setPlaying((p) => !p) : undefined}
-                onLoadedData={(e) => {
-                  if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
+                ref={(el) => {
+                  if (el) wraps.current.set(c.id, el);
+                  else wraps.current.delete(c.id);
                 }}
-                onLoadedMetadata={(e) => {
-                  // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
-                  if (!current) {
-                    e.currentTarget.currentTime = c.seg.in;
-                    e.currentTarget.playbackRate = c.seg.speed;
-                    e.currentTarget.style.filter = colorFilter(c.seg.color);
+                className="absolute inset-0"
+              >
+                <video
+                  ref={current ? videoRef : nextRef}
+                  src={url}
+                  poster={c.thumbUrl}
+                  muted={muted}
+                  playsInline
+                  preload="auto"
+                  aria-hidden={!current}
+                  className={`absolute inset-0 size-full object-contain ${current ? "" : "invisible"}`}
+                  onClick={current ? () => setPlaying((p) => !p) : undefined}
+                  onLoadedData={(e) => {
+                    if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
+                  }}
+                  onLoadedMetadata={(e) => {
+                    // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
+                    if (!current) {
+                      e.currentTarget.currentTime = c.seg.in;
+                      e.currentTarget.playbackRate = c.seg.speed;
+                      e.currentTarget.style.filter = segmentFilter(c.seg);
+                    }
+                  }}
+                  onTimeUpdate={
+                    current
+                      ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
+                      : undefined
                   }
-                }}
-                onTimeUpdate={
-                  current
-                    ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
-                    : undefined
-                }
-                onEnded={current ? onEnded : undefined}
-                onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
-              />
+                  onEnded={current ? onEnded : undefined}
+                  onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
+                />
+              </div>
             );
           })}
           {live && clip.storagePath && !src && !videoError && (
@@ -269,6 +307,7 @@ export function Player() {
           {videoError && (
             <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
           )}
+          <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
           {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
           {titles.enabled && fades.open > 0 && (
             <div

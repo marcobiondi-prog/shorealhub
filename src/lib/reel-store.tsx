@@ -102,8 +102,12 @@ type ReelContext = ReelState & {
   splitAt: (t: number) => string | null;
   /** Nuovi punti di attacco/stacco nella clip sorgente, in secondi. */
   trimSegment: (id: string, edge: "in" | "out", value: number) => void;
-  /** Modifica velocità, volume o colore. `key` raggruppa le modifiche continue (cursori) in un solo passo di annulla. */
-  updateSegment: (id: string, patch: Partial<Pick<Segment, "speed" | "volume" | "color">>, key?: string) => void;
+  /** Modifica velocità, volume, colore, filtro o animazioni. `key` raggruppa le modifiche continue (cursori) in un solo passo di annulla. */
+  updateSegment: (
+    id: string,
+    patch: Partial<Pick<Segment, "speed" | "volume" | "color" | "look" | "anim">>,
+    key?: string,
+  ) => void;
   duplicateSegment: (id: string) => string | null;
   /** Inserisce una clip intera alla posizione `at` della timeline. */
   insertClip: (clipId: string, at: number) => string | null;

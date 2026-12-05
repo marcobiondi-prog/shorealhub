@@ -5,6 +5,8 @@ import { Segmented } from "@/components/ui";
 import {
   IconClose,
   IconCopy,
+  IconFilters,
+  IconMagic,
   IconPalette,
   IconScissors,
   IconTransition,
@@ -16,6 +18,19 @@ import { useReel } from "@/lib/reel-store";
 import { isNeutral, MIN_SEGMENT, NEUTRAL_COLOR, SPEEDS, type ColorAdjust } from "@/lib/segments";
 import { TRANSITIONS, type Transition } from "@/lib/transitions";
 import { timecode } from "./use-playback";
+import { thumb } from "@/lib/data";
+import {
+  ANIMS,
+  animLabel,
+  COMBOS,
+  LOOKS,
+  lookCss,
+  NO_ANIM,
+  type Anim,
+  type AnimKind,
+  type ComboKind,
+  type LookId,
+} from "@/lib/effects";
 
 const field =
   "min-h-9 w-full rounded-lg border border-line-strong bg-field px-2.5 text-sm text-ink tabular-nums outline-none focus:border-accent";
@@ -55,12 +70,14 @@ function Slider({
   );
 }
 
-export type EffectTab = "taglio" | "audio" | "colore" | "transizione";
+export type EffectTab = "taglio" | "audio" | "colore" | "filtri" | "animazioni" | "transizione";
 
 const TABS: { value: EffectTab; label: string; icon: typeof IconScissors }[] = [
   { value: "taglio", label: "Taglio", icon: IconScissors },
   { value: "audio", label: "Audio", icon: IconVolume },
   { value: "colore", label: "Colore", icon: IconPalette },
+  { value: "filtri", label: "Filtri", icon: IconFilters },
+  { value: "animazioni", label: "Animazioni", icon: IconMagic },
   { value: "transizione", label: "Transizione", icon: IconTransition },
 ];
 
@@ -77,6 +94,7 @@ export function EffectControls({
   onDuplicate,
   onDelete,
   onClose,
+  onPreview,
 }: {
   item: ReelItem;
   isLast: boolean;
@@ -85,14 +103,29 @@ export function EffectControls({
   onDuplicate: () => void;
   onDelete: () => void;
   onClose: () => void;
+  /** Riproduce il pezzo di clip dove si vede l'animazione appena scelta. */
+  onPreview: (edge: "in" | "out" | "combo", anim: Anim) => void;
 }) {
   const { trimSegment, updateSegment, transitions, setTransition } = useReel();
   /** Telefono: pannello della scheda aperto o solo barra. */
   const [open, setOpen] = useState(true);
+  const [animEdge, setAnimEdge] = useState<"in" | "out" | "combo">("in");
   const seg = item.seg;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const setColor = (patch: Partial<ColorAdjust>) =>
     updateSegment(seg.id, { color: { ...seg.color, ...patch } }, `color:${seg.id}`);
+
+  const anim = seg.anim ?? NO_ANIM;
+  const setAnim = (patch: Partial<Anim>, edge?: "in" | "out" | "combo") => {
+    const next = { ...anim, ...patch };
+    const none = next.in === "nessuna" && next.out === "nessuna" && next.combo === "nessuna";
+    updateSegment(seg.id, { anim: none ? undefined : next });
+    if (edge && !none) onPreview(edge, next);
+  };
+  const chip = (on: boolean) =>
+    `min-h-8 rounded-lg border px-2.5 text-[12px] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[13px] ${
+      on ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted hover:text-ink"
+    }`;
 
   const content = {
     taglio: (
@@ -193,6 +226,90 @@ export function EffectControls({
         />
       </>
     ),
+    filtri: (
+      <div
+        role="radiogroup"
+        aria-label="Filtri pronti"
+        className="grid grid-cols-5 gap-x-1.5 gap-y-1 max-md:-mx-4 max-md:flex max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]"
+      >
+        {LOOKS.map((l) => {
+          const on = (seg.look ?? "nessuno") === l.id;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => updateSegment(seg.id, { look: l.id === "nessuno" ? undefined : (l.id as LookId) })}
+              className="flex min-w-0 flex-col items-center gap-1 max-md:w-[72px] max-md:shrink-0"
+            >
+              <span
+                className={`block aspect-square w-full rounded-lg border-2 bg-cover bg-center ${on ? "border-accent" : "border-transparent"}`}
+                style={{ background: thumb(item), filter: lookCss(l.id) || undefined }}
+              />
+              <span
+                className={`w-full truncate text-center text-[10px] max-md:text-[11px] ${on ? "text-white" : "text-muted"}`}
+              >
+                {l.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    ),
+    animazioni: (
+      <>
+        <Segmented<"in" | "out" | "combo">
+          label="Tipo di animazione"
+          value={animEdge}
+          onChange={setAnimEdge}
+          options={[
+            { value: "in", label: anim.in !== "nessuna" ? "Entrata •" : "Entrata" },
+            { value: "out", label: anim.out !== "nessuna" ? "Uscita •" : "Uscita" },
+            { value: "combo", label: anim.combo !== "nessuna" ? "Continua •" : "Continua" },
+          ]}
+        />
+        {animEdge !== "combo" && (
+          <Slider
+            label="Durata"
+            value={anim.dur}
+            min={0.2}
+            max={2}
+            step={0.1}
+            format={(v) => `${v.toFixed(1).replace(".", ",")} s`}
+            onChange={(v) => updateSegment(seg.id, { anim: { ...anim, dur: v } }, `anim:${seg.id}`)}
+          />
+        )}
+        <div className="flex flex-wrap gap-1.5 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
+          {animEdge === "combo"
+            ? COMBOS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={anim.combo === c.id}
+                  onClick={() => setAnim({ combo: c.id as ComboKind }, "combo")}
+                  className={chip(anim.combo === c.id)}
+                >
+                  {c.label}
+                </button>
+              ))
+            : ANIMS.map((a) => {
+                const on = anim[animEdge] === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setAnim({ [animEdge]: a.id as AnimKind }, animEdge)}
+                    className={chip(on)}
+                  >
+                    {animLabel(a.id, animEdge)}
+                  </button>
+                );
+              })}
+        </div>
+      </>
+    ),
     transizione: isLast ? (
       <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
     ) : (
@@ -269,18 +386,32 @@ export function EffectControls({
         </button>
       </div>
 
-      <Segmented<EffectTab>
-        className="max-md:hidden [&>button]:px-2"
-        label="Controlli"
-        value={tab}
-        onChange={onTab}
-        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
-      />
+      {/* Computer: schede su due righe, così ci stanno tutte nella colonna. */}
+      <div
+        role="tablist"
+        aria-label="Controlli"
+        className="grid grid-cols-3 gap-1 rounded-[10px] bg-white/5 p-1 max-md:hidden"
+      >
+        {TABS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={value === tab}
+            onClick={() => onTab(value)}
+            className={`min-h-8 truncate rounded-lg px-1.5 text-[12.5px] font-medium ${
+              value === tab ? "bg-primary text-white" : "text-muted hover:text-ink"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div
         role="tabpanel"
         aria-label={TABS.find((t) => t.value === tab)?.label}
-        className={`flex min-h-0 flex-col gap-3 overflow-y-auto max-md:max-h-[34vh] max-md:gap-2 max-md:px-4 max-md:pt-2 max-md:pb-2 ${open ? "" : "max-md:hidden"}`}
+        className={`flex min-h-0 flex-col gap-3 overflow-y-auto [&>*]:shrink-0 max-md:max-h-[34vh] max-md:gap-2 max-md:px-4 max-md:pt-2 max-md:pb-2 ${open ? "" : "max-md:hidden"}`}
       >
         {content}
       </div>

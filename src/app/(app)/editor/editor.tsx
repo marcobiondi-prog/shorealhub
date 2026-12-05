@@ -109,6 +109,26 @@ export function Editor() {
     }
   };
 
+  // Anteprima di un'animazione: si riproduce il pezzo di clip interessato e ci si ferma alla sua fine.
+  const stopAt = useRef<number | null>(null);
+  const previewAnim = (edge: "in" | "out" | "combo", anim: { dur: number }) => {
+    if (selIndex < 0 || !sel) return;
+    const from = times.starts[selIndex] ?? 0;
+    const to = from + sel.seconds;
+    const start = edge === "out" ? Math.max(from, to - Math.min(anim.dur, sel.seconds) - 0.4) : from;
+    stopAt.current = edge === "in" ? Math.min(to, from + anim.dur + 0.6) : to;
+    play.seek(start);
+    play.setRate(1);
+  };
+  useEffect(() => {
+    if (stopAt.current === null) return;
+    if (play.rate !== 1) stopAt.current = null;
+    else if (t >= stopAt.current - 1e-3) {
+      stopAt.current = null;
+      play.setRate(0);
+    }
+  }, [t, play]);
+
   const splitHere = () => {
     const id = r.splitAt(t);
     if (id) setSelId(id);
@@ -358,6 +378,7 @@ export function Editor() {
             tab={effectTab}
             onTab={setEffectTab}
             onClose={() => setSelId(null)}
+            onPreview={previewAnim}
             onDuplicate={() => {
               const id = r.duplicateSegment(sel.id);
               if (id) setSelId(id);

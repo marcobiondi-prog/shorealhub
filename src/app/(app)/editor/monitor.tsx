@@ -3,7 +3,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { thumb } from "@/lib/data";
 import type { ReelItem } from "@/lib/reel-store";
-import { colorFilter } from "@/lib/segments";
+import { segmentFilter } from "@/lib/segments";
+import { animFrame, frameTransform } from "@/lib/effects";
 import { titleOpacity, type Titles } from "@/lib/titles";
 
 /**
@@ -71,33 +72,47 @@ export function Monitor({
   }, [rate, t, total, music]);
 
   const fades = titleOpacity(t, total);
+  const filter = seg ? segmentFilter(seg) : "";
+  // Animazioni della clip: si applicano al livello dell'immagine, sotto i titoli.
+  const frame = animFrame(seg?.anim, Math.max(0, t - start), item?.seconds ?? 0);
+  const layerFilter = frame.blur ? `blur(${frame.blur * 100}cqw)` : undefined;
 
   return (
     <section
       aria-label="Monitor del programma"
       className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-black max-md:order-1"
     >
-      <div
-        className="relative aspect-video w-full overflow-hidden lg:aspect-auto lg:min-h-0 lg:flex-1"
-        style={!url && item ? { background: thumb(item) } : undefined}
-      >
-        {url && seg && (
-          <video
-            key={url}
-            ref={video}
-            src={url}
-            poster={item?.thumbUrl}
-            preload="auto"
-            playsInline
-            className="absolute inset-0 size-full object-contain"
-            style={{ filter: colorFilter(seg.color) || undefined }}
-            onLoadedMetadata={(e) => {
-              e.currentTarget.currentTime = Math.max(0, source);
-            }}
-          />
-        )}
-        {!url && item && seg && colorFilter(seg.color) && (
-          <div className="absolute inset-0" style={{ background: thumb(item), filter: colorFilter(seg.color) }} />
+      <div className="relative aspect-video w-full overflow-hidden bg-black [container-type:size] lg:aspect-auto lg:min-h-0 lg:flex-1">
+        <div
+          className="absolute inset-0"
+          style={{
+            transform: frameTransform(frame) || undefined,
+            opacity: frame.opacity,
+            filter: layerFilter,
+            background: !url && item ? thumb(item) : undefined,
+          }}
+        >
+          {url && seg && (
+            <video
+              key={url}
+              ref={video}
+              src={url}
+              poster={item?.thumbUrl}
+              preload="auto"
+              playsInline
+              className="absolute inset-0 size-full object-contain"
+              style={{ filter: filter || undefined }}
+              onLoadedMetadata={(e) => {
+                e.currentTarget.currentTime = Math.max(0, source);
+              }}
+            />
+          )}
+          {!url && item && seg && filter && (
+            <div className="absolute inset-0" style={{ background: thumb(item), filter }} />
+          )}
+        </div>
+        {frame.flash > 0 && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-white" style={{ opacity: frame.flash }} />
         )}
         {music?.url && <audio ref={audio} src={music.url} preload="auto" />}
         {titles.enabled && fades.open > 0 && (

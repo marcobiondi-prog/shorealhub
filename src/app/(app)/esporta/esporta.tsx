@@ -6,7 +6,7 @@ import { PlanNotice } from "@/components/plan-notice";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
-import { colorFilter } from "@/lib/segments";
+import { segmentFilter } from "@/lib/segments";
 import { outputSize, renderReel, type AspectId, type ExportProgress, type Quality } from "@/lib/export";
 import { useMe } from "@/lib/me";
 import { PLAN_NAMES, limitsOf, planOf, qualityAllowed } from "@/lib/plans";
@@ -126,7 +126,8 @@ export function Esporta() {
             out: c.seg.out,
             speed: c.seg.speed,
             volume: c.seg.volume,
-            filter: colorFilter(c.seg.color),
+            filter: segmentFilter(c.seg),
+            anim: c.seg.anim,
           })),
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         titles,
