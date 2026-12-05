@@ -65,6 +65,7 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
   // torna grande risalendo in cima. Il riferimento è il contenitore della pagina, che scorre (l'anteprima no).
   const anchor = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  const fullHeight = useRef(0);
   useEffect(() => {
     const phone = window.matchMedia("(max-width: 767px)");
     let raf = 0;
@@ -88,6 +89,26 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
       phone.removeEventListener("change", check);
     };
   }, []);
+
+  // Quando l'anteprima si riduce la pagina si accorcerebbe: in fondo il browser la farebbe risalire,
+  // l'anteprima tornerebbe grande e così via (sfarfallio). Lo spazio perso si aggiunge sotto la pagina.
+  useEffect(() => {
+    const box = anchor.current;
+    const grid = box?.closest<HTMLElement>("[data-export-grid]");
+    if (!box || !grid) return;
+    const ro = new ResizeObserver(() => {
+      const h = box.offsetHeight;
+      if (!compact) {
+        fullHeight.current = Math.max(fullHeight.current, h);
+        grid.style.paddingBottom = "";
+      } else if (fullHeight.current > h) grid.style.paddingBottom = `${fullHeight.current - h}px`;
+    });
+    ro.observe(box);
+    return () => {
+      ro.disconnect();
+      grid.style.paddingBottom = "";
+    };
+  }, [compact]);
 
   return (
     <div ref={anchor} className={`flex flex-col ${compact ? "gap-1.5" : "gap-2.5"}`}>
