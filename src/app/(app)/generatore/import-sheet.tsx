@@ -163,7 +163,9 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
           >
             {note.text}
             {note.reconnect && (
-              <Button onClick={() => openConnectWindow({ next: "/generatore" })}>Ricollega Google</Button>
+              <Button onClick={() => openConnectWindow({ next: "/generatore", foto: "1" })}>
+                Consenti Google Foto
+              </Button>
             )}
           </div>
         )}
