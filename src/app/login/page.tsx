@@ -25,7 +25,7 @@ export default function LoginPage() {
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center gap-10 px-6 py-12">
         <Suspense>
-          <LoginForm />
+          <LoginForm googleClientId={process.env.GOOGLE_CLIENT_ID} />
         </Suspense>
         <nav className="flex gap-4 text-xs text-faint">
           <Link href="/privacy" className="hover:text-ink hover:underline">
