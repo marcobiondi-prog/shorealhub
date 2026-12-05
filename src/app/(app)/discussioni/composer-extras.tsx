@@ -103,7 +103,7 @@ export function ComposerExtras({
       </button>
 
       {open === "menu" && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 flex w-72 max-w-full flex-col rounded-2xl border border-line-strong glass-raised p-1.5 shadow-2xl">
+        <div className="absolute bottom-full left-0 z-20 mb-2 flex w-72 max-w-full flex-col rounded-2xl border border-line-strong bg-raised p-1.5 shadow-2xl">
           <button
             type="button"
             className={item}
@@ -146,7 +146,7 @@ export function ComposerExtras({
       )}
 
       {open === "reels" && myReels && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 flex w-80 max-w-full flex-col rounded-2xl border border-line-strong glass-raised p-1.5 shadow-2xl">
+        <div className="absolute bottom-full left-0 z-20 mb-2 flex w-80 max-w-full flex-col rounded-2xl border border-line-strong bg-raised p-1.5 shadow-2xl">
           <button
             type="button"
             onClick={() => setOpen("menu")}
@@ -181,7 +181,7 @@ export function ComposerExtras({
       )}
 
       {open === "emoji" && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 grid w-[340px] max-w-full grid-cols-8 gap-0.5 rounded-2xl border border-line-strong glass-raised p-2 shadow-2xl">
+        <div className="absolute bottom-full left-0 z-20 mb-2 grid w-[340px] max-w-full grid-cols-8 gap-0.5 rounded-2xl border border-line-strong bg-raised p-2 shadow-2xl">
           {EMOJIS.map((e) => (
             <button
               key={e}
