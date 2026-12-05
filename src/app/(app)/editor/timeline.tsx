@@ -119,6 +119,7 @@ export function Timeline({
   };
   /** Posizione di arrivo della clip trascinata: uno scatto a ogni nuovo posto. */
   const lastTarget = useRef(-1);
+  const lastScroll = useRef(-1);
 
   const scrub = (e: ReactPointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -291,7 +292,17 @@ export function Timeline({
       aria-label="Timeline"
       className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card [--head:84px] max-md:[--head:44px]"
     >
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        onScroll={(e) => {
+          // Scorrendo la timeline col dito: uno scatto per ogni secondo che passa.
+          const s = Math.floor(e.currentTarget.scrollLeft / pps);
+          if (s !== lastScroll.current) {
+            if (lastScroll.current >= 0) haptic("tick");
+            lastScroll.current = s;
+          }
+        }}
+      >
         <div className="relative flex flex-col pb-2" style={{ width: `calc(${width + 40}px + ${HEAD})` }}>
           {/* Righello */}
           <div className="flex h-7 border-b border-line">

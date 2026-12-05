@@ -17,17 +17,18 @@ export type HapticKind =
   /** Azione distruttiva: eliminazione. */
   | "warn";
 
+// Sotto i 10-15 ms molti motori di vibrazione Android non partono nemmeno: durate ben percepibili.
 const PATTERNS: Record<HapticKind, number | number[]> = {
-  tick: 4,
-  select: 10,
-  snap: 18,
-  success: [12, 60, 18],
-  warn: [28, 60, 28],
+  tick: 15,
+  select: 22,
+  snap: 35,
+  success: [25, 70, 35],
+  warn: [45, 70, 45],
 };
 /** Quanti "tap" su iPhone per ogni tipo (distanziati), dato che l'intensità non si sceglie. */
 const IOS_TAPS: Record<HapticKind, number> = { tick: 1, select: 1, snap: 1, success: 2, warn: 3 };
 /** Distanza minima tra due scatti uguali, per non far ronzare il telefono mentre si trascina. */
-const MIN_GAP: Record<HapticKind, number> = { tick: 45, select: 30, snap: 80, success: 120, warn: 120 };
+const MIN_GAP: Record<HapticKind, number> = { tick: 60, select: 30, snap: 80, success: 120, warn: 120 };
 
 const KEY = "reelhub.haptics";
 const last: Partial<Record<HapticKind, number>> = {};
