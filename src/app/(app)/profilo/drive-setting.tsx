@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Button, Card } from "@/components/ui";
 import { disconnectDrive, refreshDrive, setDriveUploadsWanted, useDrive, useDriveUploads } from "@/lib/google/drive";
 import { filesToMove, moveFilesToDrive, type MoveProgress } from "@/lib/supabase/clips";
+import { DriveAccountSheet } from "./drive-account-sheet";
+import type { Me } from "@/lib/me";
 import { formatBytes, refreshStorage, useStorageUsage } from "@/lib/storage-usage";
 
 const NOTICES: Record<string, { text: string; ok?: boolean }> = {
@@ -18,7 +20,9 @@ const NOTICES: Record<string, { text: string; ok?: boolean }> = {
 };
 
 /** Archivio dei file: Google Drive dell'utente al posto dello spazio di Supabase. */
-export function DriveSetting({ ownerId, demo }: { ownerId: string; demo?: boolean }) {
+export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
+  const ownerId = me.id;
+  const [choosing, setChoosing] = useState(false);
   const drive = useDrive();
   const uploads = useDriveUploads();
   const usage = useStorageUsage();
@@ -207,12 +211,13 @@ export function DriveSetting({ ownerId, demo }: { ownerId: string; demo?: boolea
         </>
       ) : drive.connected === false ? (
         drive.configured ? (
-          <a
-            href="/api/google/connect?next=/profilo"
+          <button
+            type="button"
+            onClick={() => setChoosing(true)}
             className="inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-white px-4 text-sm font-semibold text-[#1f1f1f]"
           >
             <DriveIcon /> Collega Google Drive
-          </a>
+          </button>
         ) : (
           <p className="text-sm text-faint">
             {demo
@@ -221,6 +226,7 @@ export function DriveSetting({ ownerId, demo }: { ownerId: string; demo?: boolea
           </p>
         )
       ) : null}
+      {choosing && <DriveAccountSheet me={me} onClose={() => setChoosing(false)} />}
     </Card>
   );
 }

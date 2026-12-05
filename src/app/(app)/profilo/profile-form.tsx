@@ -127,7 +127,7 @@ function Form({ me }: { me: Me }) {
           </div>
         </form>
       </Card>
-      <DriveSetting ownerId={me.id} demo={!isSupabaseConfigured} />
+      <DriveSetting me={me} demo={!isSupabaseConfigured} />
       <HapticsSetting />
     </main>
   );
