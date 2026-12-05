@@ -134,13 +134,16 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
               : "Collega il tuo Google Drive: clip, foto e musica useranno il tuo spazio Google invece dello spazio gratuito di Reelhub."}
           </span>
         </div>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-            drive.connected ? "bg-[#1f6f4a]/40 text-[#8fe0b5]" : "bg-white/10 text-muted"
-          }`}
-        >
-          {drive.connected === null ? "…" : drive.connected ? "Collegato" : "Non collegato"}
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-4">
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+              drive.connected ? "bg-[#1f6f4a]/40 text-[#8fe0b5]" : "bg-white/10 text-muted"
+            }`}
+          >
+            {drive.connected === null ? "…" : drive.connected ? "Collegato" : "Non collegato"}
+          </span>
+          <DriveIcon className={`mr-2 h-12 w-[54px] ${drive.connected ? "" : "opacity-60 grayscale"}`} />
+        </div>
       </div>
 
       {notice && (
@@ -280,9 +283,9 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
   );
 }
 
-function DriveIcon() {
+function DriveIcon({ className = "size-4" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 87.3 78" className="size-4" aria-hidden>
+    <svg viewBox="0 0 87.3 78" className={className} aria-hidden>
       <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3L27.5 53H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
       <path d="M43.65 25 29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47" />
       <path
