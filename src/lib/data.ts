@@ -2,6 +2,7 @@
 
 import type { Curve } from "./moments";
 import type { Work } from "./history";
+import type { AiInfo } from "./vision-ai";
 
 export type Clip = {
   id: string;
@@ -25,6 +26,8 @@ export type Clip = {
   work?: Work | null;
   /** Clip ricavata da una foto: immagine ferma, a cui si dà un movimento lento. */
   photo?: boolean;
+  /** Impronta della scena dall'analisi AI (facoltativa). */
+  ai?: AiInfo | null;
 };
 
 export const clips: Clip[] = [

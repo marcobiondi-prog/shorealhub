@@ -29,3 +29,23 @@ export function usePace() {
 
 /** Seme nuovo per «Rigenera»: ogni volta un montaggio diverso. */
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1;
+
+const AI_KEY = "reelhub.ai";
+const aiListeners = new Set<() => void>();
+
+/** Analisi avanzata (AI) attiva su questo dispositivo: il modello si scarica solo se attiva. */
+export function useAiEnabled() {
+  const on = useSyncExternalStore(
+    (l) => {
+      aiListeners.add(l);
+      return () => aiListeners.delete(l);
+    },
+    () => localStorage.getItem(AI_KEY) === "1",
+    () => false,
+  );
+  const setOn = (v: boolean) => {
+    localStorage.setItem(AI_KEY, v ? "1" : "0");
+    aiListeners.forEach((l) => l());
+  };
+  return [on, setOn] as const;
+}

@@ -10,6 +10,7 @@ import { presetScore, type Preset, type PresetId } from "./presets";
 import { wholeClip, type Segment } from "./segments";
 import { TRANSITION_SECONDS, type Transition } from "./transitions";
 import { NO_ANIM, pickMotion, type ComboKind } from "./effects";
+import { similarity } from "./vision-ai";
 
 export type Pace = -1 | 0 | 1;
 export const PACES: { value: Pace; label: string }[] = [
@@ -97,6 +98,10 @@ function slots(length: number, p: Preset, beats: Beats | null, pace: Pace, rand:
   return out;
 }
 
+/** Soglia oltre la quale due inquadrature sono quasi uguali (analisi AI). */
+const NEAR = 0.93;
+const near = (a: Clip, b: Clip) => !!a.ai && !!b.ai && a.id !== b.id && similarity(a.ai.emb, b.ai.emb) > NEAR;
+
 const dist = (a: Clip, b: Clip) => {
   const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
   const x = [...hex(a.colors[0]), ...hex(a.colors[1])];
@@ -109,7 +114,13 @@ export function autoReel(
   pool: AutoClip[],
   p: Preset,
   length: number,
-  opts: { beats?: Beats | null; seed?: number; pace?: Pace } = {},
+  opts: {
+    beats?: Beats | null;
+    seed?: number;
+    pace?: Pace;
+    /** Analisi AI: punti in più o in meno per pertinenza alla categoria. */
+    bonus?: Map<string, number>;
+  } = {},
 ): { segments: Segment[]; transitions: Record<string, Transition> } {
   if (pool.length === 0) return { segments: [], transitions: {} };
   const rand = rng(opts.seed ?? 1);
@@ -118,13 +129,18 @@ export function autoReel(
   const durationOf = (c: Clip) => c.duration ?? c.seconds;
   // Un pizzico di caso nei voti: a ogni «Rigenera» cambia l'ordine tra clip di valore simile.
   const noise = new Map(pool.map((c) => [c.id, (rand() - 0.5) * 12]));
-  const value = (c: Clip) => presetScore(c, p) + (noise.get(c.id) ?? 0);
-  const quality = (c: Clip) => (c.breakdown?.quality ?? c.score) + (noise.get(c.id) ?? 0);
+  const value = (c: Clip) => presetScore(c, p) + (noise.get(c.id) ?? 0) + (opts.bonus?.get(c.id) ?? 0);
+  // Con l'analisi AI conta anche il valore estetico: decide soprattutto l'apertura.
+  const quality = (c: Clip) =>
+    (c.breakdown?.quality ?? c.score) + (noise.get(c.id) ?? 0) + (c.ai ? (c.ai.aes - 50) * 0.3 : 0);
   const motion = (c: Clip) => c.breakdown?.motion ?? 50;
   const avgDur = plan.reduce((s, x) => s + x.dur, 0) / Math.max(1, plan.length);
 
   // Usi disponibili: ogni clip una volta; le clip lunghe anche due o tre, con tratti diversi, se il materiale manca.
-  const ranked = [...pool].sort((a, b) => value(b) - value(a));
+  const sorted = [...pool].sort((a, b) => value(b) - value(a));
+  // Inquadrature quasi uguali (analisi AI): si tiene la migliore, se il materiale basta senza le altre.
+  const unique = sorted.filter((c, i) => !sorted.slice(0, i).some((d) => near(c, d)));
+  const ranked = unique.length >= plan.length ? unique : sorted;
   const uses = new Map(ranked.map((c) => [c.id, 1]));
   let available = ranked.length;
   for (let round = 2; available < plan.length && round <= 3; round++)
@@ -177,10 +193,10 @@ export function autoReel(
       const a = assigned[i - 1];
       const b = assigned[i];
       if (!a || !b) continue;
-      if (a.id !== b.id && dist(a, b) > 40) continue;
+      if (a.id !== b.id && dist(a, b) > 40 && !near(a, b)) continue;
       for (let j = i + 1; j < assigned.length - 1; j++) {
         const c = assigned[j];
-        if (!c || c.id === a.id || dist(a, c) <= 40) continue;
+        if (!c || c.id === a.id || dist(a, c) <= 40 || near(a, c)) continue;
         const nb = assigned[j - 1];
         const na = assigned[j + 1];
         if ((nb && nb.id === b.id && j - 1 !== i) || (na && na.id === b.id)) continue;
