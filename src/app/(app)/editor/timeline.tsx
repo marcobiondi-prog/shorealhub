@@ -358,16 +358,8 @@ export function Timeline({
                     }}
                   >
                     <span className="truncate rounded bg-black/55 px-1">{c?.name ?? "Clip"}</span>
-                    <span
-                      aria-hidden
-                      onPointerDown={(e) => onOverlayDown(e, l, "in")}
-                      className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                    />
-                    <span
-                      aria-hidden
-                      onPointerDown={(e) => onOverlayDown(e, l, "out")}
-                      className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                    />
+                    <TrimHandle side="in" onPointerDown={(e) => onOverlayDown(e, l, "in")} />
+                    <TrimHandle side="out" onPointerDown={(e) => onOverlayDown(e, l, "out")} />
                   </div>
                 );
               })}
@@ -403,17 +395,15 @@ export function Timeline({
                     </span>
                     {tool === "select" && (
                       <>
-                        <span
-                          aria-hidden
+                        <TrimHandle
+                          side="in"
                           title="Trascina per rifilare l'attacco"
                           onPointerDown={(e) => onTrimDown(e, c, i, "in")}
-                          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50"
                         />
-                        <span
-                          aria-hidden
+                        <TrimHandle
+                          side="out"
                           title="Trascina per rifilare lo stacco"
                           onPointerDown={(e) => onTrimDown(e, c, i, "out")}
-                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50"
                         />
                       </>
                     )}
@@ -480,16 +470,8 @@ export function Timeline({
                           {l.name}
                           {l.duck ? " · ↓ resto" : ""}
                         </span>
-                        <span
-                          aria-hidden
-                          onPointerDown={(e) => onAudioDown(e, l, "in")}
-                          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                        />
-                        <span
-                          aria-hidden
-                          onPointerDown={(e) => onAudioDown(e, l, "out")}
-                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                        />
+                        <TrimHandle side="in" onPointerDown={(e) => onAudioDown(e, l, "in")} />
+                        <TrimHandle side="out" onPointerDown={(e) => onAudioDown(e, l, "out")} />
                       </div>
                     );
                   })}
@@ -516,16 +498,8 @@ export function Timeline({
                     style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
                   >
                     <span className="truncate">{l.text.replace(/\n/g, " ") || "Testo"}</span>
-                    <span
-                      aria-hidden
-                      onPointerDown={(e) => onTextDown(e, l, "in")}
-                      className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                    />
-                    <span
-                      aria-hidden
-                      onPointerDown={(e) => onTextDown(e, l, "out")}
-                      className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
-                    />
+                    <TrimHandle side="in" onPointerDown={(e) => onTextDown(e, l, "in")} />
+                    <TrimHandle side="out" onPointerDown={(e) => onTextDown(e, l, "out")} />
                   </div>
                 );
               })}
@@ -597,6 +571,34 @@ export function Timeline({
 }
 
 /** Ascolta gli spostamenti del puntatore sull'intera finestra mentre si trascina. */
+/**
+ * Maniglia per rifilare un blocco: area di presa larga (fino a 24 px al tocco, 14 col mouse, mai oltre
+ * il 30% del blocco così resta spazio per spostarlo) con una linguetta visibile al passaggio o se selezionato.
+ */
+function TrimHandle({
+  side,
+  title,
+  onPointerDown,
+}: {
+  side: "in" | "out";
+  title?: string;
+  onPointerDown: (e: ReactPointerEvent<HTMLSpanElement>) => void;
+}) {
+  return (
+    <span
+      aria-hidden
+      title={title}
+      onPointerDown={onPointerDown}
+      data-trim={side}
+      className={`absolute inset-y-0 z-[1] flex w-[min(14px,30%)] min-w-1.5 cursor-ew-resize touch-none items-center pointer-coarse:w-[min(24px,30%)] ${
+        side === "in" ? "left-0 justify-start pl-px" : "right-0 justify-end pr-px"
+      }`}
+    >
+      <span className="h-3/5 max-h-7 w-1 rounded-full bg-white/0 shadow-[0_0_0_1px_rgb(0_0_0/0.35)] transition-colors group-hover:bg-white/80 group-aria-pressed:bg-white" />
+    </span>
+  );
+}
+
 function PointerBridge({
   active,
   onMove,
