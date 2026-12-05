@@ -188,18 +188,9 @@ export function EffectControls({
           min={0}
           max={2}
           step={0.05}
-          format={(v) => (v === 0 ? "bianco e nero" : pct(v))}
+          format={(v) => (v === 0 ? "B/N" : pct(v))}
           onChange={(v) => setColor({ saturation: v })}
         />
-        {!isNeutral(seg.color) && (
-          <button
-            type="button"
-            onClick={() => updateSegment(seg.id, { color: { ...NEUTRAL_COLOR } })}
-            className="self-start text-xs text-accent-soft underline"
-          >
-            Ripristina i colori
-          </button>
-        )}
       </>
     ),
     transizione: isLast ? (
@@ -239,6 +230,15 @@ export function EffectControls({
             {timecode(item.seconds)} nel reel · clip {timecode(item.clipSeconds)}
           </span>
         </div>
+        {tab === "colore" && !isNeutral(seg.color) && (
+          <button
+            type="button"
+            onClick={() => updateSegment(seg.id, { color: { ...NEUTRAL_COLOR } })}
+            className="ml-auto shrink-0 rounded-md px-2 py-1 text-xs text-accent-soft hover:bg-white/10"
+          >
+            Ripristina
+          </button>
+        )}
         <div className="flex shrink-0 gap-1 max-md:hidden">
           <button
             type="button"
