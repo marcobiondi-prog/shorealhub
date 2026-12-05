@@ -436,14 +436,14 @@ export function LiveChat() {
                         <div className="flex flex-col gap-1.5">
                           <VoiceMessage path={m.audio_path} seconds={m.audio_seconds ?? 0} />
                           {m.body !== VOICE_PLACEHOLDER && (
-                            <p className="max-w-[560px] border-l-2 border-line-strong pl-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-muted">
+                            <p className="max-w-[560px] border-l-2 border-line-strong pl-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-muted select-text">
                               <span className="sr-only">Trascrizione: </span>
                               {m.body}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec]">
+                        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
                           {m.body}
                         </p>
                       )}

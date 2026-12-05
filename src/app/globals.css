@@ -115,6 +115,18 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     letter-spacing: 0.005em;
+    /* È un'app, non un documento: niente selezione del testo né menu "Copia" con la pressione prolungata. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Restano selezionabili i campi e i testi da copiare (classe select-text, es. i messaggi della chat). */
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"]) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent-soft);
