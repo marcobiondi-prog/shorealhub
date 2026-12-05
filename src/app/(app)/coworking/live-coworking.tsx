@@ -4,18 +4,30 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button, PageTitle } from "@/components/ui";
-import { IconCursor, IconNote, IconText, IconTrash } from "@/components/icons";
+import { IconCursor, IconFilm, IconNote, IconText, IconTrash } from "@/components/icons";
 import { ZoomControls } from "@/components/zoom-controls";
 import { useBoardZoom } from "@/lib/board-zoom";
 import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
 import { limitsOf } from "@/lib/plans";
 import { db, loadPeople, personOf } from "@/lib/supabase/community";
 import type { NoteRow } from "@/lib/supabase/types";
+import {
+  SCENE_H,
+  SCENE_W,
+  SceneCard,
+  SceneLinks,
+  parseScene,
+  sceneBody,
+  sceneFrame,
+  sceneNumbers,
+  type Scene,
+} from "./storyboard";
 
 const tools = [
   { id: "select", label: "Seleziona e sposta", icon: IconCursor },
   { id: "note", label: "Nota adesiva", icon: IconNote },
   { id: "text", label: "Testo libero", icon: IconText },
+  { id: "scene", label: "Scena di storyboard", icon: IconFilm },
 ] as const;
 type Tool = (typeof tools)[number]["id"];
 
@@ -32,8 +44,11 @@ type Peer = { id: string; name: string; x?: number; y?: number };
 const BOARD_W = 1800;
 const BOARD_H = 1100;
 const NOTE_W = 210;
-const clampX = (x: number) => Math.min(Math.max(0, x), BOARD_W - NOTE_W);
-const clampY = (y: number) => Math.min(Math.max(0, y), BOARD_H - 130);
+const isScene = (n: Pick<NoteRow, "body">) => parseScene(n.body) !== null;
+const clampX = (x: number, scene = false) => Math.min(Math.max(0, x), BOARD_W - (scene ? SCENE_W : NOTE_W));
+const clampY = (y: number, scene = false) => Math.min(Math.max(0, y), BOARD_H - (scene ? SCENE_H : 130));
+/** Cartella delle immagini delle scene, nel bucket pubblico dei reel. */
+const SCENE_FOLDER = "lavagna";
 
 export function LiveCoworking() {
   const params = useSearchParams();
@@ -167,27 +182,79 @@ export function LiveCoworking() {
   const broadcast = (event: string, payload: object) =>
     void channel.current?.send({ type: "broadcast", event, payload });
 
-  const addNote = async (x: number, y: number, kind: "note" | "text") => {
+  const addNote = async (x: number, y: number, kind: "note" | "text" | "scene") => {
+    const scene = kind === "scene";
     const color = kind === "text" ? TEXT_COLOR : NOTE_COLORS[notes.length % NOTE_COLORS.length];
+    const body = scene ? sceneBody({ image: null, caption: "" }) : "";
     const { data, error: e } = await db()
       .from("notes")
-      .insert({ room, body: "", color, x: clampX(x - 100), y: clampY(y - 30) })
+      .insert({
+        room,
+        body,
+        color,
+        x: clampX(x - (scene ? SCENE_W / 2 : 100), scene),
+        y: clampY(y - (scene ? 16 : 30), scene),
+      })
       .select()
       .single();
-    if (e)
-      return setError(
+    if (e) {
+      setError(
         e.code === "42501"
           ? `Con il tuo piano non puoi aprire altre lavagne nuove: scrivi in una lavagna esistente oppure passa a un piano superiore (Abbonamento).`
           : e.message,
       );
+      return null;
+    }
     setNotes((ns) => (ns.some((n) => n.id === data.id) ? ns : [...ns, data]));
-    setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-note="${data.id}"]`)?.focus(), 50);
+    if (!scene) setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-note="${data.id}"]`)?.focus(), 50);
+    return data;
   };
 
   const remove = async (id: string) => {
+    const image = parseScene(notes.find((n) => n.id === id)?.body ?? "")?.image;
+    if (image) void removeSceneImage(image);
     setNotes((ns) => ns.filter((n) => n.id !== id));
     const { error: e } = await db().from("notes").delete().eq("id", id);
     if (e) setError(e.message);
+  };
+
+  // Immagini delle scene: solo i file caricati qui (nella propria cartella) si cancellano.
+  const removeSceneImage = async (url: string) => {
+    const marker = "/object/public/showcase/";
+    const path = url.includes(marker) ? decodeURIComponent(url.split(marker)[1]) : null;
+    if (me && path?.startsWith(`${me.id}/${SCENE_FOLDER}/`)) await db().storage.from("showcase").remove([path]);
+  };
+
+  const [busyScene, setBusyScene] = useState<string | null>(null);
+  const setScene = (n: NoteRow, scene: Scene, delay = 0) => {
+    const body = sceneBody(scene);
+    patchLocal(n.id, { body });
+    save(n.id, { body }, delay);
+  };
+  const sceneImage = async (n: NoteRow, file: File) => {
+    if (!me) return;
+    const current = parseScene(n.body);
+    if (!current) return;
+    setBusyScene(n.id);
+    setError(null);
+    try {
+      const frame = await sceneFrame(file);
+      const path = `${me.id}/${SCENE_FOLDER}/${crypto.randomUUID()}.jpg`;
+      const { error: e } = await db().storage.from("showcase").upload(path, frame, { contentType: "image/jpeg" });
+      if (e)
+        throw new Error(
+          /row-level|403|unauthorized/i.test(e.message)
+            ? "Caricare fotogrammi nelle scene è dei piani Pro e Studio: puoi usare il link di un'immagine."
+            : e.message,
+        );
+      const url = db().storage.from("showcase").getPublicUrl(path).data.publicUrl;
+      if (current.image) void removeSceneImage(current.image);
+      setScene(n, { ...current, image: url });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusyScene(null);
+    }
   };
 
   const endDrag = () => {
@@ -199,6 +266,7 @@ export function LiveCoworking() {
   };
 
   const others = Object.values(peers).filter((p) => p.id !== me?.id);
+  const scenes = sceneNumbers(notes.filter(isScene));
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-6 py-5 max-md:px-4">
@@ -265,6 +333,19 @@ export function LiveCoworking() {
           <div style={sizer}>
             <div
               ref={board}
+              data-own-drop
+              onDragOver={(e) => {
+                if ([...e.dataTransfer.types].includes("Files")) e.preventDefault();
+              }}
+              onDrop={async (e) => {
+                // Un'immagine o un video trascinati sulla lavagna diventano una scena di storyboard.
+                const f = e.dataTransfer.files[0];
+                if (!f || !(f.type.startsWith("image/") || f.type.startsWith("video/"))) return;
+                e.preventDefault();
+                const { x, y } = local(e);
+                const row = await addNote(x, y, "scene");
+                if (row) void sceneImage(row, f);
+              }}
               className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:1.375rem_1.375rem] ${
                 tool !== "select" ? "cursor-copy" : ""
               }`}
@@ -286,8 +367,10 @@ export function LiveCoworking() {
                 const d = drag.current;
                 if (!d) return;
                 if (isPinching()) return endDrag();
-                const nx = clampX(x - d.dx);
-                const ny = clampY(y - d.dy);
+                const dragged = notes.find((n) => n.id === d.id);
+                const scene = !!dragged && isScene(dragged);
+                const nx = clampX(x - d.dx, scene);
+                const ny = clampY(y - d.dy, scene);
                 patchLocal(d.id, { x: nx, y: ny });
                 broadcast("move", { id: d.id, x: nx, y: ny });
               }}
@@ -295,14 +378,45 @@ export function LiveCoworking() {
               onPointerCancel={endDrag}
               onLostPointerCapture={endDrag}
             >
+              <SceneLinks scenes={scenes.sorted} />
               {notes.map((n, i) => {
+                const scene = parseScene(n.body);
+                if (scene)
+                  return (
+                    <SceneCard
+                      key={n.id}
+                      number={scenes.number.get(n.id) ?? 0}
+                      author={personOf(n.author_id).name}
+                      x={n.x}
+                      y={n.y}
+                      color={n.color}
+                      scene={scene}
+                      canEdit={!!me}
+                      canDelete={n.author_id === me?.id}
+                      busy={busyScene === n.id}
+                      onHeaderDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        const { x, y } = local(e);
+                        drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
+                      }}
+                      onCaption={(caption) => setScene(n, { ...scene, caption }, 400)}
+                      onImageFile={(f) => void sceneImage(n, f)}
+                      onImageLink={(image) => {
+                        if (scene.image && scene.image !== image) void removeSceneImage(scene.image);
+                        setScene(n, { ...scene, image });
+                      }}
+                      onRemove={() => void remove(n.id)}
+                    />
+                  );
                 const isText = n.color === TEXT_COLOR;
                 const author = personOf(n.author_id);
                 return (
                   <div
                     key={n.id}
-                    className={`group absolute flex w-[13.125rem] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
+                    className={`group absolute flex flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
                     style={{
+                      width: NOTE_W,
                       left: n.x,
                       top: n.y,
                       background: isText ? "transparent" : n.color,
@@ -415,13 +529,14 @@ export function LiveCoworking() {
 
         {notes.length === 0 && (
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center pr-6 pl-24 text-center text-sm text-faint">
-            Lavagna vuota: scegli la nota adesiva a sinistra e tocca dove vuoi aggiungerla.
+            Lavagna vuota: scegli a sinistra una nota adesiva, un testo o una scena di storyboard e tocca dove vuoi
+            aggiungerla.
           </p>
         )}
 
         <p className="pointer-events-none absolute right-4 bottom-3 text-xs text-faint max-md:hidden">
-          Le modifiche si salvano da sole e le vedono tutti, su ogni dispositivo · trascina una nota dalla sua
-          intestazione
+          Le modifiche si salvano da sole e le vedono tutti · trascina note e scene dalla loro intestazione · le scene
+          si numerano da sinistra a destra, riga per riga
         </p>
       </div>
     </main>

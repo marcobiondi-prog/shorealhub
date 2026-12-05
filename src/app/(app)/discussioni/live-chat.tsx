@@ -38,6 +38,7 @@ import { AttachmentView, PendingAttachment, type Pending } from "./attachments";
 import { ComposerExtras } from "./composer-extras";
 import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { SwipeToDelete } from "./swipe-to-delete";
+import { DeleteChannelButton, NewChannelButton } from "./channel-admin";
 import { VoiceComposer } from "./voice-composer";
 
 const LAST_READ_KEY = "reelhub.lastRead.v1";
@@ -562,9 +563,18 @@ export function LiveChat() {
           {roomBar && <div className="mx-2 mt-2 overflow-hidden rounded-xl">{roomBar}</div>}
           {voice.error && <p className="px-2 pt-2 text-[0.75rem] text-danger">{voice.error}</p>}
 
-          <h2 className="px-2 pt-5 pb-1 text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
-            Canali
-          </h2>
+          <div className="flex items-center justify-between px-2 pt-5 pb-1">
+            <h2 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
+            {me?.isAdmin && (
+              <NewChannelButton
+                channels={channels}
+                onCreated={(c) => {
+                  setChannels((cs) => [...cs, c]);
+                  setChannel(c.id);
+                }}
+              />
+            )}
+          </div>
           {shownChannels.map((c) => {
             const on = c.id === channel?.id;
             const n = c.id === activeId ? 0 : (unread[c.id] ?? 0);
@@ -572,45 +582,59 @@ export function LiveChat() {
             const author = last ? personOf(last.author_id) : null;
             const text = last ? previewText(last.body, !!last.audio_path) : c.topic;
             return (
-              <button
-                key={c.id}
-                type="button"
-                aria-current={on ? "page" : undefined}
-                onClick={() => setChannel(c.id)}
-                className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left ${
-                  on ? "md:bg-accent/15 md:ring-1 md:ring-accent/30" : "hover:bg-white/5"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold ${
-                    on ? "md:bg-accent/30 md:text-white" : ""
-                  } bg-raised text-muted`}
+              <div key={c.id} className="group relative flex flex-col">
+                <button
+                  type="button"
+                  aria-current={on ? "page" : undefined}
+                  onClick={() => setChannel(c.id)}
+                  className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left ${
+                    on ? "md:bg-accent/15 md:ring-1 md:ring-accent/30" : "hover:bg-white/5"
+                  }`}
                 >
-                  #
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className={`truncate text-[0.9375rem] ${n ? "font-bold text-white" : "font-medium"}`}>
-                      {c.id}
-                    </span>
-                    {last && <span className="shrink-0 text-[0.6875rem] text-faint">{shortWhen(last.created_at)}</span>}
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold ${
+                      on ? "md:bg-accent/30 md:text-white" : ""
+                    } bg-raised text-muted`}
+                  >
+                    #
                   </span>
-                  <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-[0.8125rem] ${n ? "text-ink-soft" : "text-faint"}`}>
-                      {author && last
-                        ? `${last.author_id === me?.id ? "Tu" : author.name.split(" ")[0]}: ${text}`
-                        : text}
-                    </span>
-                    {n > 0 && (
-                      <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[0.6875rem] font-bold text-white">
-                        {n}
-                        <span className="sr-only"> non letti</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={`truncate text-[0.9375rem] ${n ? "font-bold text-white" : "font-medium"}`}>
+                        {c.id}
                       </span>
-                    )}
+                      {last && (
+                        <span className="shrink-0 text-[0.6875rem] text-faint">{shortWhen(last.created_at)}</span>
+                      )}
+                    </span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className={`truncate text-[0.8125rem] ${n ? "text-ink-soft" : "text-faint"}`}>
+                        {author && last
+                          ? `${last.author_id === me?.id ? "Tu" : author.name.split(" ")[0]}: ${text}`
+                          : text}
+                      </span>
+                      {n > 0 && (
+                        <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-center text-[0.6875rem] font-bold text-white">
+                          {n}
+                          <span className="sr-only"> non letti</span>
+                        </span>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+                {me?.isAdmin && (
+                  <DeleteChannelButton
+                    channel={c}
+                    onError={setError}
+                    onDeleted={(id) => {
+                      const rest = channels.filter((x) => x.id !== id);
+                      setChannels(rest);
+                      if (id === channel?.id && rest[0]) setChannel(rest[0].id);
+                    }}
+                  />
+                )}
+              </div>
             );
           })}
         </div>

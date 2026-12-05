@@ -68,6 +68,9 @@ export const IconNote = make("M4 4h16v10l-6 6H4z M14 20v-6h6");
 export const IconText = make("M5 5h14 M12 5v14");
 export const IconPen = make("M3 21l4-1L19 8l-3-3L4 17z");
 export const IconFilm = make("M3 5h18v14H3z M10 9l5 3-5 3z");
+export const IconLink = make(
+  "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+);
 export const IconUser = make("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4 21a8 8 0 0 1 16 0");
 export const IconMusic = make("M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z");
 export const IconShare = make("M4 12v8h16v-8 M12 3v13 M7 8l5-5 5 5");

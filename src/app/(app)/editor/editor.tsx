@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ButtonLink, PageTitle } from "@/components/ui";
+import { ResizeHandle } from "@/components/resize-handle";
 import {
   IconClose,
   IconCursor,
@@ -96,40 +97,6 @@ export function Editor() {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const wrap = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
-
-  // Altezza di monitor e pannelli scelta trascinando la maniglia sopra la timeline; ricordata in questo browser.
-  const setPanelsHeight = (h: number | null) => {
-    const el = panels.current;
-    if (!el) return;
-    if (h === null) {
-      el.style.removeProperty("--alto");
-      localStorage.removeItem(PANELS_KEY);
-      return;
-    }
-    const v = Math.round(Math.max(220, Math.min(window.innerHeight - 160, h)));
-    el.style.setProperty("--alto", `${v}px`);
-    localStorage.setItem(PANELS_KEY, String(v));
-  };
-  useEffect(() => {
-    const saved = Number(localStorage.getItem(PANELS_KEY));
-    if (saved > 0) panels.current?.style.setProperty("--alto", `${saved}px`);
-  }, []);
-  const onDividerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const el = panels.current;
-    if (!el || e.button !== 0) return;
-    e.preventDefault();
-    const y0 = e.clientY;
-    const h0 = el.getBoundingClientRect().height;
-    const move = (ev: PointerEvent) => setPanelsHeight(h0 + ev.clientY - y0);
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      document.body.style.removeProperty("cursor");
-    };
-    document.body.style.cursor = "row-resize";
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
 
   const pps = zoom ?? fitPps;
   const index = indexAt(times.starts, Math.min(t, total - 1e-3));
@@ -707,24 +674,7 @@ export function Editor() {
       </div>
 
       {/* Come in Premiere: trascinando la maniglia la timeline si abbassa o si alza (solo su schermi larghi). */}
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Altezza di monitor e timeline: trascina o usa le frecce, doppio clic per tornare all'altezza iniziale"
-        tabIndex={0}
-        title="Trascina per abbassare o alzare la timeline · doppio clic: altezza iniziale"
-        onPointerDown={onDividerDown}
-        onDoubleClick={() => setPanelsHeight(null)}
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-          e.preventDefault();
-          const h = panels.current?.getBoundingClientRect().height ?? 0;
-          setPanelsHeight(h + (e.key === "ArrowDown" ? 24 : -24));
-        }}
-        className="group -my-2 flex h-4 cursor-row-resize touch-none items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-accent max-lg:hidden"
-      >
-        <span className="h-1 w-12 rounded-full bg-white/15 transition-colors group-hover:bg-white/50 group-active:bg-accent" />
-      </div>
+      <ResizeHandle target={panels} storageKey={PANELS_KEY} label="Altezza di monitor e timeline" min={220} />
 
       {/* Barra degli strumenti */}
       <div
