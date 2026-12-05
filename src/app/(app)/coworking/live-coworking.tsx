@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button, PageTitle } from "@/components/ui";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IconCursor, IconFilm, IconNote, IconText, IconTrash } from "@/components/icons";
 import { ZoomControls } from "@/components/zoom-controls";
 import { useBoardZoom } from "@/lib/board-zoom";
@@ -62,6 +63,7 @@ export function LiveCoworking() {
   const [, setPeopleVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const board = useRef<HTMLDivElement>(null);
   const { scroller, scale, sizer, content, isPinching, zoomIn, zoomOut, reset } = useBoardZoom(BOARD_W, BOARD_H);
   const channel = useRef<RealtimeChannel | null>(null);
@@ -266,6 +268,25 @@ export function LiveCoworking() {
   };
 
   const others = Object.values(peers).filter((p) => p.id !== me?.id);
+  // Chi ha aperto la lavagna (prima nota) e gli amministratori la possono eliminare; «generale» resta sempre.
+  const owner = [...notes].sort((a, b) => a.created_at.localeCompare(b.created_at))[0]?.author_id;
+  const canDeleteRoom = room !== "generale" && !!me && (me.isAdmin || !owner || owner === me.id);
+  const deleteRoom = async () => {
+    const images = notes.map((n) => parseScene(n.body)?.image).filter((u): u is string => !!u);
+    const { error: e } = await db().from("notes").delete().eq("room", room);
+    if (e) return setError(e.message);
+    const { count } = await db().from("notes").select("id", { count: "exact", head: true }).eq("room", room);
+    if (count) {
+      setError(
+        "Ho eliminato le tue note, ma restano quelle degli altri: esegui lo script «elimina_lavagne» nel pannello SQL di Supabase per poter eliminare tutta la lavagna.",
+      );
+      return;
+    }
+    await Promise.all(images.map(removeSceneImage));
+    setRooms((rs) => rs.filter((r) => r !== room));
+    setNotes([]);
+    router.replace("/coworking");
+  };
   const scenes = sceneNumbers(notes.filter(isScene));
 
   return (
@@ -310,6 +331,11 @@ export function LiveCoworking() {
         >
           Nuova lavagna
         </Button>
+        {canDeleteRoom && (
+          <Button onClick={() => setConfirmDelete(true)} title="Elimina questa lavagna con tutte le sue note">
+            <IconTrash size={16} /> Elimina lavagna
+          </Button>
+        )}
         <Button
           variant="primary"
           onClick={async () => {
@@ -322,6 +348,19 @@ export function LiveCoworking() {
         </Button>
       </PageTitle>
 
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Eliminare la lavagna «${room}»?`}
+          confirmLabel="Elimina lavagna"
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={async () => {
+            await deleteRoom();
+            setConfirmDelete(false);
+          }}
+        >
+          Spariscono tutte le note e le scene, anche quelle degli altri. Non si può annullare.
+        </ConfirmDialog>
+      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
