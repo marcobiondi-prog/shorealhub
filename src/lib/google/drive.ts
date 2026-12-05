@@ -127,6 +127,57 @@ export async function uploadsGoToDrive() {
   return !!(await driveToken());
 }
 
+/** Rilegge da capo lo stato del collegamento (dopo il ritorno dalla finestra di Google). */
+export function recheckDrive() {
+  token = null;
+  return refreshDrive();
+}
+
+/**
+ * Apre la pagina di Google in una finestra separata. Se il browser la blocca, apre la pagina qui.
+ * Restituisce true se si è aperta la finestra.
+ */
+export function openConnectWindow(params: Record<string, string>) {
+  const url = (extra: Record<string, string>) =>
+    `${window.location.origin}/api/google/connect?${new URLSearchParams({ next: "/profilo", ...params, ...extra }).toString()}`;
+  const w = 500;
+  const h = 680;
+  const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
+  const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
+  const win = window.open(
+    url({ finestra: "1" }),
+    "reelhub-google",
+    `popup=yes,width=${w},height=${h},left=${left},top=${top}`,
+  );
+  if (win) {
+    win.focus();
+    return true;
+  }
+  window.location.href = url({});
+  return false;
+}
+
+/** Ascolta l'esito dalla finestra di Google. */
+export function onConnectResult(cb: (result: string) => void) {
+  const handle = (d: unknown) => {
+    const m = d as { type?: string; result?: string } | null;
+    if (m?.type === "reelhub-drive" && typeof m.result === "string") cb(m.result);
+  };
+  const onMessage = (e: MessageEvent) => e.origin === window.location.origin && handle(e.data);
+  window.addEventListener("message", onMessage);
+  let channel: BroadcastChannel | null = null;
+  try {
+    channel = new BroadcastChannel("reelhub-drive");
+    channel.onmessage = (e) => handle(e.data);
+  } catch {
+    /* browser senza BroadcastChannel: resta il messaggio diretto */
+  }
+  return () => {
+    window.removeEventListener("message", onMessage);
+    channel?.close();
+  };
+}
+
 export async function disconnectDrive() {
   await fetch("/api/google/disconnect", { method: "POST" });
   token = null;

@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { Button, Card } from "@/components/ui";
-import { disconnectDrive, refreshDrive, setDriveUploadsWanted, useDrive, useDriveUploads } from "@/lib/google/drive";
+import {
+  disconnectDrive,
+  onConnectResult,
+  recheckDrive,
+  refreshDrive,
+  setDriveUploadsWanted,
+  useDrive,
+  useDriveUploads,
+} from "@/lib/google/drive";
 import { filesToMove, moveFilesToDrive, type MoveProgress } from "@/lib/supabase/clips";
 import { DriveAccountSheet } from "./drive-account-sheet";
 import type { Me } from "@/lib/me";
@@ -23,6 +31,7 @@ const NOTICES: Record<string, { text: string; ok?: boolean }> = {
 export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
   const ownerId = me.id;
   const [choosing, setChoosing] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const drive = useDrive();
   const uploads = useDriveUploads();
   const usage = useStorageUsage();
@@ -43,6 +52,30 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
     }
     void refreshDrive();
   }, []);
+
+  // Esito dalla finestra di Google; se il messaggio non arriva, si ricontrolla al ritorno sulla pagina.
+  useEffect(() => {
+    if (!waiting) return;
+    const stop = onConnectResult((result) => {
+      setWaiting(false);
+      setNotice(NOTICES[result] ?? NOTICES.errore);
+      void recheckDrive();
+    });
+    const onFocus = () => void recheckDrive();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      stop();
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [waiting]);
+
+  useEffect(() => {
+    if (waiting && drive.connected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- il collegamento è arrivato dalla finestra di Google
+      setWaiting(false);
+      setNotice(NOTICES.collegato);
+    }
+  }, [waiting, drive.connected]);
 
   useEffect(() => {
     if (drive.connected !== true || demo) return;
@@ -226,7 +259,17 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
           </p>
         )
       ) : null}
-      {choosing && <DriveAccountSheet me={me} onClose={() => setChoosing(false)} />}
+      {choosing && (
+        <DriveAccountSheet
+          me={me}
+          onClose={() => setChoosing(false)}
+          onOpened={() => {
+            setChoosing(false);
+            setWaiting(true);
+            setNotice({ text: "Completa il collegamento nella finestra di Google: poi torna qui." });
+          }}
+        />
+      )}
     </Card>
   );
 }
