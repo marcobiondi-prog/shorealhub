@@ -9,6 +9,7 @@ import { bestWindow, usesFor, type Curve } from "./moments";
 import { presetScore, type Preset, type PresetId } from "./presets";
 import { wholeClip, type Segment } from "./segments";
 import { TRANSITION_SECONDS, type Transition } from "./transitions";
+import { NO_ANIM, pickMotion, type ComboKind } from "./effects";
 
 export type Pace = -1 | 0 | 1;
 export const PACES: { value: Pace; label: string }[] = [
@@ -192,6 +193,8 @@ export function autoReel(
   // Tratti: per ogni posto, il momento migliore della clip lungo quanto serve, mai lo stesso due volte.
   const usedRanges = new Map<string, [number, number][]>();
   const segments: Segment[] = [];
+  // Foto: un movimento lento, mai uguale a quello della foto precedente.
+  let lastMotion: ComboKind | null = null;
   plan2.forEach((slot, i) => {
     const c = assigned[i];
     if (!c) return;
@@ -203,7 +206,14 @@ export function autoReel(
     usedRanges.set(c.id, [...(usedRanges.get(c.id) ?? []), [w.start, w.start + len]]);
     const n = usedRanges.get(c.id)!.length;
     const seg = wholeClip(c.id, d, n === 1 ? c.id : `${c.id}~${n}`);
-    segments.push({ ...seg, in: w.start, out: w.start + len });
+    let anim = seg.anim;
+    if (c.photo) {
+      let motion = pickMotion(c.tags, rand);
+      if (motion === lastMotion) motion = pickMotion(c.tags, rand);
+      lastMotion = motion;
+      anim = { ...NO_ANIM, combo: motion };
+    }
+    segments.push({ ...seg, in: w.start, out: w.start + len, ...(anim ? { anim } : {}) });
   });
 
   const transitions: Record<string, Transition> = {};

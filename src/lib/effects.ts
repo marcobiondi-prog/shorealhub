@@ -45,7 +45,29 @@ export type AnimKind =
   | "rimbalzo"
   | "flash";
 
-export type ComboKind = "nessuna" | "kenburns" | "pulsazione" | "oscillazione";
+export type ComboKind =
+  | "nessuna"
+  | "kenburns"
+  | "pulsazione"
+  | "oscillazione"
+  | "zoom-avanti"
+  | "zoom-indietro"
+  | "scorri-sinistra"
+  | "scorri-destra"
+  | "scorri-su"
+  | "scorri-giu";
+
+/** Movimenti lenti per le foto (e per qualsiasi clip ferma). */
+export const PHOTO_MOTIONS: { id: ComboKind; label: string }[] = [
+  { id: "nessuna", label: "Fermo" },
+  { id: "zoom-avanti", label: "Zoom avanti" },
+  { id: "zoom-indietro", label: "Zoom indietro" },
+  { id: "scorri-sinistra", label: "Verso sinistra" },
+  { id: "scorri-destra", label: "Verso destra" },
+  { id: "scorri-su", label: "Verso l'alto" },
+  { id: "scorri-giu", label: "Verso il basso" },
+  { id: "kenburns", label: "Ken Burns" },
+];
 
 export type Anim = {
   in: AnimKind;
@@ -91,6 +113,7 @@ export const COMBOS: { id: ComboKind; label: string }[] = [
   { id: "kenburns", label: "Ken Burns" },
   { id: "pulsazione", label: "Pulsazione" },
   { id: "oscillazione", label: "Oscillazione" },
+  ...PHOTO_MOTIONS.filter((m) => m.id !== "nessuna" && m.id !== "kenburns"),
 ];
 
 export const hasAnim = (a: Anim | undefined) =>
@@ -179,7 +202,42 @@ export function animFrame(a: Anim | undefined, t: number, total: number): Frame 
   if (a.combo === "kenburns") f = merge(f, { scale: 1 + 0.15 * u, x: 0.025 * u });
   if (a.combo === "pulsazione") f = merge(f, { scale: 1 + 0.035 * Math.sin(2 * Math.PI * 2 * t) ** 2 });
   if (a.combo === "oscillazione") f = merge(f, { rotate: 2.5 * Math.sin(2 * Math.PI * 0.7 * t) });
+  f = merge(f, motionFrame(a.combo, u));
   return f;
+}
+
+/** Movimento proposto in base alla forma della foto: le larghe scorrono in orizzontale, le alte in verticale. */
+export function pickMotion(tags: string, rand: () => number): ComboKind {
+  const options: ComboKind[] = /verticale/i.test(tags)
+    ? ["scorri-su", "scorri-giu", "zoom-avanti"]
+    : ["zoom-avanti", "zoom-indietro", "scorri-sinistra", "scorri-destra"];
+  return options[Math.floor(rand() * options.length) % options.length];
+}
+
+/**
+ * Movimento lento su tutta la durata (`u` da 0 a 1). Lo spostamento resta entro il margine dato dallo zoom,
+ * così i bordi della foto non entrano mai nell'inquadratura.
+ */
+export function motionFrame(combo: ComboKind, u: number): Partial<Frame> {
+  const e = u * u * (3 - 2 * u);
+  const S = 1.12;
+  const D = 0.05;
+  switch (combo) {
+    case "zoom-avanti":
+      return { scale: 1 + 0.14 * e };
+    case "zoom-indietro":
+      return { scale: 1.14 - 0.14 * e };
+    case "scorri-sinistra":
+      return { scale: S, x: D - 2 * D * e };
+    case "scorri-destra":
+      return { scale: S, x: -D + 2 * D * e };
+    case "scorri-su":
+      return { scale: S, y: D - 2 * D * e };
+    case "scorri-giu":
+      return { scale: S, y: -D + 2 * D * e };
+    default:
+      return {};
+  }
 }
 
 /** Trasformazione CSS del fotogramma (gli spostamenti in percentuale dell'elemento). */

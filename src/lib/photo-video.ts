@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Foto nel reel: ogni foto diventa una breve clip video con un movimento lento (effetto Ken Burns),
- * codificata nel browser. Il file caricato è un video come gli altri: niente da cambiare su Supabase,
- * e Generatore, Editor ed esportazione la trattano come una clip.
+ * Foto nel reel: ogni foto diventa una breve clip video ferma, codificata nel browser. Il movimento lento
+ * (zoom, scorrimento) è un'animazione del tratto nel reel: si sceglie e si cambia nell'Editor.
+ * Il file caricato è un video come gli altri: niente da cambiare su Supabase.
  */
 
 import {
@@ -21,49 +21,10 @@ export const isPhoto = (f: File) => f.type.startsWith("image/") || /\.(jpe?g|png
 
 /** Durata della clip ricavata da una foto: abbastanza per due usi brevi o uno lungo. */
 export const PHOTO_SECONDS = 6;
-const FPS = 30;
+/** Immagine ferma: bastano pochi fotogrammi al secondo. */
+const FPS = 15;
 const LONG_SIDE = 1920;
-
-export type PhotoMotion = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "pan-up" | "pan-down";
-
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
-const ease = (t: number) => t * t * (3 - 2 * t);
-
-/** Movimento scelto in base alla forma della foto e al nome, per avere varietà tra foto diverse. */
-export function pickMotion(width: number, height: number, name: string): PhotoMotion {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const ratio = width / height;
-  // Foto molto larghe: si scorre in orizzontale; molto alte: in verticale; le altre: zoom.
-  const options: PhotoMotion[] =
-    ratio > 1.9
-      ? ["pan-left", "pan-right"]
-      : ratio < 0.7
-        ? ["pan-up", "pan-down", "zoom-in"]
-        : ["zoom-in", "zoom-out", "pan-left", "pan-right"];
-  return options[h % options.length];
-}
-
-/** Riquadro della foto (in frazioni) mostrato all'istante `p` (0-1) del movimento. */
-export function motionWindow(motion: PhotoMotion, p: number) {
-  const e = ease(p);
-  // Zoom contenuto (fino al 14%) e spostamento lungo il margine lasciato dallo zoom: un movimento calmo.
-  const Z = 0.14;
-  switch (motion) {
-    case "zoom-in":
-      return { scale: 1 + Z * e, x: 0.5, y: 0.47 };
-    case "zoom-out":
-      return { scale: 1 + Z * (1 - e), x: 0.5, y: 0.5 };
-    case "pan-left":
-      return { scale: 1 + Z * 0.8, x: 0.62 - 0.24 * e, y: 0.5 };
-    case "pan-right":
-      return { scale: 1 + Z * 0.8, x: 0.38 + 0.24 * e, y: 0.5 };
-    case "pan-up":
-      return { scale: 1 + Z * 0.8, x: 0.5, y: 0.62 - 0.24 * e };
-    case "pan-down":
-      return { scale: 1 + Z * 0.8, x: 0.5, y: 0.38 + 0.24 * e };
-  }
-}
 
 async function decode(file: File): Promise<ImageBitmap> {
   try {
@@ -84,11 +45,11 @@ async function decode(file: File): Promise<ImageBitmap> {
   }
 }
 
-/** Converte una foto in una clip video con movimento lento. Restituisce un file MP4 (o WebM). */
+/** Converte una foto in una clip video ferma. Restituisce un file MP4 (o WebM). */
 export async function photoToVideo(
   file: File,
   onProgress?: (p: number) => void,
-  opts: { seconds?: number; motion?: PhotoMotion } = {},
+  opts: { seconds?: number } = {},
 ): Promise<File> {
   const bitmap = await decode(file);
   try {
@@ -111,16 +72,9 @@ export async function photoToVideo(
     output.addVideoTrack(source, { frameRate: FPS });
     await output.start();
 
-    const motion = opts.motion ?? pickMotion(bitmap.width, bitmap.height, file.name);
+    ctx.drawImage(bitmap, 0, 0, width, height);
     const frames = Math.round((opts.seconds ?? PHOTO_SECONDS) * FPS);
     for (let n = 0; n < frames; n++) {
-      const w = motionWindow(motion, frames > 1 ? n / (frames - 1) : 0);
-      // Porzione della foto visibile: 1/scale del lato, centrata su (x, y) senza uscire dai bordi.
-      const sw = bitmap.width / w.scale;
-      const sh = bitmap.height / w.scale;
-      const sx = Math.min(bitmap.width - sw, Math.max(0, w.x * bitmap.width - sw / 2));
-      const sy = Math.min(bitmap.height - sh, Math.max(0, w.y * bitmap.height - sh / 2));
-      ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, width, height);
       await source.add(n / FPS, 1 / FPS);
       if (n % 10 === 0) onProgress?.(n / frames);
     }
