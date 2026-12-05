@@ -23,10 +23,17 @@ export async function GET(request: NextRequest) {
 
   if (searchParams.get("error")) return back("annullato");
   const code = searchParams.get("code");
-  if (!code || !state || searchParams.get("state") !== state) return back("errore");
+  if (!code || !state || searchParams.get("state") !== state) {
+    console.warn("Drive: stato mancante o diverso", { code: !!code, cookie: !!state });
+    return back("errore-stato");
+  }
   const config = googleConfig();
   const userId = await currentUserId();
-  if (!config || !userId) return back("errore");
+  if (!config) return back("non-configurato");
+  if (!userId) {
+    console.warn("Drive: sessione Reelhub assente al ritorno da Google");
+    return back("errore-sessione");
+  }
   // Il permesso per Drive deve essere stato concesso (Google permette di togliere la spunta).
   if (!(searchParams.get("scope") ?? "").split(" ").includes(DRIVE_SCOPE)) return back("permesso-mancante");
 
@@ -41,8 +48,16 @@ export async function GET(request: NextRequest) {
       grant_type: "authorization_code",
     }),
   });
-  const data = (await r.json().catch(() => ({}))) as { refresh_token?: string };
-  if (!r.ok || !data.refresh_token) return back("errore");
+  const data = (await r.json().catch(() => ({}))) as { refresh_token?: string; error?: string };
+  if (!r.ok || !data.refresh_token) {
+    // Solo il codice d'errore di Google, mai chiavi o token.
+    console.warn("Drive: scambio del codice non riuscito", {
+      status: r.status,
+      error: data.error ?? null,
+      refresh: !!data.refresh_token,
+    });
+    return back(r.ok ? "errore-rinnovo" : data.error === "invalid_client" ? "errore-chiavi" : "errore");
+  }
 
   const res = back("collegato");
   res.cookies.set(RT_COOKIE, packToken(userId, data.refresh_token), cookieOptions(60 * 60 * 24 * 365));

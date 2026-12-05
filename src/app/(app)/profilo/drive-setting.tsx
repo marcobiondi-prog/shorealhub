@@ -25,6 +25,12 @@ const NOTICES: Record<string, { text: string; ok?: boolean }> = {
   "permesso-mancante": { text: "Serve il permesso di salvare i file su Drive: riprova e lascia la casella spuntata." },
   "non-configurato": { text: "Google Drive non è ancora attivo su questo sito (manca la configurazione)." },
   errore: { text: "Collegamento non riuscito: riprova tra poco." },
+  "errore-stato": {
+    text: "Collegamento non riuscito: il ritorno da Google non è arrivato nella stessa app. Riprova da Chrome invece che dall'app installata.",
+  },
+  "errore-sessione": { text: "Collegamento non riuscito: la sessione di Reelhub è scaduta. Esci, rientra e riprova." },
+  "errore-chiavi": { text: "Collegamento non riuscito: le chiavi Google del sito non sono valide (Client secret)." },
+  "errore-rinnovo": { text: "Collegamento non riuscito: Google non ha dato il permesso duraturo. Riprova." },
 };
 
 /** Archivio dei file: Google Drive dell'utente al posto dello spazio di Supabase. */
