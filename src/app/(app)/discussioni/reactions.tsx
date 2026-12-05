@@ -66,7 +66,7 @@ export function QuickReactions({ onPick, big = false }: { onPick: (emoji: string
     <div
       role="group"
       aria-label="Reazioni rapide"
-      className={`flex w-fit items-center gap-0.5 ${big ? "rounded-full border border-line-strong bg-raised p-1 shadow-lg" : ""}`}
+      className={`flex w-fit items-center gap-0.5 ${big ? "rounded-full border border-line-strong glass-raised p-1 shadow-lg" : ""}`}
     >
       {QUICK_REACTIONS.map((e) => (
         <button

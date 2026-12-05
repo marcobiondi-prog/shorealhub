@@ -16,12 +16,12 @@ export function ShapeAdd({
   onAdd: (kind: ShapeKind, emoji?: string) => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center scrim md:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Aggiungi sticker o forma"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[75vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line-strong bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
+        className="flex max-h-[75vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line-strong glass-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">Sticker e forme</h2>

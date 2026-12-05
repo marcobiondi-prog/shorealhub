@@ -126,17 +126,12 @@ function ImportSheet({ onClose, initialView }: { onClose: () => void; initialVie
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
-      <button
-        type="button"
-        aria-label="Chiudi"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
-      />
+      <button type="button" aria-label="Chiudi" onClick={onClose} className="absolute inset-0 scrim" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Importa i tuoi lavori"
-        className="relative flex max-h-[90dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[480px] md:rounded-3xl md:pt-5"
+        className="relative flex max-h-[90dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border border-line-strong glass-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[480px] md:rounded-3xl md:pt-5"
       >
         <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-white/20 md:hidden" />
         <div className="flex items-start gap-3 px-1">

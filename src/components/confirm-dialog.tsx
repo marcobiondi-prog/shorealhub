@@ -25,13 +25,13 @@ export function ConfirmDialog({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center scrim md:items-center" onClick={onClose}>
       <div
         role="alertdialog"
         aria-modal
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-t-2xl border border-line-strong bg-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-t-2xl border border-line-strong glass-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <h2 className="text-[16px] font-semibold">{title}</h2>
         {children && <div className="text-sm text-muted">{children}</div>}

@@ -53,7 +53,7 @@ export function VoiceRoomScreen({
 
   const big = people.length <= 4;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center md:bg-black/50 md:p-6 md:backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center md:scrim md:p-6">
       <div
         role="dialog"
         aria-modal="true"

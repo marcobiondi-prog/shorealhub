@@ -194,7 +194,7 @@ export function Esporta() {
         className="grid grid-cols-[minmax(0,1fr)_minmax(320px,400px)] items-start gap-6 max-lg:grid-cols-1 max-md:gap-5"
       >
         {/* Anteprima sempre in vista: resta ferma in alto mentre si scorrono qualità e pubblicazione. */}
-        <div className="sticky top-4 z-20 max-md:top-[calc(3.5rem+env(safe-area-inset-top))] max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_10px_16px_-12px_rgb(0_0_0/0.8)]">
+        <div className="sticky top-4 z-20 max-md:top-[calc(3.5rem+env(safe-area-inset-top))] max-md:-mx-4 max-md:glass max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_10px_16px_-12px_rgb(0_0_0/0.8)]">
           <ExportPreview format={format} onFormat={setFormat} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
