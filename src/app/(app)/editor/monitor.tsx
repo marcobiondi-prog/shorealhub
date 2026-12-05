@@ -35,6 +35,7 @@ function ClipLayer({
   width,
   muted,
   duck = 1,
+  cover = false,
 }: {
   item: ReelItem;
   start: number;
@@ -47,6 +48,8 @@ function ClipLayer({
   muted?: boolean;
   /** Abbassamento mentre parla la voce fuori campo. */
   duck?: number;
+  /** Riempie il fotogramma tagliando i bordi, come l'esportazione. */
+  cover?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const seg = item.seg;
@@ -90,7 +93,7 @@ function ClipLayer({
           preload="auto"
           playsInline
           muted={muted}
-          className="absolute inset-0 size-full object-contain"
+          className={`absolute inset-0 size-full ${cover ? "object-cover" : "object-contain"}`}
           style={{ filter: filter || undefined }}
           onLoadedMetadata={(e) => {
             e.currentTarget.currentTime = Math.max(0, source);
@@ -134,6 +137,10 @@ export function Monitor({
   onSelectShape,
   onMoveShape,
   mute = false,
+  ratio,
+  label = "Monitor del programma",
+  className = "",
+  screenClassName = "relative aspect-video w-full overflow-hidden bg-black lg:aspect-auto lg:min-h-0 lg:flex-1",
   children,
 }: {
   item: ReelItem | undefined;
@@ -147,23 +154,28 @@ export function Monitor({
   titles: Titles;
   music: { url?: string; volume: number } | null;
   texts: TextLayer[];
-  selTextId: string | null;
-  onSelectText: (id: string) => void;
-  onMoveText: (id: string, x: number, y: number) => void;
+  selTextId?: string | null;
+  onSelectText?: (id: string) => void;
+  onMoveText?: (id: string, x: number, y: number) => void;
   overlays: OverlayLayer[];
   clips: Clip[];
   /** URL dei video per percorso nello storage. */
   urls: Record<string, string>;
-  selOverlayId: string | null;
-  onSelectOverlay: (id: string) => void;
-  onMoveOverlay: (id: string, x: number, y: number) => void;
+  selOverlayId?: string | null;
+  onSelectOverlay?: (id: string) => void;
+  onMoveOverlay?: (id: string, x: number, y: number) => void;
   audios: AudioLayer[];
   shapes: ShapeLayer[];
-  selShapeId: string | null;
-  onSelectShape: (id: string) => void;
-  onMoveShape: (id: string, x: number, y: number) => void;
+  selShapeId?: string | null;
+  onSelectShape?: (id: string) => void;
+  onMoveShape?: (id: string, x: number, y: number) => void;
   /** Tutto l'audio spento (per esempio mentre si registra la voce). */
   mute?: boolean;
+  /** Proporzioni del fotogramma esportato: il video lo riempie come nel file finale (anteprima di Esporta). */
+  ratio?: number;
+  label?: string;
+  className?: string;
+  screenClassName?: string;
   /** Comandi sotto l'immagine. */
   children: ReactNode;
 }) {
@@ -200,137 +212,145 @@ export function Monitor({
   const tr = outgoing ? transitionFrame(outgoing.kind, outgoing.p) : null;
   const inFrame = (item && clipFrame(item.seg, Math.max(0, t - start), item.seconds)) || null;
   const flash = Math.max(tr?.flash ?? 0, inFrame?.flash ?? 0);
+  const frame = ratio && width > 0 ? fitBox(width, height, ratio) : null;
+  /** Area dei livelli, relativa al riquadro dell'immagine. */
+  const box = frame ? { left: 0, top: 0, width: frame.width, height: frame.height } : fitBox(width, height);
 
   return (
     <section
-      aria-label="Monitor del programma"
-      className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-black max-md:order-1"
+      aria-label={label}
+      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-black max-md:order-1 ${className}`}
     >
-      <div
-        ref={screen}
-        className="relative aspect-video w-full overflow-hidden bg-black lg:aspect-auto lg:min-h-0 lg:flex-1"
-      >
-        {outgoing && tr && (
-          <ClipLayer
-            key={outgoing.item.id}
-            item={outgoing.item}
-            start={outgoing.start}
-            t={t}
-            rate={rate}
-            url={outgoing.url}
-            width={width}
-            muted
-            extra={{
-              x: tr.outX,
-              scale: tr.outScale,
-              rotate: tr.outRotate,
-              opacity: tr.outOpacity,
-              blur: tr.blur,
-              hue: tr.hue,
-            }}
-          />
-        )}
-        {item && (
-          <ClipLayer
-            key={item.id}
-            item={item}
-            start={start}
-            t={t}
-            rate={rate}
-            url={url}
-            width={width}
-            muted={mute}
-            duck={duckAt(audios, t)}
-            extra={
-              tr
-                ? {
-                    x: tr.inX,
-                    scale: tr.inScale,
-                    rotate: tr.inRotate,
-                    opacity: tr.inOpacity,
-                    blur: tr.blur,
-                    hue: tr.hue,
-                  }
-                : {}
-            }
-          />
-        )}
-        {flash > 0 && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-white" style={{ opacity: flash }} />
-        )}
-        {tr && tr.black > 0 && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: tr.black }} />
-        )}
-        {music?.url && <audio ref={audio} src={music.url} preload="auto" />}
-        <AudioLayersPlayer layers={audios} urls={urls} t={t} playing={rate === 1} muted={mute} />
-        {titles.enabled && fades.open > 0 && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent pb-[10%] text-center"
-            style={{ opacity: fades.open }}
-          >
-            <span className="max-w-[90%] truncate text-[clamp(16px,2.6vw,34px)] font-extrabold tracking-wide drop-shadow-lg">
-              {titles.title.toUpperCase()}
-            </span>
-            <span className="max-w-[90%] truncate text-[clamp(10px,1vw,13px)] font-semibold tracking-[0.14em]">
-              {titles.subtitle.toUpperCase()}
-            </span>
-          </div>
-        )}
-        {titles.enabled && fades.close > 0 && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-center"
-            style={{ opacity: fades.close }}
-          >
-            <span className="text-[clamp(16px,2.4vw,30px)] font-extrabold">{titles.title}</span>
-            <span className="text-[clamp(11px,1.2vw,15px)]">{titles.contacts}</span>
-          </div>
-        )}
-        {width > 0 && height > 0 && overlays.length > 0 && (
-          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
-            <OverlayLayersView
-              layers={overlays}
-              clips={clips}
-              urls={urls}
+      <div ref={screen} className={screenClassName}>
+        <div
+          data-frame={ratio ? "" : undefined}
+          className={`absolute overflow-hidden ${frame ? "" : "inset-0"}`}
+          style={frame ?? undefined}
+        >
+          {outgoing && tr && (
+            <ClipLayer
+              key={outgoing.item.id}
+              item={outgoing.item}
+              start={outgoing.start}
               t={t}
-              playing={rate === 1}
-              width={fitBox(width, height).width}
-              height={fitBox(width, height).height}
-              selectedId={selOverlayId}
-              onSelect={onSelectOverlay}
-              onMove={onMoveOverlay}
+              rate={rate}
+              url={outgoing.url}
+              width={width}
+              muted
+              cover={!!ratio}
+              extra={{
+                x: tr.outX,
+                scale: tr.outScale,
+                rotate: tr.outRotate,
+                opacity: tr.outOpacity,
+                blur: tr.blur,
+                hue: tr.hue,
+              }}
             />
-          </div>
-        )}
-        {width > 0 && height > 0 && shapes.length > 0 && (
-          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
-            <ShapeLayersView
-              layers={shapes}
+          )}
+          {item && (
+            <ClipLayer
+              key={item.id}
+              item={item}
+              start={start}
               t={t}
-              width={fitBox(width, height).width}
-              height={fitBox(width, height).height}
-              selectedId={selShapeId}
-              onSelect={onSelectShape}
-              onMove={onMoveShape}
+              rate={rate}
+              url={url}
+              width={width}
+              muted={mute}
+              duck={duckAt(audios, t)}
+              cover={!!ratio}
+              extra={
+                tr
+                  ? {
+                      x: tr.inX,
+                      scale: tr.inScale,
+                      rotate: tr.inRotate,
+                      opacity: tr.inOpacity,
+                      blur: tr.blur,
+                      hue: tr.hue,
+                    }
+                  : {}
+              }
             />
-          </div>
-        )}
-        {width > 0 && height > 0 && (texts.length > 0 || selTextId) && (
-          // Area del fotogramma esportato (16:9): i testi hanno le stesse posizioni e misure dell'esportazione.
-          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
-            <TextLayersView
-              layers={texts}
-              t={t}
-              width={fitBox(width, height).width}
-              height={fitBox(width, height).height}
-              selectedId={selTextId}
-              onSelect={onSelectText}
-              onMove={onMoveText}
-            />
-          </div>
-        )}
-        {item && (
+          )}
+          {flash > 0 && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-white" style={{ opacity: flash }} />
+          )}
+          {tr && tr.black > 0 && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: tr.black }} />
+          )}
+          {music?.url && <audio ref={audio} src={music.url} preload="auto" />}
+          <AudioLayersPlayer layers={audios} urls={urls} t={t} playing={rate === 1} muted={mute} />
+          {titles.enabled && fades.open > 0 && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent pb-[10%] text-center"
+              style={{ opacity: fades.open }}
+            >
+              <span className="max-w-[90%] truncate text-[clamp(16px,2.6vw,34px)] font-extrabold tracking-wide drop-shadow-lg">
+                {titles.title.toUpperCase()}
+              </span>
+              <span className="max-w-[90%] truncate text-[clamp(10px,1vw,13px)] font-semibold tracking-[0.14em]">
+                {titles.subtitle.toUpperCase()}
+              </span>
+            </div>
+          )}
+          {titles.enabled && fades.close > 0 && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-center"
+              style={{ opacity: fades.close }}
+            >
+              <span className="text-[clamp(16px,2.4vw,30px)] font-extrabold">{titles.title}</span>
+              <span className="text-[clamp(11px,1.2vw,15px)]">{titles.contacts}</span>
+            </div>
+          )}
+          {width > 0 && height > 0 && overlays.length > 0 && (
+            <div className="pointer-events-none absolute" style={box}>
+              <OverlayLayersView
+                layers={overlays}
+                clips={clips}
+                urls={urls}
+                t={t}
+                playing={rate === 1}
+                width={box.width}
+                height={box.height}
+                selectedId={selOverlayId}
+                onSelect={onSelectOverlay}
+                onMove={onMoveOverlay}
+              />
+            </div>
+          )}
+          {width > 0 && height > 0 && shapes.length > 0 && (
+            <div className="pointer-events-none absolute" style={box}>
+              <ShapeLayersView
+                layers={shapes}
+                t={t}
+                width={box.width}
+                height={box.height}
+                selectedId={selShapeId}
+                onSelect={onSelectShape}
+                onMove={onMoveShape}
+              />
+            </div>
+          )}
+          {width > 0 && height > 0 && (texts.length > 0 || selTextId) && (
+            // Area del fotogramma esportato (16:9): i testi hanno le stesse posizioni e misure dell'esportazione.
+            <div className="pointer-events-none absolute" style={box}>
+              <TextLayersView
+                layers={texts}
+                t={t}
+                width={box.width}
+                height={box.height}
+                selectedId={selTextId}
+                onSelect={onSelectText}
+                onMove={onMoveText}
+              />
+            </div>
+          )}
+        </div>
+        {item && !ratio && (
           <span className="absolute top-3 left-3 max-w-[70%] truncate rounded-md bg-black/60 px-2 py-1 text-xs font-semibold">
             {item.name}
             {item.seg.speed !== 1 && ` · ${Math.round(item.seg.speed * 100)}%`}
