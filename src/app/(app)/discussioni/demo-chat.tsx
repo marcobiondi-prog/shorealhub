@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { IconArrowLeft, IconFilm, IconPlay, IconPlus, IconSearch } from "@/components/icons";
+import { IconArrowLeft, IconFilm, IconPlay, IconSearch } from "@/components/icons";
 import { SwipeToDelete } from "./swipe-to-delete";
+import { LocalAttachmentView, PendingAttachment, type Pending } from "./attachments";
+import { ComposerExtras } from "./composer-extras";
+import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { VoiceComposer } from "./voice-composer";
 import { channels, currentUser, initialMessages, voiceRooms, type Message } from "@/lib/data";
 
@@ -56,7 +59,36 @@ export function DemoChat() {
   // Sul telefono si vede la lista dei canali oppure la conversazione, come nelle app di messaggi.
   const [openOnPhone, setOpenOnPhone] = useState(false);
   const [byChannel, setByChannel] = useState<Record<string, Message[]>>({ "feedback-showreel": initialMessages });
-  const [liked, setLiked] = useState<Record<string, boolean>>({});
+  // Reazioni per messaggio: emoji → quante e se c'è anche la tua.
+  const [reacts, setReacts] = useState<Record<string, ReactionCount[]>>(() =>
+    Object.fromEntries(
+      initialMessages.map((m) => [
+        m.id,
+        [
+          ...(m.likes !== undefined ? [{ emoji: "👍", count: m.likes, mine: false }] : []),
+          ...(reactionsOf[m.id] ?? []).map(([emoji, count]) => ({ emoji, count, mine: false })),
+        ],
+      ]),
+    ),
+  );
+  const [files, setFiles] = useState<Record<string, Pending>>({});
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const toggle = (id: string, emoji: string) => {
+    setPickerFor(null);
+    setReacts((all) => {
+      const list = all[id] ?? [];
+      const r = list.find((x) => x.emoji === emoji);
+      const next = !r
+        ? [...list, { emoji, count: 1, mine: true }]
+        : list
+            .map((x) => (x.emoji === emoji ? { ...x, count: x.count + (x.mine ? -1 : 1), mine: !x.mine } : x))
+            .filter((x) => x.count > 0);
+      return { ...all, [id]: next };
+    });
+  };
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
 
@@ -66,7 +98,7 @@ export function DemoChat() {
 
   const send = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text && !pending) return;
     const now = new Date();
     const msg: Message = {
       id: `${channelId}-${messages.length}-${now.getTime()}`,
@@ -77,6 +109,8 @@ export function DemoChat() {
       text,
     };
     setByChannel((s) => ({ ...s, [channelId]: [...(s[channelId] ?? []), msg] }));
+    if (pending) setFiles((f) => ({ ...f, [msg.id]: pending }));
+    setPending(null);
     setDraft("");
   };
 
@@ -224,12 +258,8 @@ export function DemoChat() {
             <p className="text-center text-sm text-faint">Nessun messaggio in #{channel.id}. Scrivi il primo.</p>
           )}
           {messages.map((m) => {
-            const isLiked = !!liked[m.id];
             const mine = m.author === currentUser.name;
-            const reactions: [string, number][] = [
-              ...(m.likes !== undefined ? [["👍", m.likes + (isLiked ? 1 : 0)] as [string, number]] : []),
-              ...(reactionsOf[m.id] ?? []),
-            ];
+            const reactions = reacts[m.id] ?? [];
             return (
               <SwipeToDelete
                 key={m.id}
@@ -246,7 +276,8 @@ export function DemoChat() {
                     )}
                     <span className="text-[12px] text-faint">{m.time}</span>
                   </div>
-                  <p className="max-w-[640px] text-[15px] leading-relaxed text-[#e3e6ec]">{m.text}</p>
+                  {m.text && <p className="max-w-[640px] text-[15px] leading-relaxed text-[#e3e6ec]">{m.text}</p>}
+                  {files[m.id] && <LocalAttachmentView pending={files[m.id]} />}
                   {m.reel && (
                     <Link
                       href="/player"
@@ -271,40 +302,16 @@ export function DemoChat() {
                       </span>
                     </Link>
                   )}
-                  {reactions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {reactions.map(([e, n]) => {
-                        const on = e === "👍" && isLiked;
-                        return (
-                          <button
-                            key={e}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => e === "👍" && setLiked((l) => ({ ...l, [m.id]: !l[m.id] }))}
-                            className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[13px] ${
-                              on ? "border-accent bg-accent/20" : "border-line-strong bg-white/[0.03]"
-                            }`}
-                          >
-                            {e} <span className="text-muted">{n}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <ReactionsRow
+                    reactions={reactions}
+                    pickerOpen={pickerFor === m.id}
+                    onToggle={(e) => toggle(m.id, e)}
+                    onPicker={() => setPickerFor((x) => (x === m.id ? null : m.id))}
+                  />
                 </div>
                 {/* Azioni rapide: al passaggio del mouse su PC, sempre visibili in piccolo sul telefono */}
-                <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong bg-raised p-0.5 shadow-lg group-hover:flex">
-                  {["👍", "🔥", "👏"].map((e) => (
-                    <button
-                      key={e}
-                      type="button"
-                      aria-label={`Reagisci con ${e}`}
-                      onClick={() => e === "👍" && setLiked((l) => ({ ...l, [m.id]: !l[m.id] }))}
-                      className="flex size-8 items-center justify-center rounded-md hover:bg-white/10"
-                    >
-                      {e}
-                    </button>
-                  ))}
+                <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong bg-raised p-0.5 shadow-lg group-hover:flex [@media(hover:none)]:!hidden">
+                  <QuickReactions onPick={(e) => toggle(m.id, e)} />
                   <button
                     type="button"
                     onClick={() => setDraft(`@${m.author} `)}
@@ -325,15 +332,19 @@ export function DemoChat() {
             send();
           }}
         >
+          {notice && <p className="pb-2 text-[13px] text-muted">{notice}</p>}
+          {pending && <PendingAttachment pending={pending} progress={null} onRemove={() => setPending(null)} />}
           {/* Nella demo il vocale si registra ma non viene inviato. */}
-          <VoiceComposer onRecorded={() => {}} sending={false} ready={!!draft.trim()}>
-            <button
-              type="button"
-              aria-label="Allega un reel"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10"
-            >
-              <IconPlus size={20} />
-            </button>
+          <VoiceComposer onRecorded={() => {}} sending={false} ready={!!draft.trim() || !!pending}>
+            <ComposerExtras
+              myReels={null}
+              onFile={(f) => {
+                setNotice(null);
+                setPending(f);
+              }}
+              onEmoji={(e) => setDraft((d) => d + e)}
+              onError={setNotice}
+            />
             <label className="flex min-w-0 flex-1">
               <span className="sr-only">Messaggio</span>
               <input
