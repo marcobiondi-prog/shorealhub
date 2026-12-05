@@ -51,9 +51,12 @@ function Form({ me }: { me: Me }) {
   const dirty = name !== me.name || role !== me.role || city !== me.city || contacts !== me.contacts;
 
   return (
-    <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
-      <PageTitle eyebrow={me.email} title="Profilo" />
-      <Card className="flex max-w-2xl flex-col gap-5 p-6">
+    // Su schermi larghi (computer, tablet orizzontale) due colonne: dati del profilo a sinistra, impostazioni a destra.
+    <main className="flex max-w-[1800px] flex-col gap-6 px-8 py-7 max-md:px-4 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="lg:col-span-2">
+        <PageTitle eyebrow={me.email} title="Profilo" />
+      </div>
+      <Card className="flex max-w-2xl flex-col gap-5 p-6 lg:max-w-none">
         <div className="flex items-center gap-4">
           <Avatar name={name || me.name} color={me.color} src={me.avatar} size={64} />
           <div className="flex flex-col gap-0.5">
@@ -127,8 +130,10 @@ function Form({ me }: { me: Me }) {
           </div>
         </form>
       </Card>
-      <DriveSetting me={me} demo={!isSupabaseConfigured} />
-      <HapticsSetting />
+      <div className="flex flex-col gap-6">
+        <DriveSetting me={me} demo={!isSupabaseConfigured} />
+        <HapticsSetting />
+      </div>
     </main>
   );
 }
