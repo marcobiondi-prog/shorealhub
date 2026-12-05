@@ -27,8 +27,7 @@ export function startPwa() {
   });
   keepPortrait();
   // Nell'app installata (Android) blocca lo schermo in verticale; nel browser non è consentito e si ignora.
-  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-  if (standalone()) orientation?.lock?.("portrait").catch(() => {});
+  if (standalone()) (screen.orientation as Lockable | undefined)?.lock?.("portrait").catch(() => {});
   if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
   }
@@ -38,11 +37,37 @@ export function startPwa() {
  * Telefono in orizzontale: i browser non permettono di bloccare la rotazione, quindi la pagina viene
  * ruotata in senso opposto (vedi globals.css) e resta verticale rispetto al telefono.
  */
+let applyPortrait = () => {};
+/** Rotazione libera finché `free` è attivo (schermo intero del Player); poi si torna al verticale. */
+let free = false;
+
+type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
+
+/**
+ * Schermo intero del reel: la pagina smette di raddrizzarsi e, dove il browser lo consente (Android in
+ * schermo intero), lo schermo ruota nel verso del formato. `orientation` null: ritorno al verticale.
+ */
+export function freeRotation(orientation: "landscape" | "portrait" | null) {
+  if (typeof window === "undefined") return;
+  free = orientation !== null;
+  const o = screen.orientation as Lockable | undefined;
+  if (orientation) o?.lock?.(orientation).catch(() => {});
+  else {
+    try {
+      o?.unlock?.();
+    } catch {
+      /* non bloccato */
+    }
+    if (standalone()) o?.lock?.("portrait").catch(() => {});
+  }
+  applyPortrait();
+}
+
 function keepPortrait() {
   const landscapePhone = window.matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)");
   const apply = () => {
     const root = document.documentElement;
-    const on = landscapePhone.matches;
+    const on = landscapePhone.matches && !free;
     root.classList.toggle("force-portrait", on);
     if (!on) return root.removeAttribute("data-rot");
     const type = screen.orientation?.type ?? "";
@@ -51,6 +76,7 @@ function keepPortrait() {
     const ccw = type ? type === "landscape-primary" : angle === 90;
     root.dataset.rot = ccw ? "ccw" : "cw";
   };
+  applyPortrait = apply;
   apply();
   landscapePhone.addEventListener("change", apply);
   screen.orientation?.addEventListener?.("change", apply);

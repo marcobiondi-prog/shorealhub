@@ -7,33 +7,15 @@ import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { segmentFilter } from "@/lib/segments";
-import { outputSize, renderReel, type AspectId, type ExportProgress, type Quality } from "@/lib/export";
+import { outputSize, renderReel, type ExportProgress, type Quality } from "@/lib/export";
 import { useMe } from "@/lib/me";
 import { PLAN_NAMES, limitsOf, planOf, qualityAllowed } from "@/lib/plans";
 import { signedUrls } from "@/lib/supabase/clips";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import type { ExportUsage } from "@/lib/supabase/types";
 import { reelTimes } from "@/lib/transitions";
+import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
 import { PublishPanel, type ExportedFile } from "./publish-panel";
-
-const formats: {
-  id: AspectId;
-  label: string;
-  hint: string;
-  w: number;
-  h: number;
-}[] = [
-  { id: "16:9", label: "Orizzontale", hint: "16:9 · portfolio", w: 56, h: 32 },
-  {
-    id: "9:16",
-    label: "Verticale",
-    hint: "9:16 · Reels, TikTok",
-    w: 22,
-    h: 40,
-  },
-  { id: "1:1", label: "Quadrato", hint: "1:1 · feed", w: 36, h: 36 },
-  { id: "2.39:1", label: "Cinema", hint: "2.39:1 · festival", w: 60, h: 25 },
-];
 
 const socials = [
   { id: "youtube", name: "YouTube", account: "@giuliarinaldi.video" },
@@ -57,7 +39,7 @@ export function Esporta() {
   const { me } = useMe();
   const limits = limitsOf(me?.plan);
   const planName = PLAN_NAMES[planOf(me?.plan)];
-  const [format, setFormat] = useState<AspectId>(formats[0].id);
+  const [format, setFormat] = useReelFormat(projectId);
   const [chosenQuality, setQuality] = useState<Quality | null>(null);
   // Finché non si sceglie, la qualità proposta è 1080p o il massimo consentito dal piano.
   const quality: Quality = chosenQuality ?? (!live || qualityAllowed(me?.plan, "1080p") ? "1080p" : limits.maxQuality);
@@ -200,7 +182,7 @@ export function Esporta() {
       reel.map((c) => transitions[c.id] ?? "taglio"),
     ).total,
   );
-  const fmt = formats.find((f) => f.id === format)!;
+  const fmt = formatInfo(format);
   const size = outputSize(format, quality);
   const on = socials.filter((s) => publish[s.id]).map((s) => s.name);
 
@@ -212,7 +194,7 @@ export function Esporta() {
           <section className="flex flex-col gap-3">
             <h2 className="text-base font-semibold">Formato</h2>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-              {formats.map((f) => (
+              {FORMATS.map((f) => (
                 <button
                   key={f.id}
                   type="button"

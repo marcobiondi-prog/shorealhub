@@ -379,9 +379,9 @@ export function Timeline({
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(c.id)}
                     onPointerDown={(e) => onSegmentDown(e, c)}
                     className={`group absolute top-0 flex h-full touch-none items-end overflow-hidden rounded-md border-2 text-[11px] font-bold select-none ${
-                      sel ? "border-white" : "border-black/30"
+                      sel ? "z-10 border-white" : "border-black/30"
                     } ${tool === "razor" ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"} ${
-                      moving ? "z-10 opacity-80 shadow-2xl" : ""
+                      moving ? "z-20 opacity-80 shadow-2xl" : ""
                     }`}
                     style={{
                       ...block(c, i),
