@@ -64,3 +64,8 @@ export const IconClose = make("M6 6l12 12 M18 6L6 18");
 export const IconBars = make("M6 5v14 M12 5v14 M18 5v14");
 export const IconDownload = make("M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3");
 export const IconLogout = make("M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9");
+export const IconPalette = make(
+  "M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.2-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01 M17 11h.01",
+);
+export const IconTransition = make("M3 5h7v14H3z M14 5h7v14h-7z M9 12h6 M13 10l2 2-2 2");
+export const IconCopy = make("M8 8h12v12H8z M16 8V4H4v12h4");

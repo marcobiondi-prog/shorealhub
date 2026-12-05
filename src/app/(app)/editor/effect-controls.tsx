@@ -1,7 +1,16 @@
 "use client";
 
-import { Button, Segmented } from "@/components/ui";
-import { IconPlus, IconTrash } from "@/components/icons";
+import { useState } from "react";
+import { Segmented } from "@/components/ui";
+import {
+  IconClose,
+  IconCopy,
+  IconPalette,
+  IconScissors,
+  IconTransition,
+  IconTrash,
+  IconVolume,
+} from "@/components/icons";
 import type { ReelItem } from "@/lib/reel-store";
 import { useReel } from "@/lib/reel-store";
 import { isNeutral, MIN_SEGMENT, NEUTRAL_COLOR, SPEEDS, type ColorAdjust } from "@/lib/segments";
@@ -29,11 +38,10 @@ function Slider({
   onChange: (v: number) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-[13px] text-muted">
-      <span className="flex justify-between">
-        {label}
-        <span className="text-ink tabular-nums">{format(value)}</span>
-      </span>
+    // Telefono: etichetta, cursore e valore sulla stessa riga, per tenere il pannello basso.
+    <label className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[13px] text-muted max-md:grid-cols-[84px_minmax(0,1fr)_64px] max-md:items-center">
+      <span className="truncate">{label}</span>
+      <span className="text-right text-ink tabular-nums max-md:order-3">{format(value)}</span>
       <input
         type="range"
         min={min}
@@ -41,45 +49,54 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-accent"
+        className="col-span-2 min-w-0 accent-accent max-md:order-2 max-md:col-span-1 max-md:h-8"
       />
     </label>
   );
 }
 
-/** Pannello "Controlli effetti" del segmento selezionato. */
+export type EffectTab = "taglio" | "audio" | "colore" | "transizione";
+
+const TABS: { value: EffectTab; label: string; icon: typeof IconScissors }[] = [
+  { value: "taglio", label: "Taglio", icon: IconScissors },
+  { value: "audio", label: "Audio", icon: IconVolume },
+  { value: "colore", label: "Colore", icon: IconPalette },
+  { value: "transizione", label: "Transizione", icon: IconTransition },
+];
+
+/**
+ * Controlli effetti del segmento selezionato, divisi in schede.
+ * Computer: pannello nella colonna di destra. Telefono: barra strumenti fissa in basso con il pannello
+ * della scheda sopra, così monitor e timeline restano in vista mentre si regola.
+ */
 export function EffectControls({
   item,
   isLast,
+  tab,
+  onTab,
   onDuplicate,
   onDelete,
+  onClose,
 }: {
   item: ReelItem;
   isLast: boolean;
+  tab: EffectTab;
+  onTab: (t: EffectTab) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onClose: () => void;
 }) {
   const { trimSegment, updateSegment, transitions, setTransition } = useReel();
+  /** Telefono: pannello della scheda aperto o solo barra. */
+  const [open, setOpen] = useState(true);
   const seg = item.seg;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const setColor = (patch: Partial<ColorAdjust>) =>
     updateSegment(seg.id, { color: { ...seg.color, ...patch } }, `color:${seg.id}`);
 
-  return (
-    <section
-      aria-label="Controlli effetti"
-      className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-card p-4 max-lg:max-h-[70vh] max-md:order-4 max-md:max-h-none"
-    >
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>
-        <span className="truncate text-[15px] font-semibold">{item.name}</span>
-        <span className="text-xs text-muted tabular-nums">
-          Durata nel reel {timecode(item.seconds)} · clip intera {timecode(item.clipSeconds)}
-        </span>
-      </div>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-[13px] font-semibold">Attacco e stacco</legend>
+  const content = {
+    taglio: (
+      <>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted">
             Attacco (s)
@@ -106,26 +123,25 @@ export function EffectControls({
             />
           </label>
         </div>
-      </fieldset>
-
-      <label className="flex flex-col gap-1 text-[13px] font-semibold">
-        Velocità
-        <select
-          className={field}
-          value={seg.speed}
-          onChange={(e) => updateSegment(seg.id, { speed: Number(e.target.value) })}
-        >
-          {SPEEDS.map((s) => (
-            <option key={s} value={s}>
-              {pct(s)}
-              {s < 1 ? " · rallentatore" : s > 1 ? " · accelerato" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-semibold">Audio</legend>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Velocità
+          <select
+            className={field}
+            value={seg.speed}
+            onChange={(e) => updateSegment(seg.id, { speed: Number(e.target.value) })}
+          >
+            {SPEEDS.map((s) => (
+              <option key={s} value={s}>
+                {pct(s)}
+                {s < 1 ? " · rallentatore" : s > 1 ? " · accelerato" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </>
+    ),
+    audio: (
+      <>
         <Slider
           label="Volume"
           value={seg.volume}
@@ -144,21 +160,10 @@ export function EffectControls({
           />
           Disattiva l&apos;audio della clip
         </label>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-semibold">
-          Colore
-          {!isNeutral(seg.color) && (
-            <button
-              type="button"
-              onClick={() => updateSegment(seg.id, { color: { ...NEUTRAL_COLOR } })}
-              className="text-xs font-normal text-accent-soft underline"
-            >
-              Ripristina
-            </button>
-          )}
-        </legend>
+      </>
+    ),
+    colore: (
+      <>
         <Slider
           label="Luminosità"
           value={seg.color.brightness}
@@ -186,29 +191,130 @@ export function EffectControls({
           format={(v) => (v === 0 ? "bianco e nero" : pct(v))}
           onChange={(v) => setColor({ saturation: v })}
         />
-      </fieldset>
-
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-semibold">Transizione in uscita</span>
-        {isLast ? (
-          <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
-        ) : (
-          <Segmented<Transition>
-            label="Transizione in uscita"
-            value={transitions[seg.id] ?? "taglio"}
-            onChange={(t) => setTransition(seg.id, t)}
-            options={TRANSITIONS}
-          />
+        {!isNeutral(seg.color) && (
+          <button
+            type="button"
+            onClick={() => updateSegment(seg.id, { color: { ...NEUTRAL_COLOR } })}
+            className="self-start text-xs text-accent-soft underline"
+          >
+            Ripristina i colori
+          </button>
         )}
+      </>
+    ),
+    transizione: isLast ? (
+      <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
+    ) : (
+      <>
+        <span className="text-xs text-muted">Transizione verso la clip successiva</span>
+        <Segmented<Transition>
+          label="Transizione in uscita"
+          value={transitions[seg.id] ?? "taglio"}
+          onChange={(t) => setTransition(seg.id, t)}
+          options={TRANSITIONS}
+        />
+      </>
+    ),
+  }[tab];
+
+  const pickTab = (t: EffectTab) => {
+    if (t === tab) setOpen((o) => !o);
+    else {
+      onTab(t);
+      setOpen(true);
+    }
+  };
+  const barBtn = "flex min-h-13 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px]";
+
+  return (
+    <section
+      aria-label="Controlli effetti"
+      className="flex min-h-0 min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:gap-0 max-md:rounded-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:bg-[#202227] max-md:p-0 max-md:shadow-[0_-10px_30px_rgb(0_0_0/0.5)]"
+    >
+      <div className="flex items-start justify-between gap-2 max-md:items-center max-md:px-4 max-md:pt-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase max-md:hidden">Controlli effetti</h2>
+          <span className="truncate text-[15px] font-semibold max-md:text-sm">{item.name}</span>
+          <span className="text-xs text-muted tabular-nums max-md:hidden">
+            {timecode(item.seconds)} nel reel · clip {timecode(item.clipSeconds)}
+          </span>
+        </div>
+        <div className="flex shrink-0 gap-1 max-md:hidden">
+          <button
+            type="button"
+            onClick={onDuplicate}
+            aria-label="Duplica la clip"
+            title="Duplica"
+            className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-white/10 hover:text-ink"
+          >
+            <IconCopy size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label="Elimina la clip"
+            title="Elimina con chiusura"
+            className="flex size-9 items-center justify-center rounded-lg text-[#f5b2a6] hover:bg-[#f29a8a]/10"
+          >
+            <IconTrash size={17} />
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Chiudi i controlli"
+          className="-mt-1 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted md:hidden"
+        >
+          <IconClose size={20} />
+        </button>
       </div>
 
-      <div className="mt-auto flex gap-2">
-        <Button className="flex-1" onClick={onDuplicate}>
-          <IconPlus size={15} /> Duplica
-        </Button>
-        <Button variant="danger" className="flex-1" onClick={onDelete}>
-          <IconTrash size={15} /> Elimina
-        </Button>
+      <Segmented<EffectTab>
+        className="max-md:hidden [&>button]:px-2"
+        label="Controlli"
+        value={tab}
+        onChange={onTab}
+        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
+      />
+
+      <div
+        role="tabpanel"
+        aria-label={TABS.find((t) => t.value === tab)?.label}
+        className={`flex min-h-0 flex-col gap-3 overflow-y-auto max-md:max-h-[34vh] max-md:gap-2 max-md:px-4 max-md:pt-2 max-md:pb-2 ${open ? "" : "max-md:hidden"}`}
+      >
+        {content}
+      </div>
+
+      {/* Telefono: barra strumenti */}
+      <div
+        role="toolbar"
+        aria-label="Strumenti della clip"
+        className="flex gap-1 overflow-x-auto border-t border-white/10 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] [scrollbar-width:none] md:hidden"
+      >
+        {TABS.map(({ value, label, icon: Icon }) => {
+          const on = value === tab && open;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => pickTab(value)}
+              className={`${barBtn} ${on ? "bg-accent/25 text-white" : "text-muted"}`}
+            >
+              <Icon size={22} />
+              {label}
+            </button>
+          );
+        })}
+        <span className="my-2 w-px shrink-0 bg-white/10" />
+        <button type="button" onClick={onDuplicate} className={`${barBtn} text-muted`}>
+          <IconCopy size={22} />
+          Duplica
+        </button>
+        <button type="button" onClick={onDelete} className={`${barBtn} text-[#f5b2a6]`}>
+          <IconTrash size={22} />
+          Elimina
+        </button>
       </div>
     </section>
   );

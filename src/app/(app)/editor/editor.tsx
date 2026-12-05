@@ -6,7 +6,7 @@ import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors } from "@/compo
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
-import { EffectControls } from "./effect-controls";
+import { EffectControls, type EffectTab } from "./effect-controls";
 import { Monitor } from "./monitor";
 import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
@@ -48,6 +48,7 @@ export function Editor() {
   const [snap, setSnap] = useState(true);
   const [zoom, setZoom] = useState<number | null>(null);
   const [help, setHelp] = useState(false);
+  const [effectTab, setEffectTab] = useState<EffectTab>("colore");
   const [fitPps, setFitPps] = useState(20);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const wrap = useRef<HTMLDivElement>(null);
@@ -82,6 +83,18 @@ export function Editor() {
       cancelled = true;
     };
   }, [pathsKey]);
+
+  // Telefono: appena si seleziona una clip, monitor e timeline salgono sopra la barra degli strumenti.
+  const hasSel = selId !== null;
+  useEffect(() => {
+    if (!hasSel) return;
+    const phone = innerWidth < 768 || document.documentElement.classList.contains("force-portrait");
+    const el = document.querySelector("[aria-label='Monitor del programma']");
+    if (!phone || !el) return;
+    const header = document.querySelector<HTMLElement>("[data-mobile-header]")?.offsetHeight ?? 64;
+    const top = el.getBoundingClientRect().top - header - 8;
+    if (Math.abs(top) > 4) window.scrollBy({ top, behavior: "smooth" });
+  }, [hasSel]);
 
   const splitHere = () => {
     const id = r.splitAt(t);
@@ -187,7 +200,9 @@ export function Editor() {
   };
 
   return (
-    <main className="flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3">
+    <main
+      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
+    >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
         <ButtonLink href="/esporta" variant="primary">
@@ -327,6 +342,9 @@ export function Editor() {
           <EffectControls
             item={sel}
             isLast={selIndex === reel.length - 1}
+            tab={effectTab}
+            onTab={setEffectTab}
+            onClose={() => setSelId(null)}
             onDuplicate={() => {
               const id = r.duplicateSegment(sel.id);
               if (id) setSelId(id);
@@ -334,7 +352,7 @@ export function Editor() {
             onDelete={rippleDelete}
           />
         ) : (
-          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted max-md:order-4 max-md:p-3">
+          <section className="flex min-h-0 flex-col gap-2 rounded-2xl border border-line bg-card p-4 text-sm text-muted max-md:order-4 max-md:p-3 max-md:text-[13px]">
             <h2 className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Controlli effetti</h2>
             <p>
               Seleziona una clip nella timeline per regolare attacco, stacco, velocità, volume, colore e transizione.
