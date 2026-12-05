@@ -7,6 +7,7 @@ import { FORMATS, formatInfo } from "@/lib/reel-format";
 import type { AspectId } from "@/lib/export";
 import { signedUrls } from "@/lib/supabase/clips";
 import { Monitor } from "../editor/monitor";
+import { ResizeHandle } from "@/components/resize-handle";
 import { indexAt, timecode, usePlayback, useReelTimes } from "../editor/use-playback";
 
 /**
@@ -124,7 +125,7 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
         label={`Anteprima ${fmt.label} ${fmt.id}`}
         ratio={fmt.ratio}
         className="max-md:rounded-xl"
-        screenClassName={`relative h-[clamp(18.75rem,52vh,35rem)] w-full overflow-hidden bg-[#0b0c0f] transition-[height] duration-200 ${
+        screenClassName={`relative h-[var(--alto,clamp(18.75rem,52vh,35rem))] w-full overflow-hidden bg-[#0b0c0f] duration-200 max-md:transition-[height] ${
           compact ? "max-md:h-[min(17vh,9.375rem)]" : "max-md:h-[min(34vh,18.75rem)]"
         }`}
         item={current}
@@ -181,6 +182,14 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
           </button>
         </div>
       </Monitor>
+      {/* Come nell'Editor: trascinando la maniglia l'anteprima si alza o si abbassa (solo su schermi larghi). */}
+      <ResizeHandle
+        target={anchor}
+        storageKey="reelhub.esporta.altezza"
+        label="Altezza dell'anteprima"
+        min={240}
+        reserve={120}
+      />
       <div role="radiogroup" aria-label="Formato" className="grid grid-cols-4 gap-2 max-md:gap-1.5">
         {FORMATS.map((f) => {
           const on = f.id === format;

@@ -6,6 +6,7 @@ import { ReelProvider } from "@/lib/reel-store";
 import { VoiceDock, VoiceSessionProvider } from "@/lib/voice-session";
 import { ExportDock, ExportSessionProvider } from "@/lib/export-session";
 import { HapticsListener } from "@/components/haptics-listener";
+import { FileDrop } from "@/components/file-drop";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -25,6 +26,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
                 <VoiceDock />
                 <ExportDock />
                 <HapticsListener />
+                <FileDrop />
                 {children}
               </div>
             </div>

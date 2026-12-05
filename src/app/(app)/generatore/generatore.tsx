@@ -15,6 +15,9 @@ import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
 import { PHOTO_SECONDS } from "@/lib/photo-video";
 import { formatTime, useReel, type ReelLength } from "@/lib/reel-store";
+import { useMe } from "@/lib/me";
+import { limitsOf } from "@/lib/plans";
+import Link from "next/link";
 import { UploadProgressBar } from "./upload";
 import { ImportButton, SharedReceiver, SocialWorks } from "./import-sheet";
 
@@ -48,7 +51,11 @@ export function Generatore() {
   const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
   const [pace, setPace] = usePace();
-  const [ai, setAi] = useAiEnabled();
+  const [aiChosen, setAi] = useAiEnabled();
+  const { me } = useMe();
+  // L'analisi AI è dei piani premium (Pro e Studio); in demo è sempre disponibile.
+  const aiAllowed = !me || limitsOf(me.plan).ai;
+  const ai = aiChosen && aiAllowed;
   const [captions, setCaptions] = useCaptions();
   /** Carosello del telefono: clip in vista. */
   const strip = useRef<HTMLDivElement>(null);
@@ -369,14 +376,23 @@ export function Generatore() {
                 inquadrature quasi uguali. Gira nel browser: la prima volta scarica il modello ({AI_MODEL_MB} MB), poi
                 ogni clip si analizza una volta sola.
               </span>
+              {!aiAllowed && (
+                <span className="text-xs font-semibold text-accent-soft">
+                  Disponibile con Pro e Studio ·{" "}
+                  <Link href="/abbonamento" className="underline">
+                    vedi i piani
+                  </Link>
+                </span>
+              )}
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={ai}
               aria-label="Analisi avanzata (AI)"
+              disabled={!aiAllowed}
               onClick={() => setAi(!ai)}
-              className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors ${ai ? "bg-accent" : "bg-white/15"}`}
+              className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${ai ? "bg-accent" : "bg-white/15"}`}
             >
               <span
                 className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform ${ai ? "translate-x-5" : ""}`}

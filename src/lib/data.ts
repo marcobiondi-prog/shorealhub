@@ -147,7 +147,13 @@ export const plans: Plan[] = [
     monthly: 0,
     description: "Per provare Reelhub.",
     cta: "Inizia gratis",
-    features: ["1 showreel al mese", "Export fino a 720p", "Community: leggi, voti e mi piace"],
+    features: [
+      "1 showreel al mese",
+      "Export fino a 720p",
+      "Generatore automatico a tempo di musica",
+      "Importa da telefono, Google Drive, Foto e Vimeo",
+      "Community: leggi, voti e mi piace",
+    ],
   },
   {
     id: "studente",
@@ -156,7 +162,12 @@ export const plans: Plan[] = [
     monthly: 5,
     description: "Per iniziare a costruire il portfolio.",
     cta: "Inizia",
-    features: ["3 showreel al mese", "Export fino a 1080p", "Scrivi nelle discussioni", "1 lavagna di coworking tua"],
+    features: [
+      "3 showreel al mese",
+      "Export fino a 1080p",
+      "Scrivi nelle discussioni e messaggi vocali",
+      "1 lavagna di coworking tua",
+    ],
   },
   {
     id: "pro",
@@ -169,7 +180,8 @@ export const plans: Plan[] = [
     features: [
       "Showreel illimitati",
       "Export 4K, tutti i formati",
-      "Editor: timeline, titoli e musica",
+      "Funzioni AI: analisi avanzata delle scene",
+      "Editor stile Premiere: timeline multitraccia, lama, testi, overlay, forme e audio",
       "Pubblicazione in classifica",
       "3 lavagne di coworking tue",
     ],
@@ -181,7 +193,7 @@ export const plans: Plan[] = [
     monthly: 49,
     description: "Per team e studi che collaborano su progetti.",
     cta: "Contatta il team",
-    features: ["Tutto il piano Pro", "Lavagne di coworking illimitate"],
+    features: ["Tutto il piano Pro, con 4K e funzioni AI", "Lavagne di coworking illimitate"],
   },
 ];
 

@@ -19,6 +19,8 @@ import { duckAt } from "@/lib/audio-layers";
 import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
 import { freeRotation } from "@/lib/pwa";
 import { newSeed, useAiEnabled, useCaptions, usePace } from "@/lib/pace";
+import { useMe } from "@/lib/me";
+import { limitsOf } from "@/lib/plans";
 
 export function Player() {
   const {
@@ -41,7 +43,10 @@ export function Player() {
     saveToHistory,
   } = useReel();
   const [pace] = usePace();
-  const [ai] = useAiEnabled();
+  const [aiChosen] = useAiEnabled();
+  const { me } = useMe();
+  // Analisi AI solo con i piani premium (Pro e Studio).
+  const ai = aiChosen && (!me || limitsOf(me.plan).ai);
   const [captions] = useCaptions();
   const [format, setFormat] = useReelFormat(projectId);
   const ratio = formatInfo(format).ratio;
