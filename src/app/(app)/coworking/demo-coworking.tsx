@@ -2,6 +2,8 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import { Button, ButtonLink, PageTitle } from "@/components/ui";
+import { ZoomControls } from "@/components/zoom-controls";
+import { useBoardZoom } from "@/lib/board-zoom";
 import { IconCursor, IconFilm, IconNote, IconPen, IconText } from "@/components/icons";
 
 type Note = { id: number; x: number; y: number; text: string; color: string };
@@ -13,6 +15,9 @@ const tools = [
   { id: "pen", label: "Disegna", icon: IconPen },
   { id: "clip", label: "Inserisci clip", icon: IconFilm },
 ] as const;
+
+const BOARD_W = 1400;
+const BOARD_H = 900;
 
 const colors = ["#f2d27a", "#a9d8f5", "#c9f0d3", "#f5c2d0"];
 const people = [
@@ -37,10 +42,11 @@ export function DemoCoworking() {
   ]);
   const drag = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const board = useRef<HTMLDivElement>(null);
+  const { scroller, scale, sizer, content, isPinching, zoomIn, zoomOut, reset } = useBoardZoom(BOARD_W, BOARD_H);
 
   const local = (e: PointerEvent) => {
     const r = board.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
 
   return (
@@ -64,34 +70,84 @@ export function DemoCoworking() {
         </ButtonLink>
       </PageTitle>
 
-      <div
-        ref={board}
-        className={`relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
-          tool === "note" ? "cursor-copy" : ""
-        }`}
-        onPointerDown={(e) => {
-          if (tool !== "note" || e.target !== e.currentTarget) return;
-          const { x, y } = local(e);
-          setNotes((n) => [
-            ...n,
-            {
-              id: Math.max(0, ...n.map((m) => m.id)) + 1,
-              x: x - 100,
-              y: y - 30,
-              text: "Nuova nota",
-              color: colors[n.length % colors.length],
-            },
-          ]);
-          setTool("select");
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) return;
-          const { x, y } = local(e);
-          const d = drag.current;
-          setNotes((n) => n.map((m) => (m.id === d.id ? { ...m, x: x - d.dx, y: y - d.dy } : m)));
-        }}
-        onPointerUp={() => (drag.current = null)}
-      >
+      <div className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
+        <div ref={scroller} className="absolute inset-0 overflow-auto overscroll-contain">
+          <div style={sizer}>
+            <div
+              ref={board}
+              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
+                tool === "note" ? "cursor-copy" : ""
+              }`}
+              style={content}
+              onPointerDown={(e) => {
+                if (tool !== "note" || e.target !== e.currentTarget || isPinching()) return;
+                const { x, y } = local(e);
+                setNotes((n) => [
+                  ...n,
+                  {
+                    id: Math.max(0, ...n.map((m) => m.id)) + 1,
+                    x: x - 100,
+                    y: y - 30,
+                    text: "Nuova nota",
+                    color: colors[n.length % colors.length],
+                  },
+                ]);
+                setTool("select");
+              }}
+              onPointerMove={(e) => {
+                if (!drag.current) return;
+                const { x, y } = local(e);
+                const d = drag.current;
+                setNotes((n) => n.map((m) => (m.id === d.id ? { ...m, x: x - d.dx, y: y - d.dy } : m)));
+              }}
+              onPointerUp={() => (drag.current = null)}
+            >
+              <div className="pointer-events-none absolute top-8 left-24 flex flex-col gap-1.5">
+                <h2 className="text-xl font-bold">Brief · reel di studio 2026</h2>
+                <span className="text-[13px] text-faint">Durata 90 s · consegna venerdì</span>
+              </div>
+
+              {notes.map((n, i) => (
+                <textarea
+                  key={n.id}
+                  aria-label={`Nota ${i + 1}`}
+                  value={n.text}
+                  onChange={(e) => setNotes((s) => s.map((m) => (m.id === n.id ? { ...m, text: e.target.value } : m)))}
+                  onPointerDown={(e) => {
+                    if (tool !== "select" || e.button !== 0 || !e.altKey) return;
+                    const { x, y } = local(e);
+                    drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
+                  }}
+                  className="absolute h-28 w-[200px] resize-none rounded-md p-3.5 text-sm leading-snug font-semibold text-[#1b1d22] shadow-lg outline-none"
+                  style={{ left: n.x, top: n.y, background: n.color, rotate: `${((n.id % 3) - 1) * 1.2}deg` }}
+                />
+              ))}
+
+              <div className="absolute top-26 right-10 left-[580px] flex max-w-[560px] flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4.5 backdrop-blur">
+                <span className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Sequenza proposta</span>
+                <div className="flex flex-wrap gap-2">
+                  {sequence.map(([label, a, b]) => (
+                    <div key={label} className="flex w-[92px] flex-col gap-1.5">
+                      <div
+                        className="h-[54px] rounded-lg"
+                        style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
+                      />
+                      <span className="text-[11px] font-medium text-ink-soft">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="absolute top-[300px] left-[580px] flex w-[280px] flex-col gap-1.5 rounded-xl border border-accent/35 bg-navy-900/90 px-4 py-3.5">
+                <span className="text-xs font-bold text-accent-soft">Paolo Marini · commento a 0:24</span>
+                <span className="text-sm leading-normal">
+                  Qui serve una pausa: due secondi di nero prima del cambio di musica.
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ZoomControls scale={scale} zoomIn={zoomIn} zoomOut={zoomOut} reset={reset} />
         <div
           role="toolbar"
           aria-label="Strumenti lavagna"
@@ -112,47 +168,7 @@ export function DemoCoworking() {
           ))}
         </div>
 
-        <div className="pointer-events-none absolute top-8 left-24 flex flex-col gap-1.5">
-          <h2 className="text-xl font-bold">Brief · reel di studio 2026</h2>
-          <span className="text-[13px] text-faint">Durata 90 s · consegna venerdì</span>
-        </div>
-
-        {notes.map((n, i) => (
-          <textarea
-            key={n.id}
-            aria-label={`Nota ${i + 1}`}
-            value={n.text}
-            onChange={(e) => setNotes((s) => s.map((m) => (m.id === n.id ? { ...m, text: e.target.value } : m)))}
-            onPointerDown={(e) => {
-              if (tool !== "select" || e.button !== 0 || !e.altKey) return;
-              const { x, y } = local(e);
-              drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
-            }}
-            className="absolute h-28 w-[200px] resize-none rounded-md p-3.5 text-sm leading-snug font-semibold text-[#1b1d22] shadow-lg outline-none"
-            style={{ left: n.x, top: n.y, background: n.color, rotate: `${((n.id % 3) - 1) * 1.2}deg` }}
-          />
-        ))}
-
-        <div className="absolute top-26 right-10 left-[580px] flex max-w-[560px] flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4.5 backdrop-blur max-lg:hidden">
-          <span className="text-xs font-bold tracking-[0.08em] text-faint uppercase">Sequenza proposta</span>
-          <div className="flex flex-wrap gap-2">
-            {sequence.map(([label, a, b]) => (
-              <div key={label} className="flex w-[92px] flex-col gap-1.5">
-                <div className="h-[54px] rounded-lg" style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} />
-                <span className="text-[11px] font-medium text-ink-soft">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="absolute top-[300px] left-[580px] flex w-[280px] flex-col gap-1.5 rounded-xl border border-accent/35 bg-navy-900/90 px-4 py-3.5 max-lg:hidden">
-          <span className="text-xs font-bold text-accent-soft">Paolo Marini · commento a 0:24</span>
-          <span className="text-sm leading-normal">
-            Qui serve una pausa: due secondi di nero prima del cambio di musica.
-          </span>
-        </div>
-
-        <p className="absolute right-4 bottom-3 text-xs text-faint">
+        <p className="pointer-events-none absolute right-4 bottom-3 max-md:hidden text-xs text-faint">
           Strumento Nota: clicca sulla lavagna per aggiungerne una · Alt + trascina per spostarla
         </p>
       </div>

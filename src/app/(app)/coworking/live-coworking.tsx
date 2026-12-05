@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button, PageTitle } from "@/components/ui";
 import { IconCursor, IconNote, IconText, IconTrash } from "@/components/icons";
+import { ZoomControls } from "@/components/zoom-controls";
+import { useBoardZoom } from "@/lib/board-zoom";
 import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
 import { limitsOf } from "@/lib/plans";
 import { db, loadPeople, personOf } from "@/lib/supabase/community";
@@ -46,6 +48,7 @@ export function LiveCoworking() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const board = useRef<HTMLDivElement>(null);
+  const { scroller, scale, sizer, content, isPinching, zoomIn, zoomOut, reset } = useBoardZoom(BOARD_W, BOARD_H);
   const channel = useRef<RealtimeChannel | null>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -53,7 +56,7 @@ export function LiveCoworking() {
 
   const local = (e: { clientX: number; clientY: number }) => {
     const r = board.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
 
   const patchLocal = (id: string, patch: Partial<NoteRow>) =>
@@ -258,134 +261,138 @@ export function LiveCoworking() {
       )}
 
       <div className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-line bg-[#1a1d23] max-md:h-[70vh] max-md:min-h-0">
-        <div className="absolute inset-0 overflow-auto overscroll-contain">
-          <div
-            ref={board}
-            className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
-              tool !== "select" ? "cursor-copy" : ""
-            }`}
-            style={{ width: BOARD_W, height: BOARD_H }}
-            onPointerDown={(e) => {
-              if (tool === "select" || e.target !== e.currentTarget) return;
-              const { x, y } = local(e);
-              void addNote(x, y, tool);
-              setTool("select");
-            }}
-            onPointerMove={(e: PointerEvent) => {
-              if (!me) return;
-              const { x, y } = local(e);
-              const now = e.timeStamp;
-              if (now - lastCursor.current > 50) {
-                lastCursor.current = now;
-                broadcast("cursor", { id: me.id, name: me.name, x, y });
-              }
-              const d = drag.current;
-              if (!d) return;
-              const nx = clampX(x - d.dx);
-              const ny = clampY(y - d.dy);
-              patchLocal(d.id, { x: nx, y: ny });
-              broadcast("move", { id: d.id, x: nx, y: ny });
-            }}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            onLostPointerCapture={endDrag}
-          >
-            {notes.map((n, i) => {
-              const isText = n.color === TEXT_COLOR;
-              const author = personOf(n.author_id);
-              return (
-                <div
-                  key={n.id}
-                  className={`group absolute flex w-[210px] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
-                  style={{
-                    left: n.x,
-                    top: n.y,
-                    background: isText ? "transparent" : n.color,
-                    rotate: isText ? undefined : `${((n.id.charCodeAt(0) % 3) - 1) * 1.2}deg`,
-                  }}
-                >
+        <div ref={scroller} className="absolute inset-0 overflow-auto overscroll-contain">
+          <div style={sizer}>
+            <div
+              ref={board}
+              className={`relative bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] bg-[size:22px_22px] ${
+                tool !== "select" ? "cursor-copy" : ""
+              }`}
+              style={content}
+              onPointerDown={(e) => {
+                if (tool === "select" || e.target !== e.currentTarget || isPinching()) return;
+                const { x, y } = local(e);
+                void addNote(x, y, tool);
+                setTool("select");
+              }}
+              onPointerMove={(e: PointerEvent) => {
+                if (!me) return;
+                const { x, y } = local(e);
+                const now = e.timeStamp;
+                if (now - lastCursor.current > 50) {
+                  lastCursor.current = now;
+                  broadcast("cursor", { id: me.id, name: me.name, x, y });
+                }
+                const d = drag.current;
+                if (!d) return;
+                if (isPinching()) return endDrag();
+                const nx = clampX(x - d.dx);
+                const ny = clampY(y - d.dy);
+                patchLocal(d.id, { x: nx, y: ny });
+                broadcast("move", { id: d.id, x: nx, y: ny });
+              }}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onLostPointerCapture={endDrag}
+            >
+              {notes.map((n, i) => {
+                const isText = n.color === TEXT_COLOR;
+                const author = personOf(n.author_id);
+                return (
                   <div
-                    className={`flex h-7 cursor-grab touch-none items-center justify-between gap-1 px-2 text-[10px] font-semibold active:cursor-grabbing ${
-                      isText
-                        ? "text-faint opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-                        : "text-black/50"
-                    }`}
-                    onPointerDown={(e) => {
-                      if (e.button !== 0) return;
-                      // Con il dito, gli eventi seguono la nota anche fuori dall'intestazione.
-                      e.currentTarget.setPointerCapture?.(e.pointerId);
-                      const { x, y } = local(e);
-                      drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
+                    key={n.id}
+                    className={`group absolute flex w-[210px] flex-col rounded-md ${isText ? "" : "shadow-lg"}`}
+                    style={{
+                      left: n.x,
+                      top: n.y,
+                      background: isText ? "transparent" : n.color,
+                      rotate: isText ? undefined : `${((n.id.charCodeAt(0) % 3) - 1) * 1.2}deg`,
                     }}
-                    title="Trascina per spostare"
                   >
-                    <span className="truncate">{author.name}</span>
-                    <span className="flex gap-1">
-                      {!isText && (
-                        <button
-                          type="button"
-                          aria-label="Cambia colore"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={() => {
-                            const color = NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length];
-                            patchLocal(n.id, { color });
-                            save(n.id, { color });
-                          }}
-                          className="size-3.5 rounded-full border border-black/30"
-                          style={{ background: NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length] }}
-                        />
-                      )}
-                      {n.author_id === me?.id && (
-                        <button
-                          type="button"
-                          aria-label="Elimina nota"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={() => void remove(n.id)}
-                          className="p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                        >
-                          <IconTrash size={14} />
-                        </button>
-                      )}
+                    <div
+                      className={`flex h-7 cursor-grab touch-none items-center justify-between gap-1 px-2 text-[10px] font-semibold active:cursor-grabbing ${
+                        isText
+                          ? "text-faint opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                          : "text-black/50"
+                      }`}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        // Con il dito, gli eventi seguono la nota anche fuori dall'intestazione.
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        const { x, y } = local(e);
+                        drag.current = { id: n.id, dx: x - n.x, dy: y - n.y };
+                      }}
+                      title="Trascina per spostare"
+                    >
+                      <span className="truncate">{author.name}</span>
+                      <span className="flex gap-1">
+                        {!isText && (
+                          <button
+                            type="button"
+                            aria-label="Cambia colore"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => {
+                              const color = NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length];
+                              patchLocal(n.id, { color });
+                              save(n.id, { color });
+                            }}
+                            className="size-3.5 rounded-full border border-black/30"
+                            style={{ background: NOTE_COLORS[(NOTE_COLORS.indexOf(n.color) + 1) % NOTE_COLORS.length] }}
+                          />
+                        )}
+                        {n.author_id === me?.id && (
+                          <button
+                            type="button"
+                            aria-label="Elimina nota"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => void remove(n.id)}
+                            className="p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                          >
+                            <IconTrash size={14} />
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    <textarea
+                      data-note={n.id}
+                      aria-label={`${isText ? "Testo" : "Nota"} ${i + 1} di ${author.name}`}
+                      value={n.body}
+                      maxLength={500}
+                      placeholder={isText ? "Scrivi…" : "Nuova nota"}
+                      onChange={(e) => {
+                        patchLocal(n.id, { body: e.target.value });
+                        save(n.id, { body: e.target.value }, 400);
+                      }}
+                      className={`h-24 resize-none bg-transparent px-3 pb-3 text-sm leading-snug font-semibold outline-none ${
+                        isText ? "text-lg text-ink placeholder:text-faint" : "text-[#1b1d22] placeholder:text-black/40"
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+
+              {others
+                .filter((p) => p.x !== undefined)
+                .map((p) => (
+                  <div
+                    key={p.id}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-20 flex items-start gap-1 transition-[left,top] duration-75"
+                    style={{ left: p.x, top: p.y }}
+                  >
+                    <IconCursor size={16} className="text-white" />
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                      style={{ background: colorOf(p.id) }}
+                    >
+                      {p.name || initialsOf(p.name)}
                     </span>
                   </div>
-                  <textarea
-                    data-note={n.id}
-                    aria-label={`${isText ? "Testo" : "Nota"} ${i + 1} di ${author.name}`}
-                    value={n.body}
-                    maxLength={500}
-                    placeholder={isText ? "Scrivi…" : "Nuova nota"}
-                    onChange={(e) => {
-                      patchLocal(n.id, { body: e.target.value });
-                      save(n.id, { body: e.target.value }, 400);
-                    }}
-                    className={`h-24 resize-none bg-transparent px-3 pb-3 text-sm leading-snug font-semibold outline-none ${
-                      isText ? "text-lg text-ink placeholder:text-faint" : "text-[#1b1d22] placeholder:text-black/40"
-                    }`}
-                  />
-                </div>
-              );
-            })}
-
-            {others
-              .filter((p) => p.x !== undefined)
-              .map((p) => (
-                <div
-                  key={p.id}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute z-20 flex items-start gap-1 transition-[left,top] duration-75"
-                  style={{ left: p.x, top: p.y }}
-                >
-                  <IconCursor size={16} className="text-white" />
-                  <span
-                    className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
-                    style={{ background: colorOf(p.id) }}
-                  >
-                    {p.name || initialsOf(p.name)}
-                  </span>
-                </div>
-              ))}
+                ))}
+            </div>
           </div>
         </div>
+        <ZoomControls scale={scale} zoomIn={zoomIn} zoomOut={zoomOut} reset={reset} />
         <div
           role="toolbar"
           aria-label="Strumenti lavagna"

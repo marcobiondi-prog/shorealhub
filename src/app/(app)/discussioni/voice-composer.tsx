@@ -20,11 +20,14 @@ export function VoiceComposer({
   children,
   onRecorded,
   sending,
+  ready = false,
 }: {
   /** Contenuto della barra quando non si registra (allegati e campo di testo). */
   children: ReactNode;
   onRecorded: (r: Recording) => void;
   sending: boolean;
+  /** C'è del testo da inviare: al posto del microfono compare il pulsante Invia. */
+  ready?: boolean;
 }) {
   const rec = useRecorder(onRecorded);
   const [locked, setLocked] = useState(false);
@@ -74,7 +77,7 @@ export function VoiceComposer({
       )}
 
       <div
-        className={`flex min-h-[52px] items-center gap-3 rounded-[10px] border bg-bar pr-2 pl-3 ${
+        className={`flex min-h-[52px] items-center gap-2 rounded-2xl border bg-field p-1.5 focus-within:border-accent/60 ${
           active ? "border-danger/60" : "border-line-strong"
         }`}
       >
@@ -110,7 +113,15 @@ export function VoiceComposer({
           children
         )}
 
-        {locked && active ? (
+        {ready && !active ? (
+          <button
+            type="submit"
+            aria-label="Invia"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white hover:bg-accent-strong/85"
+          >
+            <IconSend size={18} />
+          </button>
+        ) : locked && active ? (
           <button
             type="button"
             onClick={send}
@@ -192,11 +203,6 @@ export function VoiceComposer({
               <IconMic size={active ? 22 : 18} />
             </button>
           </span>
-        )}
-        {!active && (
-          <kbd className="rounded-[5px] border border-white/20 px-1.5 py-0.5 font-sans text-[11px] text-faint">
-            Invio
-          </kbd>
         )}
       </div>
 
