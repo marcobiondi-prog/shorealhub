@@ -80,11 +80,19 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(check);
     };
+    // Chrome, quando l'anteprima cambia altezza, sposta lo scorrimento per tenere ferma la pagina
+    // («scroll anchoring»): così l'anteprima rimpicciolita tornerebbe subito grande, all'infinito.
+    const html = document.documentElement;
+    const before = [html.style.overflowAnchor, document.body.style.overflowAnchor];
+    html.style.overflowAnchor = "none";
+    document.body.style.overflowAnchor = "none";
     check();
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     phone.addEventListener("change", check);
     return () => {
       cancelAnimationFrame(raf);
+      html.style.overflowAnchor = before[0];
+      document.body.style.overflowAnchor = before[1];
       document.removeEventListener("scroll", onScroll, { capture: true });
       phone.removeEventListener("change", check);
     };
