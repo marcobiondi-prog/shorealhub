@@ -13,7 +13,6 @@ import {
  * `account`: email scelta nel cassetto dell'app (Google salta la scelta dell'account);
  * `altro=1`: l'utente vuole un altro account, Google mostra la sua lista.
  * `finestra=1`: aperto in una finestra separata; alla fine la finestra avvisa l'app e si chiude.
- * `finestra=chrome`: aperto in Chrome dall'app installata; alla fine invita a tornare all'app.
  */
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
@@ -43,8 +42,7 @@ export async function GET(request: NextRequest) {
     state,
   }).toString();
   const res = NextResponse.redirect(url.toString());
-  const mode = searchParams.get("finestra");
-  const popup = mode === "1" ? "1" : mode === "chrome" ? "2" : "0";
+  const popup = searchParams.get("finestra") === "1" ? "1" : "0";
   res.cookies.set(STATE_COOKIE, `${state}|${next}|${popup}`, { ...cookieOptions(600), path: COOKIE_PATH });
   return res;
 }

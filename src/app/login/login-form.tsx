@@ -5,7 +5,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, Segmented } from "@/components/ui";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
-import { isInstalledAndroid, onReturn, openInChrome } from "@/lib/open-in-chrome";
 
 type Mode = "accedi" | "registrati";
 
@@ -31,20 +30,6 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(params.get("error"));
   const [info, setInfo] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
-  /** Accesso con Google aperto in Chrome (app installata su Android): si aspetta il ritorno. */
-  const [inChrome, setInChrome] = useState(false);
-
-  // Al ritorno da Chrome la sessione è già nei cookie condivisi: si entra.
-  useEffect(() => {
-    if (!inChrome || !supabase) return;
-    return onReturn(async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        router.replace(next);
-        router.refresh();
-      }
-    });
-  }, [inChrome, supabase, router, next]);
 
   // Il pulsante Google compare solo se il provider è attivo nel progetto Supabase.
   useEffect(() => {
@@ -59,25 +44,14 @@ export function LoginForm() {
     if (!supabase) return;
     setBusy(true);
     setError(null);
-    const chrome = isInstalledAndroid();
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: {
-        redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(chrome ? "/auth/fatto" : next)}`,
-        skipBrowserRedirect: true,
-      },
+      options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
-    if (error || !data.url) {
+    if (error) {
       setBusy(false);
-      setError(translate(error?.message ?? "Accesso con Google non disponibile."));
-      return;
+      setError(translate(error.message));
     }
-    if (chrome) {
-      setBusy(false);
-      setInChrome(true);
-      setInfo("Completa l'accesso in Chrome, poi torna qui: Reelhub si apre da solo.");
-      openInChrome(data.url);
-    } else window.location.assign(data.url);
   }
 
   async function onSubmit(e: FormEvent) {

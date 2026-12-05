@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isInstalledAndroid, openInChrome } from "@/lib/open-in-chrome";
 
 /**
  * Google Drive nel browser: i file dell'app stanno nella cartella «Reelhub» del Drive dell'utente.
@@ -141,11 +140,6 @@ export function recheckDrive() {
 export function openConnectWindow(params: Record<string, string>) {
   const url = (extra: Record<string, string>) =>
     `${window.location.origin}/api/google/connect?${new URLSearchParams({ next: "/profilo", ...params, ...extra }).toString()}`;
-  // App installata su Android: la pagina di Google si apre in Chrome (barra nera o bianca come Google).
-  if (isInstalledAndroid()) {
-    openInChrome(url({ finestra: "chrome" }));
-    return true;
-  }
   const w = 500;
   const h = 680;
   const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
