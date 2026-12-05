@@ -51,7 +51,8 @@ const phaseLabel: Record<ExportProgress["phase"], string> = {
 };
 
 export function Esporta() {
-  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts } = useReel();
+  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts, overlays, allClips } =
+    useReel();
   const live = mode === "live";
   const { me } = useMe();
   const limits = limitsOf(me?.plan);
@@ -97,7 +98,12 @@ export function Esporta() {
 
   const exportLive = async () => {
     const withVideo = reel.filter((c) => !!c.storagePath);
-    const paths = withVideo.map((c) => c.storagePath!);
+    // Overlay: solo quelli con una clip caricata.
+    const overlayClips = overlays.flatMap((l) => {
+      const path = allClips.find((c) => c.id === l.clipId)?.storagePath;
+      return path ? [{ layer: l, path }] : [];
+    });
+    const paths = [...new Set([...withVideo.map((c) => c.storagePath!), ...overlayClips.map((o) => o.path)])];
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError(null);
@@ -133,6 +139,7 @@ export function Esporta() {
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         titles,
         texts,
+        overlays: overlayClips.filter((o) => urls[o.path]).map((o) => ({ layer: o.layer, url: urls[o.path] })),
         music: music?.url ? { url: music.url, volume: music.volume } : null,
         aspect: format,
         quality,

@@ -12,9 +12,10 @@ import { clipFrame, frameFilter, frameTransform, fxOverlays } from "@/lib/effect
 import { FxOverlay } from "@/components/fx-overlay";
 import { titleOpacity } from "@/lib/titles";
 import { fitBox, TextLayersView } from "@/components/text-layers-view";
+import { OverlayLayersView } from "@/components/overlay-layers-view";
 
 export function Player() {
-  const { reel, version, projectName, mode, transitions, titles, music, texts } = useReel();
+  const { reel, version, projectName, mode, transitions, titles, music, texts, overlays, allClips } = useReel();
   const musicRef = useRef<HTMLAudioElement>(null);
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -60,7 +61,7 @@ export function Player() {
     return () => ro.disconnect();
   }, []);
   const [textT, setTextT] = useState(0);
-  const hasTexts = texts.length > 0;
+  const hasTexts = texts.length > 0 || overlays.length > 0;
   useEffect(() => {
     if (!hasTexts || !clip) return;
     let raf = 0;
@@ -89,7 +90,10 @@ export function Player() {
   }, [playing, now, music, muted, times.total]);
 
   const src = live && clip?.storagePath ? videoUrls[clip.storagePath] : undefined;
-  const paths = live ? reel.map((c) => c.storagePath).filter((p): p is string => !!p) : [];
+  const overlayPaths = overlays.map((l) => allClips.find((c) => c.id === l.clipId)?.storagePath);
+  const paths = live
+    ? [...new Set([...reel.map((c) => c.storagePath), ...overlayPaths].filter((p): p is string => !!p))]
+    : [];
   const pathsKey = paths.join("|");
 
   // In modalità live servono URL firmati per i video privati del bucket.
@@ -355,7 +359,20 @@ export function Player() {
           <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
           <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
           {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
-          {hasTexts && screen.w > 0 && (
+          {overlays.length > 0 && screen.w > 0 && (
+            <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
+              <OverlayLayersView
+                layers={overlays}
+                clips={allClips}
+                urls={videoUrls}
+                t={textT}
+                playing={playing}
+                width={fitBox(screen.w, screen.h).width}
+                height={fitBox(screen.w, screen.h).height}
+              />
+            </div>
+          )}
+          {texts.length > 0 && screen.w > 0 && (
             <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
               <TextLayersView
                 layers={texts}

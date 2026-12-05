@@ -6,6 +6,7 @@ import { formatTime, useReel, type ReelItem } from "@/lib/reel-store";
 import { titleSeconds, type Titles } from "@/lib/titles";
 import { TRANSITIONS, type Transition } from "@/lib/transitions";
 import { MIN_TEXT, type TextLayer } from "@/lib/text-layers";
+import { MIN_OVERLAY, type OverlayLayer } from "@/lib/overlays";
 
 export type Tool = "select" | "razor";
 
@@ -18,7 +19,18 @@ const TICK_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120];
 type Drag =
   | { kind: "move"; id: string; x0: number; dx: number; active: boolean }
   | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; from: number; speed: number; start: number }
-  | { kind: "text"; id: string; mode: "move" | "in" | "out"; x0: number; start: number; dur: number }
+  | {
+      kind: "layer";
+      which: "text" | "overlay";
+      id: string;
+      mode: "move" | "in" | "out";
+      x0: number;
+      start: number;
+      dur: number;
+      /** Overlay: punto della sorgente e durata della clip. */
+      from: number;
+      max: number;
+    }
   | null;
 
 export function Timeline({
@@ -39,6 +51,9 @@ export function Timeline({
   texts,
   selTextId,
   onSelectText,
+  overlays,
+  selOverlayId,
+  onSelectOverlay,
 }: {
   reel: ReelItem[];
   starts: number[];
@@ -58,8 +73,11 @@ export function Timeline({
   texts: TextLayer[];
   selTextId: string | null;
   onSelectText: (id: string) => void;
+  overlays: OverlayLayer[];
+  selOverlayId: string | null;
+  onSelectOverlay: (id: string) => void;
 }) {
-  const { trimSegment, moveSegment, splitAt, updateText } = useReel();
+  const { trimSegment, moveSegment, splitAt, updateText, updateOverlay, allClips } = useReel();
   const lanes = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [razorX, setRazorX] = useState<number | null>(null);
@@ -117,30 +135,57 @@ export function Timeline({
     e.stopPropagation();
     onSelectText(l.id);
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ kind: "text", id: l.id, mode, x0: e.clientX, start: l.start, dur: l.dur });
+    const max = Infinity;
+    setDrag({ kind: "layer", which: "text", id: l.id, mode, x0: e.clientX, start: l.start, dur: l.dur, from: 0, max });
+  };
+  const onOverlayDown = (e: ReactPointerEvent, l: OverlayLayer, mode: "move" | "in" | "out") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    onSelectOverlay(l.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const c = allClips.find((x) => x.id === l.clipId);
+    const max = c ? (c.duration ?? c.seconds) : l.from + l.dur;
+    setDrag({
+      kind: "layer",
+      which: "overlay",
+      id: l.id,
+      mode,
+      x0: e.clientX,
+      start: l.start,
+      dur: l.dur,
+      from: l.from,
+      max,
+    });
   };
 
   const onMove = (e: ReactPointerEvent) => {
     if (tool === "razor") setRazorX(timeAt(e) * pps);
     if (!drag) return;
     const dx = e.clientX - drag.x0;
-    if (drag.kind === "text") {
-      // Testi: si spostano o si allungano liberamente, agganciandosi ai tagli e al cursore.
+    if (drag.kind === "layer") {
+      // Testi e overlay: si spostano o si allungano liberamente, agganciandosi ai tagli e al cursore.
       const pts = [...edits, t];
       const d = dx / pps;
-      const key = `text-${drag.mode}:${drag.id}`;
+      const key = `${drag.which}-${drag.mode}:${drag.id}`;
+      const overlay = drag.which === "overlay";
+      const min = overlay ? MIN_OVERLAY : MIN_TEXT;
+      const update = (patch: { start?: number; dur?: number; from?: number }) =>
+        overlay ? updateOverlay(drag.id, patch, key) : updateText(drag.id, patch, key);
       if (drag.mode === "move") {
         let start = Math.max(0, Math.min(total - drag.dur, drag.start + d));
         const end = snapTo(start + drag.dur, pts);
         start = snapTo(start, pts) !== start ? snapTo(start, pts) : end - drag.dur;
-        updateText(drag.id, { start: Math.max(0, start) }, key);
+        update({ start: Math.max(0, start) });
       } else if (drag.mode === "in") {
         const end = drag.start + drag.dur;
-        const start = Math.max(0, Math.min(end - MIN_TEXT, snapTo(drag.start + d, pts)));
-        updateText(drag.id, { start, dur: end - start }, key);
+        // Un overlay non può cominciare prima dell'inizio della sua clip.
+        const earliest = overlay ? drag.start - drag.from : 0;
+        const start = Math.max(0, earliest, Math.min(end - min, snapTo(drag.start + d, pts)));
+        update({ start, dur: end - start, ...(overlay ? { from: drag.from + (start - drag.start) } : {}) });
       } else {
-        const end = Math.max(drag.start + MIN_TEXT, Math.min(total, snapTo(drag.start + drag.dur + d, pts)));
-        updateText(drag.id, { dur: end - drag.start }, key);
+        const latest = Math.min(total, drag.start + (drag.max - drag.from));
+        const end = Math.max(drag.start + min, Math.min(latest, snapTo(drag.start + drag.dur + d, pts)));
+        update({ dur: end - drag.start });
       }
       return;
     }
@@ -208,6 +253,47 @@ export function Timeline({
 
           <div className="relative flex flex-col gap-1.5 pt-2">
             {/* Tracce */}
+            <Lane label="V2 · Overlay" short="V2" small>
+              {overlays.length === 0 && (
+                <span className="py-1.5 text-[11px] text-faint">Nessun overlay · usa «Overlay»</span>
+              )}
+              {overlays.map((l) => {
+                const on = l.id === selOverlayId;
+                const c = allClips.find((x) => x.id === l.clipId);
+                return (
+                  <div
+                    key={l.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={on}
+                    aria-label={`Overlay: ${c?.name ?? "clip"}`}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectOverlay(l.id)}
+                    onPointerDown={(e) => onOverlayDown(e, l, "move")}
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border-2 px-2 text-[11px] font-semibold select-none ${
+                      on ? "z-10 border-white" : "border-black/30"
+                    }`}
+                    style={{
+                      left: l.start * pps,
+                      width: Math.max(6, l.dur * pps - 1),
+                      background: c ? thumb(c) : "#444",
+                    }}
+                  >
+                    <span className="truncate rounded bg-black/55 px-1">{c?.name ?? "Clip"}</span>
+                    <span
+                      aria-hidden
+                      onPointerDown={(e) => onOverlayDown(e, l, "in")}
+                      className="absolute inset-y-0 left-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                    />
+                    <span
+                      aria-hidden
+                      onPointerDown={(e) => onOverlayDown(e, l, "out")}
+                      className="absolute inset-y-0 right-0 w-2 cursor-ew-resize group-hover:bg-white/50"
+                    />
+                  </div>
+                );
+              })}
+            </Lane>
+
             <Lane label="V1 · Video" short="V1">
               {reel.map((c, i) => {
                 const sel = c.id === selId;

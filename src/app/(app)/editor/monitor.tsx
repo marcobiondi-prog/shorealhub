@@ -10,6 +10,9 @@ import { titleOpacity, type Titles } from "@/lib/titles";
 import { FxOverlay } from "@/components/fx-overlay";
 import { fitBox, TextLayersView } from "@/components/text-layers-view";
 import type { TextLayer } from "@/lib/text-layers";
+import { OverlayLayersView } from "@/components/overlay-layers-view";
+import type { OverlayLayer } from "@/lib/overlays";
+import type { Clip } from "@/lib/data";
 
 /** Clip in uscita durante una transizione. */
 export type Outgoing = { item: ReelItem; start: number; url: string | undefined; kind: Transition; p: number };
@@ -112,6 +115,12 @@ export function Monitor({
   selTextId,
   onSelectText,
   onMoveText,
+  overlays,
+  clips,
+  urls,
+  selOverlayId,
+  onSelectOverlay,
+  onMoveOverlay,
   children,
 }: {
   item: ReelItem | undefined;
@@ -128,6 +137,13 @@ export function Monitor({
   selTextId: string | null;
   onSelectText: (id: string) => void;
   onMoveText: (id: string, x: number, y: number) => void;
+  overlays: OverlayLayer[];
+  clips: Clip[];
+  /** URL dei video per percorso nello storage. */
+  urls: Record<string, string>;
+  selOverlayId: string | null;
+  onSelectOverlay: (id: string) => void;
+  onMoveOverlay: (id: string, x: number, y: number) => void;
   /** Comandi sotto l'immagine. */
   children: ReactNode;
 }) {
@@ -246,6 +262,22 @@ export function Monitor({
           >
             <span className="text-[clamp(16px,2.4vw,30px)] font-extrabold">{titles.title}</span>
             <span className="text-[clamp(11px,1.2vw,15px)]">{titles.contacts}</span>
+          </div>
+        )}
+        {width > 0 && height > 0 && overlays.length > 0 && (
+          <div className="pointer-events-none absolute" style={fitBox(width, height)}>
+            <OverlayLayersView
+              layers={overlays}
+              clips={clips}
+              urls={urls}
+              t={t}
+              playing={rate === 1}
+              width={fitBox(width, height).width}
+              height={fitBox(width, height).height}
+              selectedId={selOverlayId}
+              onSelect={onSelectOverlay}
+              onMove={onMoveOverlay}
+            />
           </div>
         )}
         {width > 0 && height > 0 && (texts.length > 0 || selTextId) && (

@@ -36,6 +36,7 @@ import {
 } from "./effects";
 import { drawTitles, type Titles } from "./titles";
 import { drawTextLayers, type TextLayer } from "./text-layers";
+import { drawOverlay, overlayFrame, overlayHeight, type OverlayLayer } from "./overlays";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
 export type Quality = "720p" | "1080p" | "4K";
@@ -106,6 +107,8 @@ export async function renderReel(opts: {
   titles?: Titles;
   /** Livelli di testo sopra il video. */
   texts?: TextLayer[];
+  /** Overlay video, ciascuno con l'URL leggibile della sua clip. */
+  overlays?: { layer: OverlayLayer; url: string }[];
   /** Traccia musicale (URL leggibile dal browser) e suo volume 0-1. */
   music?: { url: string; volume: number } | null;
   aspect: AspectId;
@@ -121,8 +124,8 @@ export async function renderReel(opts: {
 
   // Un solo Input per file, anche se la stessa clip compare in più segmenti.
   const byUrl = new Map<string, Input>();
-  for (const s of segs)
-    if (!byUrl.has(s.url)) byUrl.set(s.url, new Input({ source: new UrlSource(s.url), formats: ALL_FORMATS }));
+  for (const { url } of [...segs, ...(opts.overlays ?? [])])
+    if (!byUrl.has(url)) byUrl.set(url, new Input({ source: new UrlSource(url), formats: ALL_FORMATS }));
   const inputs = [...byUrl.values()];
   let output: Output | null = null;
   try {
@@ -363,6 +366,41 @@ export async function renderReel(opts: {
       }
     };
 
+    // Overlay: un lettore per overlay, con i fotogrammi già ritagliati alle sue proporzioni.
+    const overlayItems = await Promise.all(
+      (opts.overlays ?? []).map(async ({ layer, url }) => {
+        const video = await byUrl.get(url)!.getPrimaryVideoTrack();
+        const first = video ? await video.getFirstTimestamp() : 0;
+        const from = Math.ceil(layer.start * FPS);
+        const to = Math.min(totalFrames - 1, Math.floor((layer.start + layer.dur) * FPS));
+        return {
+          layer,
+          video,
+          first,
+          from,
+          to,
+          it: null as Reader["it"] | null,
+          last: null as CanvasImageSource | null,
+        };
+      }),
+    );
+    const overlayImage = async (o: (typeof overlayItems)[number]) => {
+      if (!o.video) return null;
+      if (!o.it) {
+        const w = Math.max(2, Math.round(o.layer.size * width));
+        const h = Math.max(2, Math.round(overlayHeight(o.layer, width / height) * height));
+        const sink = new CanvasSink(o.video, { width: w, height: h, fit: "cover", poolSize: 2 });
+        const times = Array.from(
+          { length: Math.max(1, o.to - o.from + 1) },
+          (_, i) => o.first + o.layer.from + Math.max(0, (o.from + i) / FPS - o.layer.start),
+        );
+        o.it = sink.canvasesAtTimestamps(times)[Symbol.asyncIterator]();
+      }
+      const { value, done } = await o.it.next();
+      if (!done && value) o.last = value.canvas;
+      return o.last;
+    };
+
     for (let n = 0; n < totalFrames; n++) {
       abortIfNeeded();
       const active = clips.map((_, k) => k).filter((k) => n >= offsets[k] && n < offsets[k] + clips[k].frames);
@@ -403,6 +441,13 @@ export async function renderReel(opts: {
           void r.it.return?.(undefined);
           readers.delete(k);
         }
+      }
+      for (const o of overlayItems) {
+        if (n < o.from || n > o.to) continue;
+        const img = await overlayImage(o);
+        const f = overlayFrame(o.layer, n / FPS);
+        if (img && f) drawOverlay(ctx, width, height, o.layer, f, img);
+        if (n === o.to) void o.it?.return?.(undefined);
       }
       if (opts.texts?.length) drawTextLayers(ctx, width, height, n / FPS, opts.texts);
       if (opts.titles) drawTitles(ctx, width, height, n / FPS, totalFrames / FPS, opts.titles);
