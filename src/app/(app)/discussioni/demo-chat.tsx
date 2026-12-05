@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { IconArrowLeft, IconFilm, IconMic, IconPlay, IconPlus, IconSearch, IconSend } from "@/components/icons";
+import { IconArrowLeft, IconFilm, IconPlay, IconPlus, IconSearch } from "@/components/icons";
+import { SwipeToDelete } from "./swipe-to-delete";
+import { VoiceComposer } from "./voice-composer";
 import { channels, currentUser, initialMessages, voiceRooms, type Message } from "@/lib/data";
 
 const previews: Record<string, { who: string; text: string; time: string }> = {
@@ -229,9 +231,11 @@ export function DemoChat() {
               ...(reactionsOf[m.id] ?? []),
             ];
             return (
-              <article
+              <SwipeToDelete
                 key={m.id}
-                className="group relative -mx-3 flex gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]"
+                enabled={mine}
+                onDelete={() => setByChannel((b) => ({ ...b, [channelId]: messages.filter((x) => x.id !== m.id) }))}
+                className="group relative flex gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]"
               >
                 <Dot initials={m.initials} color={m.color} size="size-10" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -309,7 +313,7 @@ export function DemoChat() {
                     Rispondi
                   </button>
                 </div>
-              </article>
+              </SwipeToDelete>
             );
           })}
         </div>
@@ -321,15 +325,16 @@ export function DemoChat() {
             send();
           }}
         >
-          <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-field p-1.5 focus-within:border-accent/60">
+          {/* Nella demo il vocale si registra ma non viene inviato. */}
+          <VoiceComposer onRecorded={() => {}} sending={false} ready={!!draft.trim()}>
             <button
               type="button"
               aria-label="Allega un reel"
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10"
             >
-              <IconPlus size={18} />
+              <IconPlus size={20} />
             </button>
-            <label className="flex min-w-0 flex-1 self-center">
+            <label className="flex min-w-0 flex-1">
               <span className="sr-only">Messaggio</span>
               <input
                 value={draft}
@@ -338,24 +343,7 @@ export function DemoChat() {
                 className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
               />
             </label>
-            {draft.trim() ? (
-              <button
-                type="submit"
-                aria-label="Invia"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white"
-              >
-                <IconSend size={18} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label="Messaggio vocale"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10"
-              >
-                <IconMic size={18} />
-              </button>
-            )}
-          </div>
+          </VoiceComposer>
         </form>
       </main>
 
