@@ -32,6 +32,7 @@ import {
 } from "@/lib/supabase/community";
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
 import { useVoiceRooms } from "@/lib/voice";
+import { VoiceRoomBar, VoiceRoomScreen, type RoomPerson } from "./voice-room";
 import { VOICE_BUCKET, VOICE_PLACEHOLDER, VoiceMessage, voiceExtension, type Recording } from "./voice-message";
 import { AttachmentView, PendingAttachment, type Pending } from "./attachments";
 import { ComposerExtras } from "./composer-extras";
@@ -98,6 +99,34 @@ export function LiveChat() {
     VOICE_ROOMS.map((r) => r.id),
     me,
   );
+  const [roomOpen, setRoomOpen] = useState(false);
+  const openRoom = (id: string) => {
+    if (voice.joined !== id) void voice.join(id);
+    setRoomOpen(true);
+  };
+  const leaveRoom = () => {
+    setRoomOpen(false);
+    void voice.leave();
+  };
+  const room = VOICE_ROOMS.find((r) => r.id === voice.joined) ?? null;
+  const roomPeople: RoomPerson[] = (room ? (voice.members[room.id] ?? []) : []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    initials: initialsOf(p.name),
+    color: colorOf(p.id),
+    muted: p.id === me?.id ? voice.muted : p.muted,
+  }));
+  const roomBar = room ? (
+    <VoiceRoomBar
+      name={room.name}
+      count={roomPeople.length}
+      muted={voice.muted}
+      anyoneTalking={roomPeople.some((p) => !p.muted && voice.speaking[p.id])}
+      onOpen={() => setRoomOpen(true)}
+      onMute={() => void voice.toggleMute()}
+      onLeave={leaveRoom}
+    />
+  ) : null;
 
   const setChannel = (id: string) => {
     setSearch(null);
@@ -526,8 +555,8 @@ export function LiveChat() {
                   key={v.id}
                   type="button"
                   aria-pressed={here}
-                  onClick={() => (here ? voice.leave() : voice.join(v.id))}
-                  title={here ? "Esci dalla stanza" : "Entra nella stanza"}
+                  onClick={() => openRoom(v.id)}
+                  title={here ? "Apri la stanza" : "Entra nella stanza"}
                   className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
                     here ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
                   }`}
@@ -553,35 +582,7 @@ export function LiveChat() {
               );
             })}
           </div>
-          {voice.joined && (
-            <div className="mx-2 mt-2 flex flex-col gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
-              <ul className="flex flex-col gap-1 text-[13px]">
-                {(voice.members[voice.joined] ?? []).map((p) => (
-                  <li key={p.id} className="flex items-center gap-2">
-                    <span className={`size-1.5 rounded-full ${p.muted ? "bg-faint" : "bg-success"}`} />
-                    <span className="truncate">{p.id === me?.id ? `${p.name} (tu)` : p.name}</span>
-                    {p.muted && <span className="text-faint">· muto</span>}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void voice.toggleMute()}
-                  className="min-h-8 flex-1 rounded-lg border border-line-strong px-2.5 text-[12px]"
-                >
-                  {voice.muted ? "Riattiva microfono" : "Silenzia"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void voice.leave()}
-                  className="min-h-8 flex-1 rounded-lg border border-danger/50 px-2.5 text-[12px] text-danger"
-                >
-                  Esci
-                </button>
-              </div>
-            </div>
-          )}
+          {roomBar && <div className="mx-2 mt-2 overflow-hidden rounded-xl">{roomBar}</div>}
           {voice.error && <p className="px-2 pt-2 text-[12px] text-danger">{voice.error}</p>}
 
           <h2 className="px-2 pt-5 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
@@ -693,6 +694,7 @@ export function LiveChat() {
             </label>
           )}
         </header>
+        {roomBar && <div className="md:hidden">{roomBar}</div>}
 
         <div
           ref={list}
@@ -953,6 +955,21 @@ export function LiveChat() {
           )}
         </section>
       </aside>
+      {room && roomOpen && (
+        <VoiceRoomScreen
+          name={room.name}
+          people={roomPeople}
+          meId={me?.id ?? null}
+          speaking={voice.speaking}
+          muted={voice.muted}
+          deafened={voice.deafened}
+          since={voice.since}
+          onMute={() => void voice.toggleMute()}
+          onDeafen={voice.toggleDeafen}
+          onLeave={leaveRoom}
+          onClose={() => setRoomOpen(false)}
+        />
+      )}
     </div>
   );
 }

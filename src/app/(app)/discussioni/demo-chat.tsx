@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconArrowLeft, IconFilm, IconPlay, IconSearch } from "@/components/icons";
 import { SwipeToDelete } from "./swipe-to-delete";
 import { LocalAttachmentView, PendingAttachment, type Pending } from "./attachments";
 import { ComposerExtras } from "./composer-extras";
 import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { VoiceComposer } from "./voice-composer";
+import { VoiceRoomBar, VoiceRoomScreen, type RoomPerson } from "./voice-room";
 import { channels, currentUser, initialMessages, voiceRooms, type Message } from "@/lib/data";
 
 const previews: Record<string, { who: string; text: string; time: string }> = {
@@ -29,6 +30,16 @@ const roomPeople: Record<string, [string, string][]> = {
     ["GR", "#5c6478"],
     ["SB", "#3e6f8a"],
   ],
+};
+const nowMs = () => Date.now();
+const demoNames: Record<string, string> = {
+  ML: "Marco Leone",
+  AB: "Anna Bassi",
+  LM: "Luca Moretti",
+  CM: "Chiara Monti",
+  PM: "Paolo Marini",
+  GR: "Giulia Rossi",
+  SB: "Studio Bluehour",
 };
 const online: [string, string, string][] = [
   ["Marco Leone", "ML", "#9c5468"],
@@ -90,6 +101,65 @@ export function DemoChat() {
     });
   };
   const [draft, setDraft] = useState("");
+  // Stanza vocale finta: chi parla cambia ogni tanto.
+  const [inRoom, setInRoom] = useState<string | null>(null);
+  const [roomOpen, setRoomOpen] = useState(false);
+  const [roomMuted, setRoomMuted] = useState(false);
+  const [deaf, setDeaf] = useState(false);
+  const [since, setSince] = useState<number | null>(null);
+  const [talker, setTalker] = useState(0);
+  useEffect(() => {
+    if (!inRoom) return;
+    const t = setInterval(() => setTalker((n) => n + 1), 2200);
+    return () => clearInterval(t);
+  }, [inRoom]);
+  const room = voiceRooms.find((v) => v.id === inRoom) ?? null;
+  const people: RoomPerson[] = room
+    ? [
+        {
+          id: "me",
+          name: currentUser.name,
+          initials: currentUser.initials,
+          color: "#2e5bc9",
+          muted: roomMuted,
+        },
+        ...(roomPeople[room.id] ?? []).map(([i, c], k) => ({
+          id: i,
+          name: demoNames[i] ?? i,
+          initials: i,
+          color: c,
+          muted: k === 1,
+        })),
+      ]
+    : [];
+  const speakingNow = people.filter((p) => p.id !== "me" && !p.muted);
+  const speaking: Record<string, boolean> = speakingNow.length
+    ? { [speakingNow[talker % speakingNow.length].id]: true }
+    : {};
+  const openRoom = (id: string) => {
+    if (inRoom !== id) {
+      setInRoom(id);
+      setRoomMuted(false);
+      setSince(nowMs());
+    }
+    setRoomOpen(true);
+  };
+  const leaveRoom = () => {
+    setRoomOpen(false);
+    setInRoom(null);
+    setSince(null);
+  };
+  const roomBar = room ? (
+    <VoiceRoomBar
+      name={room.name}
+      count={people.length}
+      muted={roomMuted}
+      anyoneTalking
+      onOpen={() => setRoomOpen(true)}
+      onMute={() => setRoomMuted((m) => !m)}
+      onLeave={leaveRoom}
+    />
+  ) : null;
   const [query, setQuery] = useState("");
 
   const channel = channels.find((c) => c.id === channelId)!;
@@ -144,7 +214,11 @@ export function DemoChat() {
               <button
                 key={v.id}
                 type="button"
-                className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-card p-3 text-left hover:border-accent/40"
+                aria-pressed={inRoom === v.id}
+                onClick={() => openRoom(v.id)}
+                className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl border p-3 text-left ${
+                  inRoom === v.id ? "border-success/60 bg-success/10" : "border-line bg-card hover:border-accent/40"
+                }`}
               >
                 <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                   <span className="size-2 rounded-full bg-success" aria-hidden="true" />
@@ -160,11 +234,14 @@ export function DemoChat() {
                       {i}
                     </span>
                   ))}
-                  <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">{v.people} dentro</span>
+                  <span className="ml-1.5 text-[12px] whitespace-nowrap text-faint">
+                    {inRoom === v.id ? "Sei dentro" : `${v.people} dentro`}
+                  </span>
                 </span>
               </button>
             ))}
           </div>
+          {roomBar && <div className="mx-2 mb-3 overflow-hidden rounded-xl">{roomBar}</div>}
 
           <h2 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">Canali</h2>
           {shown.map((c) => {
@@ -246,6 +323,7 @@ export function DemoChat() {
             <IconSearch size={18} />
           </button>
         </header>
+        {roomBar && <div className="md:hidden">{roomBar}</div>}
 
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3" aria-live="polite">
           <div className="flex-1" />
@@ -391,6 +469,21 @@ export function DemoChat() {
             ))}
         </section>
       </aside>
+      {room && roomOpen && (
+        <VoiceRoomScreen
+          name={room.name}
+          people={people}
+          meId="me"
+          speaking={speaking}
+          muted={roomMuted}
+          deafened={deaf}
+          since={since}
+          onMute={() => setRoomMuted((m) => !m)}
+          onDeafen={() => setDeaf((d) => !d)}
+          onLeave={leaveRoom}
+          onClose={() => setRoomOpen(false)}
+        />
+      )}
     </div>
   );
 }
