@@ -96,6 +96,19 @@ export function Editor() {
     if (Math.abs(top) > 4) window.scrollBy({ top, behavior: "smooth" });
   }, [hasSel]);
 
+  /** Seleziona una clip e, se il cursore è altrove, lo porta al suo inizio: il monitor mostra ciò che si regola. */
+  const selectClip = (id: string) => {
+    setSelId(id);
+    const i = reel.findIndex((c) => c.id === id);
+    if (i < 0) return;
+    const from = times.starts[i] ?? 0;
+    const to = from + reel[i].seconds;
+    if (t < from || t >= to - 1e-3) {
+      play.setRate(0);
+      play.seek(from);
+    }
+  };
+
   const splitHere = () => {
     const id = r.splitAt(t);
     if (id) setSelId(id);
@@ -525,7 +538,7 @@ export function Editor() {
           tool={tool}
           snap={snap}
           selId={sel?.id ?? null}
-          onSelect={setSelId}
+          onSelect={selectClip}
           transitions={transitions}
           titles={titles}
           music={music}
