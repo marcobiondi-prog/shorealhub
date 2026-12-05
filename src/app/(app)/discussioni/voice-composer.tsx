@@ -65,7 +65,7 @@ export function VoiceComposer({
   return (
     <div className="relative">
       {active && (
-        <div className="mb-2 rounded-[10px] border border-line-strong bg-card px-3.5 py-2.5 text-[14px] leading-relaxed">
+        <div className="mb-2 rounded-2xl border border-line-strong bg-card px-3.5 py-2.5 text-[14px] leading-relaxed">
           <span className="mr-2 text-xs font-semibold tracking-[0.06em] text-faint uppercase">Trascrizione</span>
           <span aria-live="polite" className={rec.transcript ? "text-ink" : "text-faint"}>
             {rec.transcript ||
@@ -78,7 +78,7 @@ export function VoiceComposer({
 
       <div
         className={`flex min-h-[52px] items-center gap-2 rounded-2xl border bg-field p-1.5 focus-within:border-accent/60 ${
-          active ? "border-danger/60" : "border-line-strong"
+          active ? "border-accent/60 bg-accent/10" : "border-line-strong"
         }`}
       >
         {active ? (
@@ -88,12 +88,12 @@ export function VoiceComposer({
                 type="button"
                 onClick={cancel}
                 aria-label="Annulla la registrazione"
-                className="flex size-9 shrink-0 items-center justify-center rounded-md text-faint hover:bg-white/10 hover:text-danger"
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-muted hover:bg-white/10 hover:text-ink"
               >
-                <IconTrash size={17} />
+                <IconTrash size={19} />
               </button>
             ) : null}
-            <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-danger" aria-hidden />
+            <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-accent-soft" aria-hidden />
             <span className="w-11 shrink-0 text-[15px] tabular-nums">{formatTime(Math.floor(rec.elapsed))}</span>
             {locked ? (
               <Waveform levels={rec.levels} />
@@ -117,7 +117,7 @@ export function VoiceComposer({
           <button
             type="submit"
             aria-label="Invia"
-            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white hover:bg-accent-strong/85"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white hover:bg-accent-strong/85"
           >
             <IconSend size={18} />
           </button>
@@ -126,7 +126,7 @@ export function VoiceComposer({
             type="button"
             onClick={send}
             aria-label="Invia il messaggio vocale"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent/85"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-strong text-white hover:bg-accent-strong/85"
           >
             <IconSend size={17} />
           </button>
@@ -152,7 +152,9 @@ export function VoiceComposer({
               title="Tieni premuto per registrare, rilascia per inviare"
               disabled={sending || (active && locked)}
               className={`flex touch-none items-center justify-center rounded-full select-none disabled:opacity-50 ${
-                active ? "size-12 bg-danger text-white shadow-lg" : "size-9 text-faint hover:bg-white/10 hover:text-ink"
+                active
+                  ? "size-12 bg-accent-strong text-white shadow-lg"
+                  : "size-11 rounded-xl text-muted hover:bg-white/10 hover:text-ink"
               }`}
               style={
                 active ? { transform: `translate(${Math.min(0, drag.dx)}px, ${Math.min(0, drag.dy)}px)` } : undefined

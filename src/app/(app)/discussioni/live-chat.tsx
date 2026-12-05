@@ -12,6 +12,7 @@ import { dayLabel, db, formatClock, loadPeople, loadShowcase, personOf, showcase
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
 import { useVoiceRooms } from "@/lib/voice";
 import { VOICE_BUCKET, VOICE_PLACEHOLDER, VoiceMessage, voiceExtension, type Recording } from "./voice-message";
+import { SwipeToDelete } from "./swipe-to-delete";
 import { VoiceComposer } from "./voice-composer";
 
 const VOICE_ROOMS = [
@@ -575,7 +576,7 @@ export function LiveChat() {
                   type="button"
                   aria-pressed={isLiked}
                   onClick={() => void toggleLike(m.id)}
-                  className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[13px] ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[15px] ${
                     isLiked ? "border-accent bg-accent/20" : "border-line-strong bg-white/[0.03]"
                   }`}
                 >
@@ -592,7 +593,11 @@ export function LiveChat() {
                       <span className="h-px flex-1 bg-line" />
                     </div>
                   )}
-                  <article className="group relative -mx-3 flex gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]">
+                  <SwipeToDelete
+                    enabled={mine}
+                    onDelete={() => void remove(m)}
+                    className="group relative flex gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]"
+                  >
                     <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={40} />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-baseline gap-2">
@@ -631,7 +636,7 @@ export function LiveChat() {
                           <button
                             type="button"
                             onClick={() => setDraft(`@${p.name} `)}
-                            className="h-7 rounded-full border border-line-strong px-2.5 text-[12px] text-muted"
+                            className="h-9 rounded-full border border-line-strong px-3.5 text-[14px] text-muted"
                           >
                             Rispondi
                           </button>
@@ -640,9 +645,9 @@ export function LiveChat() {
                               type="button"
                               aria-label="Elimina messaggio"
                               onClick={() => void remove(m)}
-                              className="flex h-7 items-center rounded-full border border-line-strong px-2 text-faint"
+                              className="flex h-9 items-center rounded-full border border-line-strong px-3 text-faint"
                             >
-                              <IconTrash size={13} />
+                              <IconTrash size={16} />
                             </button>
                           )}
                         </span>
@@ -677,7 +682,7 @@ export function LiveChat() {
                         </button>
                       )}
                     </div>
-                  </article>
+                  </SwipeToDelete>
                 </Fragment>
               );
             })}
@@ -748,9 +753,9 @@ export function LiveChat() {
                 aria-label="Allega un reel"
                 aria-expanded={menu}
                 onClick={() => setMenu((x) => !x)}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10 hover:text-ink"
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10 hover:text-ink"
               >
-                <IconPlus size={18} />
+                <IconPlus size={20} />
               </button>
               <label className="flex min-w-0 flex-1">
                 <span className="sr-only">Messaggio</span>
