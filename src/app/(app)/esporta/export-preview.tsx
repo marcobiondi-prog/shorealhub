@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconPause, IconPlay, IconVolume } from "@/components/icons";
 import { useReel } from "@/lib/reel-store";
 import { FORMATS, formatInfo } from "@/lib/reel-format";
@@ -61,13 +61,43 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
 
   const fmt = formatInfo(format);
 
+  // Sul telefono, scorrendo verso il basso, l'anteprima si riduce per lasciare spazio alle impostazioni;
+  // torna grande risalendo in cima. Il riferimento è il contenitore della pagina, che scorre (l'anteprima no).
+  const anchor = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 767px)");
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const el = anchor.current?.closest("[data-export-grid]");
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      // Soglie diverse per ridurre e ingrandire: niente sfarfallio vicino al punto di passaggio.
+      setCompact((c) => phone.matches && (c ? top < 0 : top < -72));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    phone.addEventListener("change", check);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      phone.removeEventListener("change", check);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col gap-2.5">
+    <div ref={anchor} className={`flex flex-col ${compact ? "gap-1.5" : "gap-2.5"}`}>
       <Monitor
         label={`Anteprima ${fmt.label} ${fmt.id}`}
         ratio={fmt.ratio}
         className="max-md:rounded-xl"
-        screenClassName="relative h-[clamp(300px,52vh,560px)] w-full overflow-hidden bg-[#0b0c0f] max-md:h-[min(34vh,300px)]"
+        screenClassName={`relative h-[clamp(300px,52vh,560px)] w-full overflow-hidden bg-[#0b0c0f] transition-[height] duration-200 ${
+          compact ? "max-md:h-[min(17vh,150px)]" : "max-md:h-[min(34vh,300px)]"
+        }`}
         item={current}
         start={times.starts[index] ?? 0}
         t={t}
@@ -132,17 +162,19 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
               role="radio"
               aria-checked={on}
               onClick={() => onFormat(f.id)}
-              className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 py-2 max-md:min-h-[62px] ${
-                on ? "border-accent bg-accent/15" : "border-transparent bg-card hover:bg-white/5"
-              }`}
+              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 py-2 ${
+                compact ? "min-h-9 flex-row gap-1.5 py-1" : "min-h-[72px] max-md:min-h-[62px]"
+              } ${on ? "border-accent bg-accent/15" : "border-transparent bg-card hover:bg-white/5"}`}
             >
               <span
                 aria-hidden
                 className={`rounded-[4px] border-2 ${on ? "border-accent-soft bg-accent/30" : "border-line-strong"}`}
-                style={{ width: f.w / 2, height: f.h / 2 }}
+                style={{ width: f.w / (compact ? 3 : 2), height: f.h / (compact ? 3 : 2) }}
               />
-              <span className="text-[12px] leading-tight font-semibold">{f.label}</span>
-              <span className="text-[10.5px] leading-none text-faint">{f.id}</span>
+              {!compact && <span className="text-[12px] leading-tight font-semibold">{f.label}</span>}
+              <span className={compact ? "text-[12px] font-semibold" : "text-[10.5px] leading-none text-faint"}>
+                {f.id}
+              </span>
             </button>
           );
         })}
