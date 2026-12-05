@@ -7,7 +7,8 @@ const connectUrl = (params: Record<string, string>) =>
   `/api/google/connect?${new URLSearchParams({ next: "/profilo", ...params }).toString()}`;
 
 /**
- * Cassetto per scegliere l'account Google da collegare: dal basso sul telefono, al centro sul computer.
+ * Cassetto per scegliere l'account Google da collegare: dal basso sul telefono, al centro sul computer
+ * (con lo sfondo sfocato).
  * Propone l'account con cui si è entrati in Reelhub; «Usa un altro account» apre la lista di Google.
  */
 export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void }) {
@@ -34,8 +35,8 @@ export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center transition-colors duration-200 md:items-center ${
-        open ? "bg-black/55" : "bg-black/0"
+      className={`fixed inset-0 z-50 flex items-end justify-center transition-[background-color,backdrop-filter] duration-300 md:items-center ${
+        open ? "bg-black/55 md:bg-black/40 md:backdrop-blur-md" : "bg-black/0 md:backdrop-blur-0"
       }`}
       onClick={onClose}
     >
