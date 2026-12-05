@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { darkBarForGoogle } from "@/lib/theme-color";
 
 /**
  * Google Drive nel browser: i file dell'app stanno nella cartella «Reelhub» del Drive dell'utente.
@@ -140,6 +141,7 @@ export function recheckDrive() {
 export function openConnectWindow(params: Record<string, string>) {
   const url = (extra: Record<string, string>) =>
     `${window.location.origin}/api/google/connect?${new URLSearchParams({ next: "/profilo", ...params, ...extra }).toString()}`;
+  darkBarForGoogle();
   const w = 500;
   const h = 680;
   const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);

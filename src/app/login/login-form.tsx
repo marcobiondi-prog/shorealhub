@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, Segmented } from "@/components/ui";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
+import { darkBarForGoogle } from "@/lib/theme-color";
 
 type Mode = "accedi" | "registrati";
 
@@ -44,11 +45,13 @@ export function LoginForm() {
     if (!supabase) return;
     setBusy(true);
     setError(null);
+    const restoreBar = darkBarForGoogle();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     if (error) {
+      restoreBar();
       setBusy(false);
       setError(translate(error.message));
     }
