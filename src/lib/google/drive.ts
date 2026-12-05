@@ -33,7 +33,7 @@ const setState = (patch: Partial<DriveState>) => {
   emit();
 };
 
-let token: { value: string; until: number } | null = null;
+let token: { value: string; until: number; scope: string } | null = null;
 let tokenRequest: Promise<string | null> | null = null;
 
 /** Permesso breve per le API di Google Drive; null se Drive non è collegato. */
@@ -47,13 +47,14 @@ export function driveToken(): Promise<string | null> {
         configured?: boolean;
         access_token?: string;
         expires_in?: number;
+        scope?: string;
       };
       if (!d.connected || !d.access_token) {
         token = null;
         setState({ connected: false, configured: d.configured !== false });
         return null;
       }
-      token = { value: d.access_token, until: Date.now() + (d.expires_in ?? 3600) * 1000 };
+      token = { value: d.access_token, until: Date.now() + (d.expires_in ?? 3600) * 1000, scope: d.scope ?? "" };
       if (state.connected !== true) setState({ connected: true, configured: true });
       return token.value;
     } catch {
@@ -63,6 +64,19 @@ export function driveToken(): Promise<string | null> {
     }
   })();
   return tokenRequest;
+}
+
+/** Il collegamento comprende anche Google Foto? (chi ha collegato Drive prima deve ricollegare una volta) */
+export async function photosAllowed() {
+  if (!(await driveToken())) return false;
+  return !!token?.scope.includes("photospicker.mediaitems.readonly");
+}
+
+/** Scarica un file del Drive scelto dall'utente (il permesso drive.file lo copre dopo la scelta nel selettore). */
+export async function downloadDriveFile(id: string): Promise<Blob> {
+  const r = await api(`/drive/v3/files/${encodeURIComponent(id)}?alt=media`);
+  if (!r.ok) throw await driveError(r, "Download");
+  return r.blob();
 }
 
 async function api(path: string, init: RequestInit = {}): Promise<Response> {

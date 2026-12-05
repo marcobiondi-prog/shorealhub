@@ -1,13 +1,23 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { IconClose, IconPlay, IconPlus, IconShare, IconTrash, IconUpload } from "@/components/icons";
 import { useMe } from "@/lib/me";
 import { PHOTO_TYPES } from "@/lib/photo-video";
 import { uploadPercent, useReel } from "@/lib/reel-store";
 import { takeSharedInbox } from "@/lib/shared-inbox";
+import { openConnectWindow } from "@/lib/google/drive";
+import {
+  GoogleRows,
+  iconBoxClass,
+  requestImport,
+  useImportRequest,
+  VimeoPanel,
+  VimeoRow,
+  type ImportJob,
+} from "./cloud-import";
 import { PLATFORM_LABEL, useSocialWorks, type Platform, type SocialWork } from "@/lib/social-links";
 
 const ACCEPT = `video/mp4,video/quicktime,video/webm,video/x-matroska,${PHOTO_TYPES.join(",")}`;
@@ -37,28 +47,60 @@ function PlatformBadge({ platform, className = "" }: { platform: Platform; class
 
 /** Pulsante "Importa" del Generatore: apre il cassetto con tutte le provenienze. */
 export function ImportButton({ variant = "secondary" }: { variant?: "primary" | "secondary" }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<{ view: "menu" | "vimeo" } | null>(null);
   const { uploading, uploadProgress } = useReel();
+  // Ritorno da Vimeo (o altra richiesta): il cassetto si riapre sulla vista giusta, una volta per richiesta.
+  const req = useImportRequest();
+  const [seen, setSeen] = useState(0);
+  if (req && req.n !== seen && variant === "secondary") {
+    setSeen(req.n);
+    setOpen({ view: req.view });
+  }
   return (
     <>
-      <Button variant={variant} disabled={uploading > 0} onClick={() => setOpen(true)}>
+      <Button variant={variant} disabled={uploading > 0} onClick={() => setOpen({ view: "menu" })}>
         <IconUpload size={16} />
         {uploading > 0
           ? `Caricamento${uploadProgress ? ` ${Math.round(uploadPercent(uploadProgress) * 100)}%` : ""}…`
           : "Importa lavori"}
       </Button>
-      {open && <ImportSheet onClose={() => setOpen(false)} />}
+      {open && <ImportSheet initialView={open.view} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function ImportSheet({ onClose }: { onClose: () => void }) {
+function ImportSheet({ onClose, initialView }: { onClose: () => void; initialView: "menu" | "vimeo" }) {
   const input = useRef<HTMLInputElement>(null);
   const { mode, loading, uploadFiles } = useReel();
   const live = mode === "live";
   const { add } = useSocialWorks(useOwner());
   const [link, setLink] = useState("");
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [linkNote, setLinkNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [view, setView] = useState(initialView);
+  const [note, setNote] = useState<{ ok: boolean; text: string; reconnect?: boolean } | null>(null);
+  const [busy, setBusy] = useState<{ text: string; abort: AbortController } | null>(null);
+
+  /** Scarica i file scelti (Drive, Foto, Vimeo), chiude il cassetto e li carica come clip. */
+  const run = useCallback(
+    (job: ImportJob) => {
+      const abort = new AbortController();
+      setNote(null);
+      setBusy({ text: "Un momento…", abort });
+      void job((text) => setBusy((b) => (b ? { ...b, text } : b)), abort.signal)
+        .then(async (files) => {
+          setBusy(null);
+          if (abort.signal.aborted || !files.length) return;
+          onClose();
+          await uploadFiles(files);
+        })
+        .catch((e: Error) => {
+          setBusy(null);
+          if (!abort.signal.aborted) setNote({ ok: false, text: e.message || "Importazione non riuscita." });
+        });
+    },
+    [onClose, uploadFiles],
+  );
+  const onNote = useCallback((n: typeof note) => setNote(n), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -70,16 +112,17 @@ function ImportSheet({ onClose }: { onClose: () => void }) {
     const r = add(link);
     if (r === "ok") {
       setLink("");
-      setNote({ ok: true, text: "Aggiunto ai Lavori dai social, qui sotto nel Generatore." });
+      setLinkNote({ ok: true, text: "Aggiunto ai Lavori dai social, qui sotto nel Generatore." });
     } else
-      setNote({
+      setLinkNote({
         ok: false,
         text: r === "doppio" ? "Questo link c'è già." : "Link non valido: incolla l'indirizzo completo del video.",
       });
   };
+  const addLinks = (links: string[]) => links.filter((l) => add(l) === "ok").length;
 
   const row = "flex min-h-16 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-white/[0.06]";
-  const iconBox = "flex size-11 shrink-0 items-center justify-center rounded-xl";
+  const iconBox = iconBoxClass;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
@@ -113,139 +156,126 @@ function ImportSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <input
-          ref={input}
-          type="file"
-          accept={ACCEPT}
-          multiple
-          hidden
-          onChange={async (e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (!files.length) return;
-            onClose();
-            await uploadFiles(files);
-          }}
-        />
-        <button
-          type="button"
-          disabled={!live || loading}
-          onClick={() => input.current?.click()}
-          className={`${row} disabled:opacity-60`}
-        >
-          <span className={`${iconBox} bg-accent/20 text-accent`}>
-            <IconUpload size={20} />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-[15px] font-semibold">Dal dispositivo</span>
-            <span className="text-[13px] text-muted">
-              {live ? "Video e foto dalla galleria o dai file" : "Disponibile quando Supabase è configurato"}
-            </span>
-          </span>
-        </button>
-
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-white/[0.04] p-3">
-          <div className="flex items-center gap-3">
-            <span className={`${iconBox} bg-white/10`}>
-              <span className="flex -space-x-1.5">
-                <span className={`size-4 rounded-full ${BRAND.youtube}`} />
-                <span className={`size-4 rounded-full ${BRAND.instagram}`} />
-                <span className={`size-4 rounded-full ${BRAND.tiktok}`} />
-              </span>
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[15px] font-semibold">Link da YouTube, Instagram, TikTok, Vimeo</span>
-              <span className="text-[13px] text-muted">Anteprima e link al lavoro pubblicato</span>
-            </span>
-          </div>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addLink();
-            }}
+        {note && (
+          <div
+            role="status"
+            className={`flex flex-col items-start gap-2 rounded-xl px-3 py-2.5 text-[13px] ${note.ok ? "bg-[#8de0a8]/10 text-[#8de0a8]" : "bg-danger/10 text-[#f5b2a6]"}`}
           >
-            <input
-              type="url"
-              inputMode="url"
-              value={link}
-              onChange={(e) => {
-                setLink(e.target.value);
-                setNote(null);
+            {note.text}
+            {note.reconnect && (
+              <Button onClick={() => openConnectWindow({ next: "/generatore" })}>Ricollega Google</Button>
+            )}
+          </div>
+        )}
+        {busy ? (
+          <div className="flex flex-col items-center gap-4 px-2 py-8 text-center">
+            <span className="size-9 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
+            <p className="max-w-sm text-sm text-ink-soft">{busy.text}</p>
+            <Button
+              onClick={() => {
+                busy.abort.abort();
+                setBusy(null);
               }}
-              placeholder="https://youtu.be/…"
-              aria-label="Link del lavoro"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-canvas px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent"
-            />
-            <Button variant="primary" type="submit" disabled={!link.trim()}>
-              <IconPlus size={16} /> Aggiungi
+            >
+              Annulla
             </Button>
-          </form>
-          {note && (
-            <p role="status" className={`text-[13px] ${note.ok ? "text-[#8de0a8]" : "text-[#f5b2a6]"}`}>
-              {note.text}
-            </p>
-          )}
-        </div>
+          </div>
+        ) : view === "vimeo" ? (
+          <VimeoPanel live={live} onBack={() => setView("menu")} run={run} addLinks={addLinks} />
+        ) : (
+          <>
+            <input
+              ref={input}
+              type="file"
+              accept={ACCEPT}
+              multiple
+              hidden
+              onChange={async (e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                if (!files.length) return;
+                onClose();
+                await uploadFiles(files);
+              }}
+            />
+            <button
+              type="button"
+              disabled={!live || loading}
+              onClick={() => input.current?.click()}
+              className={`${row} disabled:opacity-60`}
+            >
+              <span className={`${iconBox} bg-accent/20 text-accent`}>
+                <IconUpload size={20} />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[15px] font-semibold">Dal dispositivo</span>
+                <span className="text-[13px] text-muted">
+                  {live ? "Video e foto dalla galleria o dai file" : "Disponibile quando Supabase è configurato"}
+                </span>
+              </span>
+            </button>
+            <GoogleRows live={live} run={run} onNote={onNote} />
+            <VimeoRow onOpen={() => setView("vimeo")} />
 
-        <div className={row}>
-          <span className={`${iconBox} bg-white/10`}>
-            <IconShare size={20} />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-[15px] font-semibold">Condividi verso Reelhub</span>
-            <span className="text-[13px] leading-snug text-muted">
-              Su Android, con Reelhub installata: da Galleria, YouTube o Instagram tocca Condividi e scegli Reelhub.
-            </span>
-          </span>
-        </div>
+            <div className="flex flex-col gap-2.5 rounded-2xl bg-white/[0.04] p-3">
+              <div className="flex items-center gap-3">
+                <span className={`${iconBox} bg-white/10`}>
+                  <span className="flex -space-x-1.5">
+                    <span className={`size-4 rounded-full ${BRAND.youtube}`} />
+                    <span className={`size-4 rounded-full ${BRAND.instagram}`} />
+                    <span className={`size-4 rounded-full ${BRAND.tiktok}`} />
+                  </span>
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[15px] font-semibold">Link da YouTube, Instagram, TikTok, Vimeo</span>
+                  <span className="text-[13px] text-muted">Anteprima e link al lavoro pubblicato</span>
+                </span>
+              </div>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addLink();
+                }}
+              >
+                <input
+                  type="url"
+                  inputMode="url"
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
+                    setLinkNote(null);
+                  }}
+                  placeholder="https://youtu.be/…"
+                  aria-label="Link del lavoro"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-canvas px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent"
+                />
+                <Button variant="primary" type="submit" disabled={!link.trim()}>
+                  <IconPlus size={16} /> Aggiungi
+                </Button>
+              </form>
+              {linkNote && (
+                <p role="status" className={`text-[13px] ${linkNote.ok ? "text-[#8de0a8]" : "text-[#f5b2a6]"}`}>
+                  {linkNote.text}
+                </p>
+              )}
+            </div>
 
-        <ComingSoon
-          icon={<DriveGlyph />}
-          title="Google Drive e Google Foto"
-          text="Scegli i video dal tuo account Google"
-        />
-        <ComingSoon
-          icon={<span className={`size-6 rounded-md ${BRAND.vimeo}`} />}
-          title="I tuoi video su Vimeo"
-          text="Collega l'account e importa i tuoi video"
-        />
+            <div className={row}>
+              <span className={`${iconBox} bg-white/10`}>
+                <IconShare size={20} />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[15px] font-semibold">Condividi verso Reelhub</span>
+                <span className="text-[13px] leading-snug text-muted">
+                  Su Android, con Reelhub installata: da Galleria, YouTube o Instagram tocca Condividi e scegli Reelhub.
+                </span>
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </div>
-  );
-}
-
-function ComingSoon({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  return (
-    <div className="flex min-h-16 items-center gap-3 rounded-2xl px-3 py-2 opacity-60">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10">{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[15px] font-semibold">{title}</span>
-        <span className="text-[13px] text-muted">{text}</span>
-      </span>
-      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-        In arrivo
-      </span>
-    </div>
-  );
-}
-
-function DriveGlyph() {
-  return (
-    <svg viewBox="0 0 87.3 78" className="h-5 w-6" aria-hidden="true">
-      <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3L27.5 53H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
-      <path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 000 53h27.5z" fill="#00ac47" />
-      <path
-        d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.8l5.85 11.5z"
-        fill="#ea4335"
-      />
-      <path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d" />
-      <path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc" />
-      <path
-        d="M73.4 26.5L60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z"
-        fill="#ffba00"
-      />
-    </svg>
   );
 }
 
@@ -286,6 +316,24 @@ export function SharedReceiver() {
       if (files.length && mode === "live") await uploadFiles(files);
     });
   }, [flag, loading, owner, mode, add, uploadFiles, router]);
+
+  // Ritorno dal collegamento con Vimeo: riapre il cassetto sui video, oppure spiega cosa non è andato.
+  const vimeo = params.get("vimeo");
+  useEffect(() => {
+    if (!vimeo) return;
+    router.replace("/generatore", { scroll: false });
+    void Promise.resolve().then(() => {
+      if (vimeo === "collegato") requestImport("vimeo");
+      else if (vimeo !== "annullato")
+        setMessage(
+          vimeo === "errore-chiavi"
+            ? "Vimeo non ha accettato le chiavi dell'app: controlla VIMEO_CLIENT_ID e VIMEO_CLIENT_SECRET su Vercel."
+            : vimeo === "non-configurato"
+              ? "Vimeo non è ancora configurato su Reelhub."
+              : "Collegamento a Vimeo non riuscito: riprova.",
+        );
+    });
+  }, [vimeo, router]);
 
   if (!message) return null;
   return (
