@@ -116,6 +116,14 @@ export async function uploadClip(
 /** Campi della curva dei momenti dentro score_breakdown (niente colonne nuove nel database). */
 export const curveColumns = (c: Curve) => ({ curve_step: c.step, curve: c.v, curve_motion: c.m });
 
+/** Aggiunge dati di analisi a score_breakdown (niente colonne nuove nel database). */
+export async function saveClipAnalysis(row: ClipRow, patch: Record<string, number | number[]>): Promise<ClipRow> {
+  const score_breakdown = { ...(row.score_breakdown ?? {}), ...patch };
+  const { data, error } = await db().from("clips").update({ score_breakdown }).eq("id", row.id).select().single();
+  if (error) throw error;
+  return data;
+}
+
 /** Salva la curva dei momenti di una clip analizzata dopo il caricamento. */
 export async function saveClipCurve(row: ClipRow, curve: Curve): Promise<ClipRow> {
   const score_breakdown = { ...(row.score_breakdown ?? {}), ...curveColumns(curve) };

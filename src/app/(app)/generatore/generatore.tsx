@@ -9,7 +9,8 @@ import { StorageMeter } from "@/components/storage-meter";
 import { thumb, weights } from "@/lib/data";
 import { PRESETS, presetById, presetScore } from "@/lib/presets";
 import { autoReel, PACES, type Pace } from "@/lib/autoreel";
-import { newSeed, usePace } from "@/lib/pace";
+import { newSeed, useAiEnabled, usePace } from "@/lib/pace";
+import { AI_MODEL_MB } from "@/lib/vision-ai";
 import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
 import { PHOTO_SECONDS } from "@/lib/photo-video";
@@ -46,6 +47,7 @@ export function Generatore() {
   const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
   const [pace, setPace] = usePace();
+  const [ai, setAi] = useAiEnabled();
   /** Carosello del telefono: clip in vista. */
   const strip = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -66,7 +68,7 @@ export function Generatore() {
     return filter === "tutte" || (filter === "selezionate" ? isSel : !isSel);
   });
   const startGenerate = async () => {
-    await generate({ seed: newSeed(), pace });
+    await generate({ seed: newSeed(), pace, ai });
     void saveToHistory("generato");
     router.push("/player");
   };
@@ -352,6 +354,28 @@ export function Generatore() {
                 ? `I tagli cadono sui battiti di «${music.name}».`
                 : "Senza musica il ritmo segue la categoria. Carica un brano nell'Editor per tagliare a tempo."}
             </span>
+          </div>
+          <div className="flex items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-[13px] text-ink-soft">Analisi avanzata (AI)</span>
+              <span className="text-xs leading-relaxed text-faint">
+                Riconosce le scene adatte alla categoria, sceglie l&apos;apertura più d&apos;impatto ed evita le
+                inquadrature quasi uguali. Gira nel browser: la prima volta scarica il modello ({AI_MODEL_MB} MB), poi
+                ogni clip si analizza una volta sola.
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ai}
+              aria-label="Analisi avanzata (AI)"
+              onClick={() => setAi(!ai)}
+              className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors ${ai ? "bg-accent" : "bg-white/15"}`}
+            >
+              <span
+                className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform ${ai ? "translate-x-5" : ""}`}
+              />
+            </button>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>

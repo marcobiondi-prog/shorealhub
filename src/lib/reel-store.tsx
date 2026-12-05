@@ -21,6 +21,7 @@ import {
   uploadClip,
   type UploadStep,
   saveClipCurve,
+  saveClipAnalysis,
   setClipTags,
   listSavedVersions,
   unmarkSavedVersion,
@@ -60,6 +61,7 @@ import { autoReel, type Pace } from "./autoreel";
 import { musicBeats } from "./beats";
 import { currentStorage, formatBytes, refreshStorage, setStorageUsage, STORAGE_QUOTA } from "./storage-usage";
 import { NO_ANIM } from "./effects";
+import { aiColumns, analyzeImage, categoryBonus, demoAi, loadVision, parseAi, AI_MODEL_MB } from "./vision-ai";
 import { isPhoto } from "./photo-video";
 import { curveFromUrl, demoCurve, parseCurve } from "./moments";
 
@@ -137,7 +139,7 @@ type ReelContext = ReelState & {
    * Genera lo showreel automatico: analizza i momenti migliori delle clip che non li hanno ancora, i battiti
    * della musica, poi monta. In modalità live si risolve quando la versione è salvata.
    */
-  generate: (opts?: { seed?: number; pace?: Pace }) => Promise<void>;
+  generate: (opts?: { seed?: number; pace?: Pace; ai?: boolean }) => Promise<void>;
   /** Avanzamento della generazione in corso. */
   generating: { label: string; ratio: number } | null;
   removeFromReel: (id: string) => void;
@@ -295,6 +297,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
         }
       : undefined,
     curve: parseCurve(row.score_breakdown),
+    ai: parseAi(row.score_breakdown),
     seconds: Math.max(1, Math.round(Number(row.duration_seconds ?? 0))),
     duration: Number(row.duration_seconds) > 0 ? Number(row.duration_seconds) : 1,
     colors: [palette[0], palette[1]],
@@ -819,13 +822,53 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           }
           if (mode !== "live")
             pool = pool.map((c) => ({ ...c, curve: c.curve ?? demoCurve(c.id, c.duration ?? c.seconds) }));
+          // Analisi avanzata (AI): impronta della scena di ogni clip, una volta sola, dalla sua miniatura.
+          let bonus: Map<string, number> | undefined;
+          if (opts.ai) {
+            if (mode === "live") {
+              const todo = rows.filter(
+                (r) => pool.some((c) => c.id === r.id) && r.thumbnail_path && !parseAi(r.score_breakdown),
+              );
+              if (todo.length) {
+                setGenerating({ label: `Download del modello AI (${AI_MODEL_MB} MB, solo la prima volta)`, ratio: 0 });
+                await loadVision((p) =>
+                  setGenerating({
+                    label: `Download del modello AI (${AI_MODEL_MB} MB, solo la prima volta)`,
+                    ratio: p,
+                  }),
+                );
+                const signed = await signedUrls(todo.map((r) => r.thumbnail_path!));
+                const updated = new Map<string, ClipRow>();
+                for (const [k, r] of todo.entries()) {
+                  setGenerating({
+                    label: `Analisi AI delle scene · ${k + 1} di ${todo.length}`,
+                    ratio: k / todo.length,
+                  });
+                  try {
+                    const info = await analyzeImage(signed[r.thumbnail_path!]);
+                    updated.set(r.id, await saveClipAnalysis(r, aiColumns(info)));
+                  } catch {
+                    /* miniatura non leggibile: la clip resta senza analisi AI */
+                  }
+                }
+                if (updated.size) {
+                  setRows((list) => list.map((r) => updated.get(r.id) ?? r));
+                  pool = pool.map((c) => {
+                    const row = updated.get(c.id);
+                    return row ? { ...c, ai: parseAi(row.score_breakdown) } : c;
+                  });
+                }
+              }
+            } else pool = pool.map((c) => ({ ...c, ai: c.ai ?? demoAi(c.id, c.tags) }));
+            bonus = await categoryBonus(pool, preset.id);
+          }
           let beats = null;
           if (musicUrl) {
             setGenerating({ label: "Ricerca del ritmo della musica", ratio: 1 });
             beats = await musicBeats(musicUrl);
           }
           setGenerating({ label: "Montaggio", ratio: 1 });
-          await apply(autoReel(pool, preset, state.length, { beats, seed: opts.seed, pace: opts.pace }), {
+          await apply(autoReel(pool, preset, state.length, { beats, seed: opts.seed, pace: opts.pace, bonus }), {
             immediate: true,
           });
         } finally {
