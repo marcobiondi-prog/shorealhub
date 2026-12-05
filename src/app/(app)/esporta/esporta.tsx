@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PlanNotice } from "@/components/plan-notice";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { segmentFilter } from "@/lib/segments";
-import { outputSize, renderReel, type ExportProgress, type Quality } from "@/lib/export";
+import { outputSize, renderReel, type Quality } from "@/lib/export";
+import { PHASE_LABEL, useExportSession, type ExportDone } from "@/lib/export-session";
 import { useMe } from "@/lib/me";
 import { PLAN_NAMES, limitsOf, planOf, qualityAllowed } from "@/lib/plans";
 import { signedUrls } from "@/lib/supabase/clips";
@@ -15,7 +16,7 @@ import type { ExportUsage } from "@/lib/supabase/types";
 import { reelTimes } from "@/lib/transitions";
 import { formatInfo, useReelFormat } from "@/lib/reel-format";
 import { ExportPreview } from "./export-preview";
-import { PublishPanel, type ExportedFile } from "./publish-panel";
+import { PublishPanel } from "./publish-panel";
 
 const socials = [
   { id: "youtube", name: "YouTube", account: "@giuliarinaldi.video" },
@@ -23,14 +24,6 @@ const socials = [
   { id: "vimeo", name: "Vimeo", account: "giuliarinaldi" },
   { id: "linkedin", name: "LinkedIn", account: "Giulia Rinaldi" },
 ];
-
-type Done = { url: string; name: string; size: number; info: string; file: ExportedFile };
-
-const phaseLabel: Record<ExportProgress["phase"], string> = {
-  preparazione: "Preparazione delle clip",
-  rendering: "Rendering",
-  finalizzazione: "Scrittura del file",
-};
 
 export function Esporta() {
   const {
@@ -63,18 +56,15 @@ export function Esporta() {
     youtube: true,
     vimeo: true,
   });
-  const [progress, setProgress] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
-  const [phase, setPhase] = useState<ExportProgress | null>(null);
-  const [done, setDone] = useState<Done | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [planError, setPlanError] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  const running = progress !== null && progress < 100;
-
-  // Il file esportato resta in memoria finché la pagina è aperta.
-  useEffect(() => () => void (done && URL.revokeObjectURL(done.url)), [done]);
-  useEffect(() => () => abort.current?.abort(), []);
+  const session = useExportSession();
+  const job = session.job;
+  const running = session.running;
+  const progress = job ? job.progress : null;
+  const phase = job?.phase ?? null;
+  const done = job?.done ?? null;
+  const error = job?.error ?? null;
+  const planError = job?.planError ?? null;
 
   // Showreel esportati questo mese, per mostrare quanti ne restano.
   const plan = me?.plan;
@@ -92,27 +82,21 @@ export function Esporta() {
 
   const fileName = `${projectName}-v${version}`.normalize("NFKD").replace(/[^\w.-]+/g, "_");
 
-  const exportLive = async () => {
-    const withVideo = reel.filter((c) => !!c.storagePath);
-    // Overlay: solo quelli con una clip caricata.
-    const overlayClips = overlays.flatMap((l) => {
-      const path = allClips.find((c) => c.id === l.clipId)?.storagePath;
-      return path ? [{ layer: l, path }] : [];
-    });
-    const paths = [
-      ...new Set([
-        ...withVideo.map((c) => c.storagePath!),
-        ...overlayClips.map((o) => o.path),
-        ...audios.map((l) => l.path),
-      ]),
-    ];
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    setError(null);
-    setPlanError(null);
-    setDone(null);
-    setProgress(0);
-    try {
+  const exportLive = () =>
+    session.start(projectName, reel.length, async (signal, onProgress) => {
+      const withVideo = reel.filter((c) => !!c.storagePath);
+      // Overlay: solo quelli con una clip caricata.
+      const overlayClips = overlays.flatMap((l) => {
+        const path = allClips.find((c) => c.id === l.clipId)?.storagePath;
+        return path ? [{ layer: l, path }] : [];
+      });
+      const paths = [
+        ...new Set([
+          ...withVideo.map((c) => c.storagePath!),
+          ...overlayClips.map((o) => o.path),
+          ...audios.map((l) => l.path),
+        ]),
+      ];
       // Il database controlla piano e quota mensile prima di ogni nuovo showreel.
       const supabase = getBrowserSupabase();
       if (supabase && projectId) {
@@ -147,15 +131,13 @@ export function Esporta() {
         music: music?.url ? { url: music.url, volume: music.volume } : null,
         aspect: format,
         quality,
-        signal: ctrl.signal,
-        onProgress: (p) => {
-          setPhase(p);
-          setProgress(Math.min(99, Math.round(p.ratio * 100)));
-        },
+        signal,
+        onProgress,
       });
       const url = URL.createObjectURL(result.blob);
       const name = `${fileName}.${result.extension.replace(/^\./, "")}`;
-      setDone({
+      void saveToHistory("esportato", undefined, format);
+      return {
         url,
         name,
         size: result.blob.size,
@@ -168,29 +150,31 @@ export function Esporta() {
           height: result.height,
           duration: result.duration,
         },
-      });
-      void saveToHistory("esportato", undefined, format);
-      setProgress(100);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      a.click();
-    } catch (e) {
-      setProgress(null);
-      if ((e as Error).name === "PlanError") setPlanError((e as Error).message);
-      else if ((e as Error).name !== "AbortError") setError((e as Error).message || String(e));
-    } finally {
-      setPhase(null);
-      abort.current = null;
-    }
-  };
+      } satisfies ExportDone;
+    });
 
-  // In modalità demo l'esportazione è simulata.
-  useEffect(() => {
-    if (live || progress === null || progress >= 100) return;
-    const t = setTimeout(() => setProgress((p) => Math.min(100, (p ?? 0) + 8)), 250);
-    return () => clearTimeout(t);
-  }, [live, progress]);
+  // In modalità demo l'esportazione è simulata, con un file finto.
+  const exportDemo = () =>
+    session.start(projectName, reel.length, async (signal, onProgress) => {
+      for (let i = 1; i <= 12; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        if (signal.aborted) throw Object.assign(new Error("Annullato"), { name: "AbortError" });
+        onProgress({
+          phase: i < 11 ? "rendering" : "finalizzazione",
+          ratio: i / 12,
+          clip: Math.min(reel.length - 1, i % 5),
+        });
+      }
+      const blob = new Blob([new Uint8Array(1024)], { type: "video/mp4" });
+      const name = `${fileName}.mp4`;
+      return {
+        url: URL.createObjectURL(blob),
+        name,
+        size: 43.4 * 1048576,
+        info: `${outputSize(format, quality).width}×${outputSize(format, quality).height} · H.264`,
+        file: { blob, name, extension: "mp4", width: 1920, height: 1080, duration: 21 },
+      };
+    });
 
   const total = Math.round(
     reelTimes(
@@ -261,17 +245,17 @@ export function Esporta() {
                 </>
               )}
             </dl>
-            {running && live ? (
-              <Button variant="secondary" onClick={() => abort.current?.abort()}>
+            {running ? (
+              <Button variant="secondary" onClick={session.cancel}>
                 Annulla
               </Button>
             ) : (
               <Button
                 variant="primary"
                 disabled={reel.length === 0 || !allowed}
-                onClick={() => (live ? void exportLive() : setProgress(0))}
+                onClick={() => (live ? exportLive() : exportDemo())}
               >
-                {progress === null ? "Esporta MP4" : "Esporta di nuovo"}
+                {done ? "Esporta di nuovo" : "Esporta MP4"}
               </Button>
             )}
             {live && usage && usage.limit !== null && (
@@ -280,29 +264,33 @@ export function Esporta() {
                 versione non ne consuma un altro.
               </span>
             )}
-            {progress !== null && (
+            {progress !== null && !error && !planError && (
               <div className="flex flex-col gap-1.5" aria-live="polite">
                 <div className="h-1.5 rounded-full bg-white/10">
                   <div className="h-1.5 rounded-full bg-success transition-[width]" style={{ width: `${progress}%` }} />
                 </div>
                 <span className="text-xs text-muted">
                   {running
-                    ? `${phase ? phaseLabel[phase.phase] : "Rendering"} ${progress}%${
+                    ? `${phase ? PHASE_LABEL[phase.phase] : "Rendering"} ${progress}%${
                         phase?.phase === "rendering" ? ` · clip ${phase.clip + 1} di ${reel.length}` : ""
                       }`
                     : done
                       ? `Pronto: ${done.info} · ${(done.size / 1048576).toFixed(1)} MB`
-                      : "Pronto: il file è nei download"}
+                      : ""}
                 </span>
-                {running && live && (
+                {running && (
                   <span className="text-xs text-faint">
-                    Tieni aperta questa pagina finché l&apos;esportazione non finisce.
+                    Puoi usare il resto dell&apos;app: ti avviso quando è pronto. Non chiudere Reelhub.
                   </span>
                 )}
                 {done && (
-                  <a href={done.url} download={done.name} className="text-xs font-semibold text-accent-soft underline">
-                    Scarica {done.name}
-                  </a>
+                  <button
+                    type="button"
+                    onClick={session.openSheet}
+                    className="self-start text-xs font-semibold text-accent-soft underline"
+                  >
+                    Salva o condividi {done.name}
+                  </button>
                 )}
               </div>
             )}
@@ -325,9 +313,11 @@ export function Esporta() {
             )}
           </Card>
           {live ? (
-            <PublishPanel key={done?.url ?? "vuoto"} file={done?.file ?? null} defaultTitle={projectName} />
+            <div id="pubblica" className="scroll-mt-24">
+              <PublishPanel key={done?.url ?? "vuoto"} file={done?.file ?? null} defaultTitle={projectName} />
+            </div>
           ) : (
-            <section className="flex flex-col gap-3">
+            <section id="pubblica" className="flex scroll-mt-24 flex-col gap-3">
               <h2 className="text-base font-semibold">Pubblica su</h2>
               {socials.map((s) => (
                 <label
