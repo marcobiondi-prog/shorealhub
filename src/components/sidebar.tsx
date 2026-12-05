@@ -108,7 +108,9 @@ export function Sidebar() {
             (collapsed ? (
               <div className="h-3.5" />
             ) : (
-              <span className="px-3 pt-4 pb-2 text-xs tracking-[0.08em] text-nav-muted uppercase">{g.label}</span>
+              <span className="px-3 pt-3 pb-1.5 text-[0.625rem] tracking-[0.08em] text-nav-muted uppercase">
+                {g.label}
+              </span>
             ))}
           {g.items.map((it) => {
             const active = isActive(it.href);
@@ -119,11 +121,11 @@ export function Sidebar() {
                 href={it.href}
                 title={collapsed ? it.label : undefined}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-[0.5625rem] border-l-[0.1875rem] px-3 text-[0.9375rem] font-medium ${
+                className={`flex min-h-[2.375rem] items-center gap-3 rounded-[0.5625rem] border-l-[0.1875rem] px-3 text-[0.8125rem] font-medium ${
                   active ? "border-accent-soft bg-white/[0.13] text-white" : "border-transparent hover:bg-white/[0.06]"
                 }`}
               >
-                <Icon size={19} />
+                <Icon size={17} />
                 {!collapsed && (
                   <>
                     <span className="flex-1">{it.label}</span>
