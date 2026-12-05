@@ -79,6 +79,7 @@ export function useStorageUsage() {
 }
 
 export function formatBytes(n: number) {
+  if (n >= 1024 ** 4) return `${(n / 1024 ** 4).toLocaleString("it-IT", { maximumFractionDigits: 2 })} TB`;
   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toLocaleString("it-IT", { maximumFractionDigits: 2 })} GB`;
   if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2).toLocaleString("it-IT")} MB`;
   return `${Math.max(0, Math.round(n / 1024)).toLocaleString("it-IT")} KB`;
