@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { haptic } from "@/lib/haptics";
 import { inkOn, textFrame, textMetrics, type TextLayer } from "@/lib/text-layers";
 
 /** Riquadro con le proporzioni dell'esportazione, centrato nello spazio disponibile. */
@@ -34,6 +35,8 @@ export function TextLayersView({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; x0: number; y0: number; px: number; py: number } | null>(null);
+  /** Testo già agganciato al centro (per scattare una volta sola). */
+  const centered = useRef<string | null>(null);
   if (!width || !height) return null;
 
   const down = (e: ReactPointerEvent, l: TextLayer) => {
@@ -51,7 +54,11 @@ export function TextLayersView({
     let x = clamp(d.x0 + (e.clientX - d.px) / width);
     const y = clamp(d.y0 + (e.clientY - d.py) / height);
     // Aggancio al centro orizzontale.
-    if (Math.abs(x - 0.5) * width < 8) x = 0.5;
+    if (Math.abs(x - 0.5) * width < 8) {
+      if (x !== 0.5 && centered.current !== d.id) haptic("snap");
+      x = 0.5;
+      centered.current = d.id;
+    } else centered.current = null;
     onMove(d.id, x, y);
   };
   const up = () => (drag.current = null);

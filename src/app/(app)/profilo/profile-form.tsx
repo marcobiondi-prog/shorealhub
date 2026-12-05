@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, PageTitle } from "@/components/ui";
 import { Avatar, planLabel, useMe, type Me } from "@/lib/me";
+import { HapticsSetting } from "./haptics-setting";
 
 const field =
   "min-h-11 rounded-[10px] border border-line-strong bg-field px-3.5 text-sm text-ink outline-none focus:border-accent";
@@ -124,6 +125,7 @@ function Form({ me }: { me: Me }) {
           </div>
         </form>
       </Card>
+      <HapticsSetting />
     </main>
   );
 }

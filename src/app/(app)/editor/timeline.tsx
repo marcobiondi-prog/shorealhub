@@ -8,6 +8,7 @@ import { TRANSITIONS, type Transition } from "@/lib/transitions";
 import { MIN_TEXT, type TextLayer } from "@/lib/text-layers";
 import { MIN_OVERLAY, type OverlayLayer } from "@/lib/overlays";
 import { MIN_AUDIO, TRACKS, type AudioLayer } from "@/lib/audio-layers";
+import { haptic } from "@/lib/haptics";
 
 export type Tool = "select" | "razor";
 
@@ -97,15 +98,32 @@ export function Timeline({
     const r = lanes.current!.getBoundingClientRect();
     return Math.max(0, Math.min(total, (e.clientX - r.left) / pps));
   };
+  /** Ultimo punto agganciato: lo scatto si sente una volta sola, quando ci si arriva. */
+  const lastSnap = useRef<number | null>(null);
   const snapTo = (sec: number, points = edits) => {
     if (!snap) return sec;
     const hit = points.find((p) => Math.abs(p - sec) * pps <= SNAP_PX);
+    if (hit !== undefined && hit !== lastSnap.current) haptic("snap");
+    lastSnap.current = hit ?? null;
     return hit ?? sec;
   };
+  /** Secondo intero sotto il cursore mentre si trascina il righello: uno scatto per ogni secondo. */
+  const lastSecond = useRef(-1);
+  const scrubTo = (sec: number) => {
+    const s = Math.floor(sec);
+    if (s !== lastSecond.current) {
+      if (lastSecond.current >= 0) haptic("tick");
+      lastSecond.current = s;
+    }
+    onSeek(sec);
+  };
+  /** Posizione di arrivo della clip trascinata: uno scatto a ogni nuovo posto. */
+  const lastTarget = useRef(-1);
 
   const scrub = (e: ReactPointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    onSeek(snapTo(timeAt(e)));
+    lastSecond.current = -1;
+    scrubTo(snapTo(timeAt(e)));
   };
 
   const onSegmentDown = (e: ReactPointerEvent, c: ReelItem) => {
@@ -113,11 +131,15 @@ export function Timeline({
     if (tool === "razor") {
       const at = snapTo(timeAt(e), [t]);
       const id = splitAt(at);
-      if (id) onSelect(id);
+      if (id) {
+        haptic("success");
+        onSelect(id);
+      }
       return;
     }
     onSelect(c.id);
     e.currentTarget.setPointerCapture(e.pointerId);
+    lastTarget.current = -1;
     setDrag({ kind: "move", id: c.id, x0: e.clientX, dx: 0, active: false });
   };
 
@@ -126,6 +148,7 @@ export function Timeline({
     e.stopPropagation();
     onSelect(c.id);
     e.currentTarget.setPointerCapture(e.pointerId);
+    lastTarget.current = -1;
     setDrag({
       kind: "trim",
       id: c.id,
@@ -221,6 +244,15 @@ export function Timeline({
     }
     if (drag.kind === "move") {
       setDrag({ ...drag, dx, active: drag.active || Math.abs(dx) > 4 });
+      const i = reel.findIndex((c) => c.id === drag.id);
+      if (i >= 0) {
+        const center = starts[i] + reel[i].seconds / 2 + dx / pps;
+        const target = reel.filter((c, k) => k !== i && starts[k] + c.seconds / 2 < center).length;
+        if (target !== lastTarget.current) {
+          if (lastTarget.current >= 0) haptic("select");
+          lastTarget.current = target;
+        }
+      }
       return;
     }
     // Rifilatura con chiusura: il segmento si accorcia o si allunga e i successivi scorrono.
@@ -233,6 +265,12 @@ export function Timeline({
       }
     }
     trimSegment(drag.id, drag.edge, value);
+    // Uno scatto ogni quarto di secondo di rifilatura.
+    const step = Math.round(value * 4);
+    if (step !== lastTarget.current) {
+      if (lastTarget.current >= 0) haptic("tick");
+      lastTarget.current = step;
+    }
   };
 
   const onUp = () => {
@@ -267,7 +305,7 @@ export function Timeline({
               aria-valuenow={Math.round(t)}
               className="relative flex-1 cursor-col-resize touch-none"
               onPointerDown={scrub}
-              onPointerMove={(e) => e.buttons === 1 && onSeek(snapTo(timeAt(e)))}
+              onPointerMove={(e) => e.buttons === 1 && scrubTo(snapTo(timeAt(e)))}
             >
               {ticks.map((s) => (
                 <span
