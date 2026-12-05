@@ -4,7 +4,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNod
 import { thumb } from "@/lib/data";
 import { formatTime, useReel, type ReelItem } from "@/lib/reel-store";
 import { titleSeconds, type Titles } from "@/lib/titles";
-import type { Transition } from "@/lib/transitions";
+import { TRANSITIONS, type Transition } from "@/lib/transitions";
 
 export type Tool = "select" | "razor";
 
@@ -216,9 +216,9 @@ export function Timeline({
                         />
                       </>
                     )}
-                    {i < reel.length - 1 && transitions[c.id] && (
-                      <span className="absolute top-1 right-2.5 rounded bg-black/70 px-1 text-[10px] font-semibold">
-                        {transitions[c.id] === "dissolvenza" ? "Dissolv." : "Whip"}
+                    {i < reel.length - 1 && transitions[c.id] && transitions[c.id] !== "taglio" && (
+                      <span className="absolute top-1 right-2.5 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-1 text-[10px] font-semibold">
+                        {TRANSITIONS.find((x) => x.value === transitions[c.id])?.label ?? ""}
                       </span>
                     )}
                   </div>

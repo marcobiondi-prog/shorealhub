@@ -23,7 +23,17 @@ import {
   WebMOutputFormat,
 } from "mediabunny";
 import { overlaps, transitionFrame, type Transition } from "./transitions";
-import { animFrame, IDENTITY, type Anim, type Frame } from "./effects";
+import {
+  clipFrame,
+  fxOverlays,
+  IDENTITY,
+  merge,
+  rand,
+  type Anim,
+  type Frame,
+  type FxId,
+  type Overlay,
+} from "./effects";
 import { drawTitles, type Titles } from "./titles";
 
 export type AspectId = "16:9" | "9:16" | "1:1" | "2.39:1";
@@ -84,6 +94,7 @@ export type ExportClip = {
   volume: number;
   filter: string;
   anim?: Anim;
+  fx?: FxId;
 };
 
 export async function renderReel(opts: {
@@ -134,6 +145,7 @@ export async function renderReel(opts: {
           volume: seg.volume,
           filter: seg.filter,
           anim: seg.anim,
+          fx: seg.fx,
           frames: Math.max(1, Math.round(((to - from) / seg.speed) * FPS)),
         };
       }),
@@ -267,14 +279,71 @@ export async function renderReel(opts: {
       return r.last;
     };
     /** Animazione della clip `k` al fotogramma `n` del reel. */
-    const frameOf = (k: number, n: number): Frame =>
-      animFrame(clips[k].anim, (n - offsets[k]) / FPS, clips[k].frames / FPS);
+    const frameOf = (k: number, n: number): Frame => clipFrame(clips[k], (n - offsets[k]) / FPS, clips[k].frames / FPS);
+    // Grana: una tessera di rumore generata una volta, disegnata con uno spostamento diverso a ogni fotogramma.
+    let grain: HTMLCanvasElement | null = null;
+    const grainTile = () => {
+      if (grain) return grain;
+      grain = document.createElement("canvas");
+      grain.width = grain.height = 160;
+      const g = grain.getContext("2d")!;
+      const img = g.createImageData(160, 160);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = Math.random() * 255;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      return grain;
+    };
+    /** Veli degli effetti continui, come in src/components/fx-overlay.tsx. */
+    const drawOverlays = (overlays: Overlay[], n: number, alpha: number) => {
+      const t = n / FPS;
+      for (const o of overlays) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (o === "luce") {
+          const pos = 0.5 - 0.5 * Math.cos((Math.PI * t) / 6);
+          const g = ctx.createLinearGradient(width * (pos * 2 - 1.5), 0, width * (pos * 2 + 0.5), height * 0.6);
+          g.addColorStop(0.25, "rgba(255,140,60,0)");
+          g.addColorStop(0.5, "rgba(255,140,60,0.55)");
+          g.addColorStop(0.75, "rgba(255,80,120,0)");
+          ctx.globalCompositeOperation = "screen";
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, width, height);
+        } else if (o === "righe") {
+          ctx.fillStyle = "rgba(0,0,0,0.2)";
+          const step = Math.max(3, Math.round(height / 360));
+          for (let y = 0; y < height; y += step) ctx.fillRect(0, y, width, Math.max(1, step / 3));
+        } else if (o === "grana") {
+          ctx.globalCompositeOperation = "overlay";
+          ctx.globalAlpha = alpha * 0.25;
+          const pattern = ctx.createPattern(grainTile(), "repeat");
+          if (pattern) {
+            const step = Math.floor(t * 12);
+            ctx.translate(rand(step) * 160, rand(step + 3) * 160);
+            ctx.fillStyle = pattern;
+            ctx.fillRect(-160, -160, width + 320, height + 320);
+          }
+        } else if (o === "vignetta") {
+          const r = Math.hypot(width, height) / 2;
+          const g = ctx.createRadialGradient(width / 2, height / 2, r * 0.55, width / 2, height / 2, r);
+          g.addColorStop(0, "rgba(0,0,0,0)");
+          g.addColorStop(1, "rgba(0,0,0,0.6)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, width, height);
+        }
+        ctx.restore();
+      }
+    };
     const draw = (img: CanvasImageSource | null, color: string, x = 0, alpha = 1, blur = 0, f: Frame = IDENTITY) => {
       if (!img) return;
       ctx.save();
       ctx.globalAlpha = alpha * f.opacity;
       const totalBlur = Math.max(blur, f.blur * width);
-      const filter = [color, totalBlur ? `blur(${totalBlur}px)` : ""].filter(Boolean).join(" ");
+      const filter = [color, totalBlur ? `blur(${totalBlur}px)` : "", f.hue ? `hue-rotate(${f.hue}deg)` : ""]
+        .filter(Boolean)
+        .join(" ");
       if (filter) ctx.filter = filter;
       // Come nell'anteprima: spostamento, poi scala e rotazione attorno al centro.
       ctx.translate(width / 2 + (x + f.x) * width, height / 2 + f.y * height);
@@ -297,7 +366,9 @@ export async function renderReel(opts: {
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, width, height);
       if (active.length === 1) {
-        draw(await nextFrame(active[0]), clips[active[0]].filter, 0, 1, 0, frameOf(active[0], n));
+        const k = active[0];
+        draw(await nextFrame(k), clips[k].filter, 0, 1, 0, frameOf(k, n));
+        drawOverlays(fxOverlays(clips[k].fx), n, 1);
       } else if (active.length >= 2) {
         const [a, b] = active;
         const p = (n - offsets[b] + 0.5) / overlapFrames[a];
@@ -305,8 +376,23 @@ export async function renderReel(opts: {
         const blur = f.blur * width;
         const imgA = await nextFrame(a);
         const imgB = await nextFrame(b);
-        draw(imgA, clips[a].filter, f.outX, 1, blur, frameOf(a, n));
-        draw(imgB, clips[b].filter, f.inX, f.inOpacity, blur, frameOf(b, n));
+        const fa = merge(frameOf(a, n), { scale: f.outScale, rotate: f.outRotate, opacity: f.outOpacity, hue: f.hue });
+        const fb = merge(frameOf(b, n), { scale: f.inScale, rotate: f.inRotate, hue: f.hue });
+        draw(imgA, clips[a].filter, f.outX, 1, blur, fa);
+        drawOverlays(fxOverlays(clips[a].fx), n, f.outOpacity);
+        draw(imgB, clips[b].filter, f.inX, f.inOpacity, blur, fb);
+        drawOverlays(fxOverlays(clips[b].fx), n, f.inOpacity);
+        for (const [veil, color] of [
+          [f.flash, "#fff"],
+          [f.black, "#000"],
+        ] as const) {
+          if (veil <= 0) continue;
+          ctx.save();
+          ctx.globalAlpha = veil;
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
       }
       // Le clip finite liberano il decoder.
       for (const [k, r] of readers) {

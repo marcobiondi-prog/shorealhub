@@ -6,7 +6,7 @@ import { IconCursor, IconPause, IconPlay, IconPlus, IconScissors } from "@/compo
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
-import { EffectControls, type EffectTab } from "./effect-controls";
+import { EffectControls, type EffectTab, type PreviewKind } from "./effect-controls";
 import { Monitor } from "./monitor";
 import { Timeline, type Tool } from "./timeline";
 import { TitlesMusic } from "./titles-music";
@@ -56,6 +56,19 @@ export function Editor() {
   const pps = zoom ?? fitPps;
   const index = indexAt(times.starts, Math.min(t, total - 1e-3));
   const current = reel[index];
+  // Durante una transizione la clip precedente è ancora in vista, sotto quella che entra.
+  const prev = index > 0 ? reel[index - 1] : undefined;
+  const prevOverlap = index > 0 ? (times.overlaps[index - 1] ?? 0) : 0;
+  const outgoing =
+    prev && prevOverlap > 0 && t < times.starts[index] + prevOverlap
+      ? {
+          item: prev,
+          start: times.starts[index - 1],
+          url: prev.storagePath ? urls[prev.storagePath] : undefined,
+          kind: transitions[prev.id] ?? "taglio",
+          p: Math.max(0, (t - times.starts[index]) / prevOverlap),
+        }
+      : null;
   const sel = reel.find((c) => c.id === selId) ?? null;
   const selIndex = sel ? reel.indexOf(sel) : -1;
 
@@ -111,12 +124,23 @@ export function Editor() {
 
   // Anteprima di un'animazione: si riproduce il pezzo di clip interessato e ci si ferma alla sua fine.
   const stopAt = useRef<number | null>(null);
-  const previewAnim = (edge: "in" | "out" | "combo", anim: { dur: number }) => {
+  const previewAnim = (kind: PreviewKind, dur = 0.5) => {
     if (selIndex < 0 || !sel) return;
     const from = times.starts[selIndex] ?? 0;
     const to = from + sel.seconds;
-    const start = edge === "out" ? Math.max(from, to - Math.min(anim.dur, sel.seconds) - 0.4) : from;
-    stopAt.current = edge === "in" ? Math.min(to, from + anim.dur + 0.6) : to;
+    let start = from;
+    let end = to;
+    if (kind === "in") end = Math.min(to, from + dur + 0.6);
+    else if (kind === "out") start = Math.max(from, to - Math.min(dur, sel.seconds) - 0.4);
+    else if (kind === "effetto") end = Math.min(to, from + 2.5);
+    else if (kind === "transizione") {
+      // La transizione cade tra questa clip e la successiva: un po' prima e un po' dopo.
+      const cut = times.starts[selIndex + 1] ?? to;
+      const ov = times.overlaps[selIndex] ?? 0;
+      start = Math.max(from, cut - 0.6);
+      end = Math.min(total, cut + ov + 0.6);
+    }
+    stopAt.current = end;
     play.seek(start);
     play.setRate(1);
   };
@@ -289,6 +313,7 @@ export function Editor() {
           total={total}
           rate={play.rate}
           url={current?.storagePath ? urls[current.storagePath] : undefined}
+          outgoing={outgoing}
           titles={titles}
           music={music}
         >

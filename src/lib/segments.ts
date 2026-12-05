@@ -5,7 +5,8 @@
 
 import type { TimelineEntry } from "./supabase/types";
 import type { Transition } from "./transitions";
-import { lookCss, parseAnim, parseLook, type Anim, type LookId } from "./effects";
+import { fxFilter, lookCss, parseAnim, parseFx, parseLook, type Anim, type FxId, type LookId } from "./effects";
+import { isTransition } from "./transitions";
 
 export type ColorAdjust = {
   /** Moltiplicatori: 1 = invariato. */
@@ -29,6 +30,8 @@ export type Segment = {
   look?: LookId;
   /** Animazioni di entrata, uscita e continue (assente = nessuna). */
   anim?: Anim;
+  /** Effetto continuo (assente = nessuno). */
+  fx?: FxId;
 };
 
 export const NEUTRAL_COLOR: ColorAdjust = { brightness: 1, contrast: 1, saturation: 1 };
@@ -45,8 +48,8 @@ export const colorFilter = (c: ColorAdjust) =>
   isNeutral(c) ? "" : `brightness(${c.brightness}) contrast(${c.contrast}) saturate(${c.saturation})`;
 
 /** Filtro CSS completo del segmento: filtro pronto e poi le regolazioni manuali. */
-export const segmentFilter = (s: Pick<Segment, "color" | "look">) =>
-  [lookCss(s.look), colorFilter(s.color)].filter(Boolean).join(" ");
+export const segmentFilter = (s: Pick<Segment, "color" | "look" | "fx">) =>
+  [lookCss(s.look), fxFilter(s.fx), colorFilter(s.color)].filter(Boolean).join(" ");
 
 export const newSegmentId = (clipId: string) => `${clipId}~${Math.random().toString(36).slice(2, 8)}`;
 
@@ -87,8 +90,9 @@ export function fromTimeline(timeline: TimelineEntry[], durationOf: (clipId: str
       },
       look: parseLook(e.look),
       anim: parseAnim(e.anim),
+      fx: parseFx(e.fx),
     });
-    if (e.transition && e.transition !== "taglio") transitions[id] = e.transition;
+    if (isTransition(e.transition) && e.transition !== "taglio") transitions[id] = e.transition;
   }
   return { segments, transitions };
 }
@@ -105,5 +109,6 @@ export function toTimeline(segments: Segment[], transitions: Record<string, Tran
     ...(isNeutral(s.color) ? {} : { color: s.color }),
     ...(s.look && s.look !== "nessuno" ? { look: s.look } : {}),
     ...(s.anim ? { anim: s.anim } : {}),
+    ...(s.fx ? { fx: s.fx } : {}),
   }));
 }

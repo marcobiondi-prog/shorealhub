@@ -8,7 +8,8 @@ import { formatTime, useReel } from "@/lib/reel-store";
 import { signedUrls } from "@/lib/supabase/clips";
 import { reelTimes, transitionFrame } from "@/lib/transitions";
 import { segmentFilter } from "@/lib/segments";
-import { animFrame, frameTransform } from "@/lib/effects";
+import { clipFrame, frameFilter, frameTransform, fxOverlays } from "@/lib/effects";
+import { FxOverlay } from "@/components/fx-overlay";
 import { titleOpacity } from "@/lib/titles";
 
 export function Player() {
@@ -30,6 +31,9 @@ export function Player() {
   const stageRef = useRef<HTMLDivElement>(null);
   const wraps = useRef(new Map<string, HTMLDivElement>());
   const flashRef = useRef<HTMLDivElement>(null);
+  const blackRef = useRef<HTMLDivElement>(null);
+  /** Velo bianco della transizione in corso, sommato a quello delle animazioni. */
+  const trFlash = useRef(0);
   const live = mode === "live";
 
   const times = reelTimes(
@@ -138,19 +142,31 @@ export function Player() {
       }
       const f = transitionFrame(kind, p);
       const blur = f.blur * (stageRef.current?.clientWidth ?? 0);
-      const withBlur = (c: string) => [c, blur ? `blur(${blur}px)` : ""].filter(Boolean).join(" ");
-      Object.assign(v.style, { transform: `translateX(${f.outX * 100}%)`, filter: withBlur(color) });
+      const withFx = (c: string) =>
+        [c, blur ? `blur(${blur}px)` : "", f.hue ? `hue-rotate(${f.hue}deg)` : ""].filter(Boolean).join(" ");
+      Object.assign(v.style, {
+        transform: `translateX(${f.outX * 100}%) scale(${f.outScale}) rotate(${f.outRotate}deg)`,
+        opacity: String(f.outOpacity),
+        filter: withFx(color),
+      });
       Object.assign(n.style, {
         visibility: "visible",
         opacity: String(f.inOpacity),
-        transform: `translateX(${f.inX * 100}%)`,
-        filter: withBlur(nextColor),
+        transform: `translateX(${f.inX * 100}%) scale(${f.inScale}) rotate(${f.inRotate}deg)`,
+        filter: withFx(nextColor),
       });
+      trFlash.current = f.flash;
+      if (blackRef.current) blackRef.current.style.opacity = String(f.black);
       v.volume = segVolume * (1 - p);
       n.volume = next.seg.volume * p;
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const black = blackRef.current;
+    return () => {
+      cancelAnimationFrame(raf);
+      trFlash.current = 0;
+      if (black) black.style.opacity = "0";
+    };
   }, [live, playing, kind, index, overlap, next, segIn, segOut, speed, segVolume, color]);
 
   // Animazioni di entrata, uscita e continue: seguono il tempo reale dei video, fotogramma per fotogramma.
@@ -167,13 +183,13 @@ export function Player() {
       ] as const) {
         const wrap = c && wraps.current.get(c.id);
         if (!c || !wrap || !el) continue;
-        const f = animFrame(c.seg.anim, Math.max(0, (el.currentTime - c.seg.in) / c.seg.speed), c.seconds);
+        const f = clipFrame(c.seg, Math.max(0, (el.currentTime - c.seg.in) / c.seg.speed), c.seconds);
         wrap.style.transform = frameTransform(f);
         wrap.style.opacity = f.opacity === 1 ? "" : String(f.opacity);
-        wrap.style.filter = f.blur ? `blur(${f.blur * width}px)` : "";
+        wrap.style.filter = frameFilter(f, width);
         if (c === clip || !el.paused) flash = Math.max(flash, f.flash);
       }
-      if (flashRef.current) flashRef.current.style.opacity = String(flash);
+      if (flashRef.current) flashRef.current.style.opacity = String(Math.max(flash, trFlash.current));
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -296,6 +312,8 @@ export function Player() {
                   onEnded={current ? onEnded : undefined}
                   onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
                 />
+                {/* Veli degli effetti continui; la clip in arrivo li mostra quando diventa quella corrente. */}
+                {current && <FxOverlay overlays={fxOverlays(c.seg.fx)} />}
               </div>
             );
           })}
@@ -308,6 +326,7 @@ export function Player() {
             <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
           )}
           <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
+          <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
           {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
           {titles.enabled && fades.open > 0 && (
             <div
