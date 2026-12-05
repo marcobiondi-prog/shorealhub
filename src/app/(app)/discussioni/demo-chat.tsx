@@ -121,7 +121,7 @@ export function DemoChat() {
       {/* Elenco canali */}
       <nav
         aria-label="Canali"
-        className={`flex w-[300px] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${openOnPhone ? "max-md:hidden" : ""}`}
+        className={`nav-panel bg-nav flex w-[300px] shrink-0 flex-col border-r border-white/10 text-white max-md:w-full ${openOnPhone ? "max-md:hidden" : ""}`}
       >
         <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
           <h1 className="text-xl font-bold">Discussioni</h1>
@@ -320,7 +320,7 @@ export function DemoChat() {
                   />
                 </div>
                 {/* Azioni rapide: al passaggio del mouse su PC, sempre visibili in piccolo sul telefono */}
-                <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong bg-raised p-0.5 shadow-lg group-hover:flex [@media(hover:none)]:!hidden">
+                <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong glass-raised p-0.5 shadow-lg group-hover:flex [@media(hover:none)]:!hidden">
                   <QuickReactions onPick={(e) => toggle(m.id, e)} />
                   <button
                     type="button"

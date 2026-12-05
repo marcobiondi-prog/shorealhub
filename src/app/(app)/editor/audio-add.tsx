@@ -123,7 +123,7 @@ export function AudioAdd({
     return (
       <div
         role="status"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line-strong bg-raised px-4 py-3 shadow-2xl"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line-strong glass-raised px-4 py-3 shadow-2xl"
       >
         {state === "recording" ? (
           <>
@@ -146,12 +146,12 @@ export function AudioAdd({
     );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center scrim md:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Aggiungi audio"
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-md flex-col gap-3 rounded-t-2xl border border-line-strong bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
+        className="flex w-full max-w-md flex-col gap-3 rounded-t-2xl border border-line-strong glass-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:rounded-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">Aggiungi audio</h2>

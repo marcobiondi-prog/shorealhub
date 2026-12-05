@@ -158,7 +158,7 @@ export function ExportDock() {
   const path = usePathname();
   if (!job || path.startsWith("/esporta") || job.error || job.planError) return null;
   return (
-    <div className="sticky top-14 z-20 bg-canvas md:top-0">
+    <div className="sticky top-14 z-20 glass md:top-0">
       <div className="flex items-center gap-2.5 border-b border-success/30 bg-success/10 px-3 py-2">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/25 text-[#8fe0b5]">
           {running ? <IconFilm size={18} /> : <IconCheck size={18} />}
@@ -248,17 +248,12 @@ function ExportSheet({ title, done, onClose }: { title: string; done: ExportDone
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
-      <button
-        type="button"
-        aria-label="Chiudi"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
-      />
+      <button type="button" aria-label="Chiudi" onClick={onClose} className="absolute inset-0 scrim" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Showreel pronto"
-        className="relative flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line-strong bg-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[440px] md:rounded-3xl md:pt-5"
+        className="relative flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line-strong glass-raised px-4 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl md:max-w-[440px] md:rounded-3xl md:pt-5"
       >
         <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-white/20 md:hidden" />
         <div className="flex items-start gap-3 px-1">

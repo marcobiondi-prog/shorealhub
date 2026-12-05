@@ -112,7 +112,7 @@ export function TopbarTools() {
           <ul
             id="risultati-ricerca"
             role="listbox"
-            className="absolute top-12 right-0 left-0 z-30 overflow-hidden rounded-xl border border-line-strong bg-raised py-1 shadow-2xl"
+            className="absolute top-12 right-0 left-0 z-30 overflow-hidden rounded-xl border border-line-strong glass-raised py-1 shadow-2xl"
           >
             {results.length === 0 && <li className="px-3.5 py-2.5 text-sm text-faint">Nessun risultato</li>}
             {results.map((r, i) => (

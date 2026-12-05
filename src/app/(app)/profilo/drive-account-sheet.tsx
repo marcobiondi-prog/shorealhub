@@ -52,7 +52,7 @@ export function DriveAccountSheet({
         aria-modal
         aria-label="Scegli l'account Google"
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full max-w-md flex-col gap-1 rounded-t-3xl border border-line-strong bg-raised px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-out md:rounded-2xl md:pt-4 ${
+        className={`flex w-full max-w-md flex-col gap-1 rounded-t-3xl border border-line-strong glass-raised px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-out md:rounded-2xl md:pt-4 ${
           open ? "translate-y-0" : "translate-y-full md:translate-y-4"
         }`}
       >

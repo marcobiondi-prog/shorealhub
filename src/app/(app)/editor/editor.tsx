@@ -831,7 +831,7 @@ export function Editor() {
               <div
                 role="dialog"
                 aria-label="Scorciatoie da tastiera"
-                className="absolute right-0 bottom-11 z-30 w-[380px] rounded-xl border border-line-strong bg-raised p-3 shadow-2xl"
+                className="absolute right-0 bottom-11 z-30 w-[380px] rounded-xl border border-line-strong glass-raised p-3 shadow-2xl"
               >
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
                   {SHORTCUTS.map(([k, v]) => (
@@ -887,14 +887,14 @@ export function Editor() {
       {pickShape && <ShapeAdd t={t} onClose={() => setPickShape(false)} onAdd={addShape} />}
       {pickOverlay && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center scrim md:items-center"
           onClick={() => setPickOverlay(false)}
         >
           <div
             role="dialog"
             aria-label="Scegli la clip da sovrapporre"
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[70vh] w-full max-w-md flex-col gap-2 rounded-t-2xl border border-line-strong bg-raised p-4 shadow-2xl md:rounded-2xl"
+            className="flex max-h-[70vh] w-full max-w-md flex-col gap-2 rounded-t-2xl border border-line-strong glass-raised p-4 shadow-2xl md:rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold">Sovrapponi una clip</h2>
