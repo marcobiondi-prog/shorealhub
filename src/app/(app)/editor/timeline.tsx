@@ -337,7 +337,7 @@ export function Timeline({
           }
         }}
       >
-        <div className="relative flex flex-col pb-2" style={{ width: `calc(${width + 40}px + ${HEAD})` }}>
+        <div className="relative flex flex-col pb-2" style={{ width: `max(100%, calc(${width + 40}px + ${HEAD}))` }}>
           {/* Righello */}
           <div className="flex h-7 border-b border-line">
             <div className="sticky left-0 z-20 shrink-0 bg-card" style={{ width: HEAD }} />
@@ -368,7 +368,7 @@ export function Timeline({
             {/* Tracce */}
             <Lane label="V2 · Overlay" short="V2" small>
               {overlays.length === 0 && (
-                <span className="py-1.5 text-[11px] text-faint">Nessun overlay · usa «Overlay»</span>
+                <span className="py-1.5 text-[11px] whitespace-nowrap text-faint">Nessun overlay · usa «Overlay»</span>
               )}
               {overlays.map((l) => {
                 const on = l.id === selOverlayId;
@@ -480,7 +480,7 @@ export function Timeline({
               return (
                 <Lane key={track.id} label={track.label} short={track.short} small>
                   {list.length === 0 && (
-                    <span className="py-1.5 text-[11px] text-faint">
+                    <span className="py-1.5 text-[11px] whitespace-nowrap text-faint">
                       {track.id === "voce" ? "Nessuna voce · usa «Audio»" : "Nessun effetto sonoro"}
                     </span>
                   )}
@@ -514,7 +514,9 @@ export function Timeline({
             })}
 
             <Lane label="Testi" short="Tx" small>
-              {texts.length === 0 && <span className="py-1.5 text-[11px] text-faint">Nessun testo · usa «Testo»</span>}
+              {texts.length === 0 && (
+                <span className="py-1.5 text-[11px] whitespace-nowrap text-faint">Nessun testo · usa «Testo»</span>
+              )}
               {texts.map((l) => {
                 const on = l.id === selTextId;
                 return (
@@ -541,7 +543,7 @@ export function Timeline({
 
             <Lane label="Forme" short="Fo" small>
               {shapes.length === 0 && (
-                <span className="py-1.5 text-[11px] text-faint">Nessuna forma · usa «Forme»</span>
+                <span className="py-1.5 text-[11px] whitespace-nowrap text-faint">Nessuna forma · usa «Forme»</span>
               )}
               {shapes.map((l) => {
                 const on = l.id === selShapeId;
@@ -586,7 +588,7 @@ export function Timeline({
                   </a>
                 </>
               ) : (
-                <span className="py-1.5 text-[11px] text-faint">Titoli disattivati</span>
+                <span className="py-1.5 text-[11px] whitespace-nowrap text-faint">Titoli disattivati</span>
               )}
             </Lane>
 
@@ -600,7 +602,7 @@ export function Timeline({
                   {music.name} · volume {Math.round(music.volume * 100)}%
                 </a>
               ) : (
-                <a href="#titoli-musica" className="py-1.5 text-[11px] text-faint">
+                <a href="#titoli-musica" className="py-1.5 text-[11px] whitespace-nowrap text-faint">
                   Nessuna musica · aggiungila qui sotto
                 </a>
               )}
