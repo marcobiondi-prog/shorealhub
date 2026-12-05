@@ -54,8 +54,8 @@ export function StorageMeter({ variant = "page", className = "" }: { variant?: "
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`} title={note}>
-      <div className={`flex items-baseline justify-between gap-2 ${nav ? "text-[0.75rem]" : "text-[0.8125rem]"}`}>
-        <span className={`flex min-w-0 items-center gap-1.5 truncate ${nav ? "text-nav-text" : "text-muted"}`}>
+      <div className={`flex items-center justify-between gap-2 ${nav ? "text-[0.75rem]" : "text-[0.8125rem]"}`}>
+        <span className={`flex min-w-0 items-center gap-2 truncate ${nav ? "text-nav-text" : "text-muted"}`}>
           {onDrive && <DriveMark />}
           {title}
         </span>
@@ -102,8 +102,9 @@ function DriveMark({ off = false }: { off?: boolean }) {
   return (
     <svg
       viewBox="0 0 87.3 78"
-      width="13"
-      height="12"
+      width="20"
+      height="18"
+      style={{ width: "1.25rem", height: "1.125rem" }}
       aria-hidden="true"
       className={`shrink-0 ${off ? "opacity-60 grayscale" : ""}`}
     >
