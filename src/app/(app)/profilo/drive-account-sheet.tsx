@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { openConnectWindow } from "@/lib/google/drive";
 import { Avatar, type Me } from "@/lib/me";
-
-const connectUrl = (params: Record<string, string>) =>
-  `/api/google/connect?${new URLSearchParams({ next: "/profilo", ...params }).toString()}`;
 
 /**
  * Cassetto per scegliere l'account Google da collegare: dal basso sul telefono, al centro sul computer
  * (con lo sfondo sfocato).
  * Propone l'account con cui si è entrati in Reelhub; «Usa un altro account» apre la lista di Google.
  */
-export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void }) {
+export function DriveAccountSheet({
+  me,
+  onClose,
+  onOpened,
+}: {
+  me: Me;
+  onClose: () => void;
+  /** La pagina di Google si è aperta in una finestra separata. */
+  onOpened: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [going, setGoing] = useState<string | null>(null);
 
@@ -25,9 +32,9 @@ export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void
     };
   }, [onClose]);
 
-  const go = (key: string, href: string) => {
+  const go = (key: string, params: Record<string, string>) => {
     setGoing(key);
-    window.location.assign(href);
+    if (openConnectWindow(params)) onOpened();
   };
 
   const row =
@@ -58,12 +65,7 @@ export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void
           </div>
         </div>
 
-        <button
-          type="button"
-          className={row}
-          disabled={!!going}
-          onClick={() => go("me", connectUrl({ account: me.email }))}
-        >
+        <button type="button" className={row} disabled={!!going} onClick={() => go("me", { account: me.email })}>
           <Avatar name={me.name} color={me.color} src={me.avatar} size={40} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-semibold">{me.name}</span>
@@ -72,12 +74,7 @@ export function DriveAccountSheet({ me, onClose }: { me: Me; onClose: () => void
           <span className="shrink-0 text-xs text-faint">{going === "me" ? "Apertura…" : "Account di Reelhub"}</span>
         </button>
 
-        <button
-          type="button"
-          className={row}
-          disabled={!!going}
-          onClick={() => go("other", connectUrl({ altro: "1" }))}
-        >
+        <button type="button" className={row} disabled={!!going} onClick={() => go("other", { altro: "1" })}>
           <span className="grid size-10 shrink-0 place-items-center rounded-full border border-line-strong text-muted">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
               <circle cx="10" cy="8" r="3.5" />
