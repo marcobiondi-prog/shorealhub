@@ -306,3 +306,21 @@ export async function driveBlob(path: string): Promise<Blob> {
   const url = await driveObjectUrl(path);
   return (await fetch(url)).blob();
 }
+
+/**
+ * Rende leggibile a chiunque abbia il link un file caricato dall'app (permesso consentito da drive.file)
+ * e restituisce il link per aprirlo.
+ */
+export async function shareDriveFile(path: string): Promise<string> {
+  const id = driveId(path);
+  const p = await api(`/drive/v3/files/${id}/permissions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role: "reader", type: "anyone" }),
+  });
+  if (!p.ok) throw await driveError(p, "Condivisione");
+  const r = await api(`/drive/v3/files/${id}?fields=webViewLink`);
+  if (!r.ok) throw await driveError(r, "Lettura del link");
+  const d = (await r.json()) as { webViewLink?: string };
+  return d.webViewLink ?? `https://drive.google.com/file/d/${id}/view`;
+}

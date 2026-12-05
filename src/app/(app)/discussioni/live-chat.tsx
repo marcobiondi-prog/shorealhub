@@ -3,15 +3,39 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconArrowLeft, IconClose, IconFilm, IconPlay, IconPlus, IconSearch, IconTrash } from "@/components/icons";
+import { IconArrowLeft, IconClose, IconFilm, IconPlay, IconSearch, IconTrash } from "@/components/icons";
 import { PlanNotice } from "@/components/plan-notice";
 import { Avatar, colorOf, initialsOf, useMe } from "@/lib/me";
 import { limitsOf } from "@/lib/plans";
 import { formatTime } from "@/lib/reel-store";
-import { dayLabel, db, formatClock, loadPeople, loadShowcase, personOf, showcaseUrl } from "@/lib/supabase/community";
+import {
+  REACTION_PREFIX,
+  encodeMessage,
+  isReaction,
+  parseMessage,
+  parseReaction,
+  previewText,
+  reactionBody,
+  toJpeg,
+  type Attachment,
+} from "@/lib/chat-extras";
+import { deleteFromDrive, isDrivePath, shareDriveFile, uploadToDrive } from "@/lib/google/drive";
+import {
+  SHOWCASE_BUCKET,
+  dayLabel,
+  db,
+  formatClock,
+  loadPeople,
+  loadShowcase,
+  personOf,
+  showcaseUrl,
+} from "@/lib/supabase/community";
 import type { ChannelRow, MessageRow, ShowcaseRankingRow } from "@/lib/supabase/types";
 import { useVoiceRooms } from "@/lib/voice";
 import { VOICE_BUCKET, VOICE_PLACEHOLDER, VoiceMessage, voiceExtension, type Recording } from "./voice-message";
+import { AttachmentView, PendingAttachment, type Pending } from "./attachments";
+import { ComposerExtras } from "./composer-extras";
+import { QuickReactions, ReactionsRow, type ReactionCount } from "./reactions";
 import { SwipeToDelete } from "./swipe-to-delete";
 import { VoiceComposer } from "./voice-composer";
 
@@ -48,7 +72,10 @@ export function LiveChat() {
   const [, setPeopleVersion] = useState(0);
   const [draft, setDraft] = useState("");
   const [attach, setAttach] = useState<ShowcaseRankingRow | null>(null);
-  const [menu, setMenu] = useState(false);
+  const [reactions, setReactions] = useState<MessageRow[]>([]);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [uploading, setUploading] = useState<number | null>(null);
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const list = useRef<HTMLDivElement>(null);
@@ -122,6 +149,7 @@ export function LiveChat() {
               .select("id", { count: "exact", head: true })
               .eq("channel_id", c.id)
               .neq("author_id", me.id)
+              .not("body", "like", `${REACTION_PREFIX}%`)
               .gt("created_at", lastRead[c.id] ?? "1970-01-01");
             return [c.id, n ?? 0] as const;
           }),
@@ -134,6 +162,7 @@ export function LiveChat() {
               .from("messages")
               .select("*")
               .eq("channel_id", c.id)
+              .not("body", "like", `${REACTION_PREFIX}%`)
               .order("created_at", { ascending: false })
               .limit(1);
             return last?.[0];
@@ -163,9 +192,17 @@ export function LiveChat() {
           .from("messages")
           .select("*")
           .eq("channel_id", channelId)
+          .not("body", "like", `${REACTION_PREFIX}%`)
           .order("created_at", { ascending: false })
           .limit(PAGE);
         if (e) throw e;
+        const { data: rx } = await db()
+          .from("messages")
+          .select("*")
+          .eq("channel_id", channelId)
+          .like("body", `${REACTION_PREFIX}%`)
+          .order("created_at", { ascending: false })
+          .limit(1000);
         const rows = (data ?? []).reverse();
         const ids = rows.map((m) => m.id);
         const { data: lk } = ids.length
@@ -177,6 +214,7 @@ export function LiveChat() {
         ]);
         if (cancelled) return;
         setMessages(rows);
+        setReactions(rx ?? []);
         setLikes(lk ?? []);
       } catch (e) {
         if (!cancelled) setError((e as Error).message);
@@ -207,6 +245,10 @@ export function LiveChat() {
       .channel("discussioni")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, async ({ new: row }) => {
         const m = row as MessageRow;
+        if (isReaction(m.body)) {
+          if (m.channel_id === channelId) setReactions((rs) => (rs.some((x) => x.id === m.id) ? rs : [...rs, m]));
+          return;
+        }
         void ensurePeople([m.author_id]).then(() => notePreview(m));
         if (m.channel_id !== activeId && m.author_id !== me.id)
           setUnread((u) => ({ ...u, [m.channel_id]: (u[m.channel_id] ?? 0) + 1 }));
@@ -215,7 +257,9 @@ export function LiveChat() {
         setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, ({ old }) => {
-        setMessages((list) => list.filter((x) => x.id !== (old as { id: string }).id));
+        const id = (old as { id: string }).id;
+        setMessages((list) => list.filter((x) => x.id !== id));
+        setReactions((rs) => rs.filter((x) => x.id !== id));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_likes" }, ({ new: row }) => {
         const l = row as { message_id: string; user_id: string };
@@ -264,14 +308,57 @@ export function LiveChat() {
     const q = search?.trim().toLowerCase();
     if (!q) return messages;
     return messages.filter(
-      (m) => m.body.toLowerCase().includes(q) || personOf(m.author_id).name.toLowerCase().includes(q),
+      (m) =>
+        previewText(m.body, false).toLowerCase().includes(q) || personOf(m.author_id).name.toLowerCase().includes(q),
     );
   }, [messages, search]);
 
+  // Carica il file scelto: foto e video nello spazio pubblico dell'app, documenti sul Google Drive dell'autore.
+  const uploadPending = async (p: Pending): Promise<Attachment> => {
+    if (!me) throw new Error("Accesso richiesto.");
+    if (p.kind === "doc") {
+      const path = await uploadToDrive(p.file, p.file.name, (sent, total) => setUploading(sent / total));
+      const url = await shareDriveFile(path);
+      return { kind: "doc", path, url, name: p.file.name, size: p.file.size, mime: p.file.type };
+    }
+    const supabase = db();
+    if (p.kind === "image") {
+      const { blob, w, h } = await toJpeg(p.file);
+      const path = `${me.id}/chat/${crypto.randomUUID()}.jpg`;
+      const up = await supabase.storage.from(SHOWCASE_BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+      if (up.error) throw up.error;
+      return { kind: "image", path, name: p.file.name, w, h };
+    }
+    const webm = p.file.type === "video/webm";
+    const path = `${me.id}/chat/${crypto.randomUUID()}.${webm ? "webm" : "mp4"}`;
+    const up = await supabase.storage
+      .from(SHOWCASE_BUCKET)
+      .upload(path, p.file, { contentType: webm ? "video/webm" : "video/mp4" });
+    if (up.error) throw up.error;
+    return { kind: "video", path, name: p.file.name, size: p.file.size };
+  };
+
   const send = async () => {
-    const body = draft.trim() || (attach ? `Ecco il mio reel: ${attach.title}` : "");
-    if (!body || !me) return;
+    if (!me || uploading !== null) return;
+    const text = draft.trim();
+    const file = pending;
+    const fallback = attach ? `Ecco il mio reel: ${attach.title}` : "";
+    if (!text && !file && !fallback) return;
+    let att: Attachment | null = null;
+    if (file) {
+      setUploading(0);
+      try {
+        att = await uploadPending(file);
+      } catch (e) {
+        setUploading(null);
+        setError(`Allegato non inviato: ${(e as Error).message}`);
+        return;
+      }
+      setUploading(null);
+    }
+    const body = encodeMessage(text || (att ? "" : fallback), att);
     setDraft("");
+    setPending(null);
     const showcase_id = attach?.id ?? null;
     setAttach(null);
     const { data, error: e } = await db()
@@ -281,13 +368,59 @@ export function LiveChat() {
       .single();
     if (e) {
       setError(e.message);
-      setDraft(body);
+      setDraft(text);
+      if (att) void removeAttachment(att);
       return;
     }
     await ensurePeople([me.id]);
     if (showcase_id) await ensureReels([showcase_id]);
     notePreview(data);
     setMessages((list) => (list.some((x) => x.id === data.id) ? list : [...list, data]));
+  };
+
+  const removeAttachment = async (att: Attachment) => {
+    try {
+      if (att.kind === "doc" && isDrivePath(att.path)) await deleteFromDrive(att.path);
+      else await db().storage.from(SHOWCASE_BUCKET).remove([att.path]);
+    } catch {
+      // Il messaggio è già eliminato: il file resta, ma non è più collegato a nulla.
+    }
+  };
+
+  // Reazioni: 👍 usa i "mi piace", le altre emoji sono messaggi nascosti collegati al messaggio.
+  const reactionsBy = useMemo(() => {
+    const out = new Map<string, Map<string, { users: string[]; mine?: MessageRow }>>();
+    for (const r of reactions) {
+      const x = parseReaction(r.body);
+      if (!x) continue;
+      const byEmoji = out.get(x.target) ?? new Map();
+      const e = byEmoji.get(x.emoji) ?? { users: [] };
+      if (!e.users.includes(r.author_id)) e.users.push(r.author_id);
+      if (r.author_id === me?.id) e.mine = r;
+      byEmoji.set(x.emoji, e);
+      out.set(x.target, byEmoji);
+    }
+    return out;
+  }, [reactions, me]);
+
+  const toggleReaction = async (messageId: string, emoji: string) => {
+    setPickerFor(null);
+    if (!me) return;
+    if (emoji === "👍") return toggleLike(messageId);
+    const mine = reactionsBy.get(messageId)?.get(emoji)?.mine;
+    if (mine) {
+      setReactions((rs) => rs.filter((x) => x.id !== mine.id));
+      const { error: e } = await db().from("messages").delete().eq("id", mine.id);
+      if (e) setError(e.message);
+      return;
+    }
+    const { data, error: e } = await db()
+      .from("messages")
+      .insert({ channel_id: channelId, body: reactionBody(messageId, emoji) })
+      .select()
+      .single();
+    if (e) return setError(e.message);
+    setReactions((rs) => (rs.some((x) => x.id === data.id) ? rs : [...rs, data]));
   };
 
   const toggleLike = async (messageId: string) => {
@@ -343,6 +476,17 @@ export function LiveChat() {
     const { error: e } = await db().from("messages").delete().eq("id", m.id);
     if (e) return setError(e.message);
     if (m.audio_path) await db().storage.from(VOICE_BUCKET).remove([m.audio_path]);
+    const { att } = parseMessage(m.body);
+    if (att) await removeAttachment(att);
+    const mineReactions = reactions.filter((r) => r.author_id === me?.id && parseReaction(r.body)?.target === m.id);
+    if (mineReactions.length)
+      await db()
+        .from("messages")
+        .delete()
+        .in(
+          "id",
+          mineReactions.map((r) => r.id),
+        );
   };
 
   const shownChannels = channels.filter((c) => c.id.includes(channelQuery.trim().toLowerCase()));
@@ -446,7 +590,7 @@ export function LiveChat() {
             const n = c.id === activeId ? 0 : (unread[c.id] ?? 0);
             const last = previews[c.id];
             const author = last ? personOf(last.author_id) : null;
-            const text = last ? (last.audio_path ? "🎤 Messaggio vocale" : last.body) : c.topic;
+            const text = last ? previewText(last.body, !!last.audio_path) : c.topic;
             return (
               <button
                 key={c.id}
@@ -571,19 +715,13 @@ export function LiveChat() {
               const mine = m.author_id === me?.id;
               const reel = m.showcase_id ? reels[m.showcase_id] : undefined;
               const newDay = i === 0 || dayLabel(shownMessages[i - 1].created_at) !== dayLabel(m.created_at);
-              const like = (
-                <button
-                  type="button"
-                  aria-pressed={isLiked}
-                  onClick={() => void toggleLike(m.id)}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[15px] ${
-                    isLiked ? "border-accent bg-accent/20" : "border-line-strong bg-white/[0.03]"
-                  }`}
-                >
-                  👍 {who.length > 0 && <span className="text-muted">{who.length}</span>}
-                  <span className="sr-only">mi piace</span>
-                </button>
-              );
+              const parsed = parseMessage(m.body);
+              const counts: ReactionCount[] = [
+                ...(who.length ? [{ emoji: "👍", count: who.length, mine: isLiked }] : []),
+                ...[...(reactionsBy.get(m.id) ?? new Map<string, { users: string[]; mine?: MessageRow }>())].map(
+                  ([emoji, r]) => ({ emoji, count: r.users.length, mine: !!r.mine }),
+                ),
+              ];
               return (
                 <Fragment key={m.id}>
                   {newDay && (
@@ -624,14 +762,23 @@ export function LiveChat() {
                           )}
                         </div>
                       ) : (
-                        <p className="max-w-[640px] text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
-                          {m.body}
-                        </p>
+                        <>
+                          {parsed.text && (
+                            <p className="max-w-[640px] text-[15px] leading-relaxed break-words whitespace-pre-wrap text-[#e3e6ec] select-text">
+                              {parsed.text}
+                            </p>
+                          )}
+                          {parsed.att && <AttachmentView att={parsed.att} />}
+                        </>
                       )}
                       {reel && <ReelCard reel={reel} />}
-                      {/* Su PC: "mi piace" visibile solo se ce ne sono; sul telefono anche Rispondi ed Elimina. */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 empty:hidden">
-                        {who.length > 0 ? like : <span className="hidden [@media(hover:none)]:contents">{like}</span>}
+                      {/* Sul telefono, sotto il messaggio anche Rispondi ed Elimina. */}
+                      <ReactionsRow
+                        reactions={counts}
+                        pickerOpen={pickerFor === m.id}
+                        onToggle={(e) => void toggleReaction(m.id, e)}
+                        onPicker={() => setPickerFor((x) => (x === m.id ? null : m.id))}
+                      >
                         <span className="hidden gap-1.5 [@media(hover:none)]:flex">
                           <button
                             type="button"
@@ -651,19 +798,11 @@ export function LiveChat() {
                             </button>
                           )}
                         </span>
-                      </div>
+                      </ReactionsRow>
                     </div>
                     {/* Azioni rapide al passaggio del mouse */}
                     <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line-strong bg-raised p-0.5 shadow-lg group-focus-within:flex group-hover:flex [@media(hover:none)]:!hidden">
-                      <button
-                        type="button"
-                        aria-label={isLiked ? "Togli mi piace" : "Mi piace"}
-                        aria-pressed={isLiked}
-                        onClick={() => void toggleLike(m.id)}
-                        className={`flex size-8 items-center justify-center rounded-md hover:bg-white/10 ${isLiked ? "bg-accent/25" : ""}`}
-                      >
-                        👍
-                      </button>
+                      <QuickReactions onPick={(e) => void toggleReaction(m.id, e)} />
                       <button
                         type="button"
                         onClick={() => setDraft(`@${p.name} `)}
@@ -719,49 +858,40 @@ export function LiveChat() {
                 </button>
               </div>
             )}
-            {menu && (
-              <div className="absolute bottom-[76px] left-6 z-10 flex w-80 max-w-[calc(100%-1.5rem)] flex-col rounded-xl border border-line-strong bg-raised p-1.5 shadow-2xl max-md:left-3">
-                <span className="px-2.5 py-1.5 text-xs text-faint">Allega un tuo reel pubblicato</span>
-                {myReels.length === 0 ? (
-                  <span className="px-2.5 py-2 text-sm text-muted">
-                    Nessun reel pubblicato.{" "}
-                    <Link href="/esporta" className="text-accent-soft underline">
-                      Pubblicalo da Esporta
-                    </Link>
-                  </span>
-                ) : (
-                  myReels.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => {
-                        setAttach(r);
-                        setMenu(false);
-                      }}
-                      className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-white/10"
-                    >
-                      <span className="truncate">{r.title}</span>
-                      <span className="text-xs text-faint">{formatTime(Math.round(r.duration_seconds))}</span>
-                    </button>
-                  ))
-                )}
-              </div>
+            {pending && (
+              <PendingAttachment
+                pending={pending}
+                progress={uploading}
+                onRemove={() => {
+                  if (pending.url) URL.revokeObjectURL(pending.url);
+                  setPending(null);
+                }}
+              />
             )}
-            <VoiceComposer onRecorded={sendVoice} sending={sendingVoice} ready={!!draft.trim() || !!attach}>
-              <button
-                type="button"
-                aria-label="Allega un reel"
-                aria-expanded={menu}
-                onClick={() => setMenu((x) => !x)}
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-white/10 hover:text-ink"
-              >
-                <IconPlus size={20} />
-              </button>
+            <VoiceComposer
+              onRecorded={sendVoice}
+              sending={sendingVoice}
+              ready={!!draft.trim() || !!attach || !!pending}
+            >
+              <ComposerExtras
+                myReels={myReels}
+                onReel={(r) => {
+                  setPending(null);
+                  setAttach(r);
+                }}
+                onFile={(f) => {
+                  setAttach(null);
+                  setError(null);
+                  setPending(f);
+                }}
+                onEmoji={(e) => setDraft((d) => d + e)}
+                onError={setError}
+              />
               <label className="flex min-w-0 flex-1">
                 <span className="sr-only">Messaggio</span>
                 <input
                   value={draft}
-                  maxLength={4000}
+                  maxLength={3500}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={`Scrivi in #${channelId}`}
                   className="min-h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
