@@ -128,6 +128,7 @@ export function Esporta() {
             volume: c.seg.volume,
             filter: segmentFilter(c.seg),
             anim: c.seg.anim,
+            fx: c.seg.fx,
           })),
         transitions: withVideo.map((c) => transitions[c.id] ?? "taglio"),
         titles,

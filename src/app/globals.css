@@ -152,3 +152,33 @@ html.force-portrait[data-rot="cw"] body {
 html.force-portrait #menu-mobile {
   height: 100%;
 }
+
+/* Effetti continui delle clip (src/components/fx-overlay.tsx). */
+@keyframes reel-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6%, 4%);
+  }
+  40% {
+    transform: translate(5%, -7%);
+  }
+  60% {
+    transform: translate(-3%, 8%);
+  }
+  80% {
+    transform: translate(7%, 2%);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes reel-leak {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}

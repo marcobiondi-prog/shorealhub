@@ -105,7 +105,7 @@ type ReelContext = ReelState & {
   /** Modifica velocità, volume, colore, filtro o animazioni. `key` raggruppa le modifiche continue (cursori) in un solo passo di annulla. */
   updateSegment: (
     id: string,
-    patch: Partial<Pick<Segment, "speed" | "volume" | "color" | "look" | "anim">>,
+    patch: Partial<Pick<Segment, "speed" | "volume" | "color" | "look" | "anim" | "fx">>,
     key?: string,
   ) => void;
   duplicateSegment: (id: string) => string | null;

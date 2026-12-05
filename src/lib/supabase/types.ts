@@ -11,12 +11,13 @@ export type TimelineEntry = {
   seg_id?: string;
   in: number;
   out: number;
-  transition: "taglio" | "dissolvenza" | "whip";
+  transition: string;
   speed?: number;
   volume?: number;
   color?: { brightness: number; contrast: number; saturation: number };
   look?: string;
   anim?: { in: string; out: string; combo: string; dur: number };
+  fx?: string;
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

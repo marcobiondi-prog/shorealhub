@@ -7,6 +7,7 @@ import {
   IconCopy,
   IconFilters,
   IconMagic,
+  IconSparkle,
   IconPalette,
   IconScissors,
   IconTransition,
@@ -23,12 +24,14 @@ import {
   ANIMS,
   animLabel,
   COMBOS,
+  FXS,
   LOOKS,
   lookCss,
   NO_ANIM,
   type Anim,
   type AnimKind,
   type ComboKind,
+  type FxId,
   type LookId,
 } from "@/lib/effects";
 
@@ -70,13 +73,15 @@ function Slider({
   );
 }
 
-export type EffectTab = "taglio" | "audio" | "colore" | "filtri" | "animazioni" | "transizione";
+export type EffectTab = "taglio" | "audio" | "colore" | "filtri" | "effetti" | "animazioni" | "transizione";
+export type PreviewKind = "in" | "out" | "combo" | "effetto" | "transizione";
 
 const TABS: { value: EffectTab; label: string; icon: typeof IconScissors }[] = [
   { value: "taglio", label: "Taglio", icon: IconScissors },
   { value: "audio", label: "Audio", icon: IconVolume },
   { value: "colore", label: "Colore", icon: IconPalette },
   { value: "filtri", label: "Filtri", icon: IconFilters },
+  { value: "effetti", label: "Effetti", icon: IconSparkle },
   { value: "animazioni", label: "Animazioni", icon: IconMagic },
   { value: "transizione", label: "Transizione", icon: IconTransition },
 ];
@@ -104,7 +109,7 @@ export function EffectControls({
   onDelete: () => void;
   onClose: () => void;
   /** Riproduce il pezzo di clip dove si vede l'animazione appena scelta. */
-  onPreview: (edge: "in" | "out" | "combo", anim: Anim) => void;
+  onPreview: (kind: PreviewKind, dur?: number) => void;
 }) {
   const { trimSegment, updateSegment, transitions, setTransition } = useReel();
   /** Telefono: pannello della scheda aperto o solo barra. */
@@ -120,12 +125,15 @@ export function EffectControls({
     const next = { ...anim, ...patch };
     const none = next.in === "nessuna" && next.out === "nessuna" && next.combo === "nessuna";
     updateSegment(seg.id, { anim: none ? undefined : next });
-    if (edge && !none) onPreview(edge, next);
+    if (edge && !none) onPreview(edge, next.dur);
   };
   const chip = (on: boolean) =>
     `min-h-8 rounded-lg border px-2.5 text-[12px] font-medium whitespace-nowrap max-md:min-h-9 max-md:px-3 max-md:text-[13px] ${
       on ? "border-accent bg-accent/25 text-white" : "border-line-strong text-muted hover:text-ink"
     }`;
+
+  const chipRow =
+    "flex flex-wrap gap-1.5 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]";
 
   const content = {
     taglio: (
@@ -310,17 +318,54 @@ export function EffectControls({
         </div>
       </>
     ),
+    effetti: (
+      <>
+        <span className="text-xs text-muted">Effetto per tutta la clip</span>
+        <div className={chipRow}>
+          {FXS.map((f) => {
+            const on = (seg.fx ?? "nessuno") === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  updateSegment(seg.id, { fx: f.id === "nessuno" ? undefined : (f.id as FxId) });
+                  if (f.id !== "nessuno") onPreview("effetto");
+                }}
+                className={chip(on)}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </>
+    ),
     transizione: isLast ? (
       <p className="text-[13px] text-faint">È l&apos;ultima clip: il reel finisce qui.</p>
     ) : (
       <>
         <span className="text-xs text-muted">Transizione verso la clip successiva</span>
-        <Segmented<Transition>
-          label="Transizione in uscita"
-          value={transitions[seg.id] ?? "taglio"}
-          onChange={(t) => setTransition(seg.id, t)}
-          options={TRANSITIONS}
-        />
+        <div className={chipRow}>
+          {TRANSITIONS.map((tr) => {
+            const on = (transitions[seg.id] ?? "taglio") === tr.value;
+            return (
+              <button
+                key={tr.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setTransition(seg.id, tr.value as Transition);
+                  onPreview("transizione");
+                }}
+                className={chip(on)}
+              >
+                {tr.label}
+              </button>
+            );
+          })}
+        </div>
       </>
     ),
   }[tab];

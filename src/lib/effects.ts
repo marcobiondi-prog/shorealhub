@@ -105,9 +105,11 @@ export type Frame = {
   rotate: number;
   blur: number;
   flash: number;
+  /** Rotazione della tinta, in gradi. */
+  hue: number;
 };
 
-export const IDENTITY: Frame = { opacity: 1, scale: 1, x: 0, y: 0, rotate: 0, blur: 0, flash: 0 };
+export const IDENTITY: Frame = { opacity: 1, scale: 1, x: 0, y: 0, rotate: 0, blur: 0, flash: 0, hue: 0 };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
@@ -146,7 +148,7 @@ function edgeFrame(kind: AnimKind, k: number, p: number, sign: 1 | -1): Partial<
   }
 }
 
-function merge(a: Frame, b: Partial<Frame>): Frame {
+export function merge(a: Frame, b: Partial<Frame>): Frame {
   return {
     opacity: a.opacity * (b.opacity ?? 1),
     scale: a.scale * (b.scale ?? 1),
@@ -155,6 +157,7 @@ function merge(a: Frame, b: Partial<Frame>): Frame {
     rotate: a.rotate + (b.rotate ?? 0),
     blur: Math.max(a.blur, b.blur ?? 0),
     flash: Math.max(a.flash, b.flash ?? 0),
+    hue: a.hue + (b.hue ?? 0),
   };
 }
 
@@ -185,6 +188,10 @@ export const frameTransform = (f: Frame) =>
     ? `translate(${f.x * 100}%, ${f.y * 100}%) scale(${f.scale}) rotate(${f.rotate}deg)`
     : "";
 
+/** Filtro CSS del livello: sfocatura (in px, data la larghezza) e tinta. */
+export const frameFilter = (f: Frame, width: number) =>
+  [f.blur ? `blur(${f.blur * width}px)` : "", f.hue ? `hue-rotate(${f.hue}deg)` : ""].filter(Boolean).join(" ");
+
 /** Legge un'animazione salvata, scartando valori sconosciuti. */
 export function parseAnim(x: unknown): Anim | undefined {
   if (!x || typeof x !== "object") return undefined;
@@ -202,3 +209,71 @@ export function parseAnim(x: unknown): Anim | undefined {
 
 export const parseLook = (x: unknown): LookId | undefined =>
   LOOKS.some((l) => l.id === x) && x !== "nessuno" ? (x as LookId) : undefined;
+
+// ---------------------------------------------------------------------------
+// Effetti continui: restano per tutta la clip.
+// ---------------------------------------------------------------------------
+
+export type FxId = "nessuno" | "grana" | "vhs" | "vignettatura" | "glitch" | "tremolio" | "luce";
+
+export const FXS: { id: FxId; label: string }[] = [
+  { id: "nessuno", label: "Nessuno" },
+  { id: "grana", label: "Grana pellicola" },
+  { id: "vhs", label: "VHS" },
+  { id: "vignettatura", label: "Vignettatura" },
+  { id: "glitch", label: "Glitch" },
+  { id: "tremolio", label: "Tremolio" },
+  { id: "luce", label: "Luce calda" },
+];
+
+/** Veli disegnati sopra l'immagine. */
+export type Overlay = "vignetta" | "righe" | "grana" | "luce";
+
+export const fxOverlays = (fx: FxId | undefined): Overlay[] =>
+  fx === "grana"
+    ? ["grana", "vignetta"]
+    : fx === "vhs"
+      ? ["righe", "grana", "vignetta"]
+      : fx === "vignettatura"
+        ? ["vignetta"]
+        : fx === "luce"
+          ? ["luce"]
+          : [];
+
+/** Filtro CSS fisso dell'effetto. */
+export const fxFilter = (fx: FxId | undefined) =>
+  fx === "vhs" ? "saturate(1.35) contrast(1.1) sepia(0.12)" : fx === "grana" ? "contrast(1.05)" : "";
+
+/** Numero pseudo-casuale stabile (0-1): lo stesso in anteprima ed esportazione. */
+export const rand = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Movimento dell'effetto al secondo `t` della clip. */
+export function fxFrame(fx: FxId | undefined, t: number): Partial<Frame> {
+  if (fx === "tremolio")
+    return {
+      x: 0.006 * Math.sin(t * 37) + 0.004 * Math.sin(t * 71),
+      y: 0.006 * Math.sin(t * 43) + 0.003 * Math.sin(t * 89),
+      scale: 1.04,
+    };
+  if (fx === "vhs") return { x: 0.002 * Math.sin(t * 50) };
+  if (fx === "glitch") {
+    // Un colpo ogni 0,7 s circa, lungo 3 fotogrammi.
+    const beat = Math.floor(t / 0.7);
+    const into = t - beat * 0.7;
+    if (into < 0.1 && rand(beat) > 0.25) {
+      const k = Math.floor(into * 30);
+      return { x: (rand(beat * 7 + k) - 0.5) * 0.06, scale: 1.03, hue: 60 + rand(beat + k) * 120 };
+    }
+  }
+  return {};
+}
+
+/** Aspetto completo della clip: animazioni ed effetto continuo. */
+export const clipFrame = (seg: { anim?: Anim; fx?: FxId }, t: number, total: number) =>
+  merge(animFrame(seg.anim, t, total), fxFrame(seg.fx, t));
+
+export const parseFx = (x: unknown): FxId | undefined =>
+  FXS.some((f) => f.id === x) && x !== "nessuno" ? (x as FxId) : undefined;
