@@ -1,6 +1,7 @@
 "use client";
 
 import { analyzeVideo, totalScore, varietyScore } from "@/lib/analysis";
+import type { Curve } from "@/lib/moments";
 import { compressVideo, MAX_UPLOAD_BYTES } from "@/lib/compress";
 import { uploadWithProgress } from "./upload";
 import { getBrowserSupabase } from "./client";
@@ -82,6 +83,7 @@ export async function uploadClip(
   }
 
   const breakdown = { ...analysis.breakdown, variety: varietyScore(analysis.palette, others) };
+  const curve = analysis.curve ? curveColumns(analysis.curve) : {};
   const { data, error } = await supabase
     .from("clips")
     .insert({
@@ -92,7 +94,7 @@ export async function uploadClip(
       duration_seconds: analysis.duration,
       status: "ready",
       score: totalScore(breakdown),
-      score_breakdown: breakdown,
+      score_breakdown: { ...breakdown, ...curve },
       tags: analysis.tags,
       palette: analysis.palette,
     })
@@ -103,6 +105,17 @@ export async function uploadClip(
     await supabase.storage.from(CLIPS_BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
     throw error;
   }
+  return data;
+}
+
+/** Campi della curva dei momenti dentro score_breakdown (niente colonne nuove nel database). */
+export const curveColumns = (c: Curve) => ({ curve_step: c.step, curve: c.v, curve_motion: c.m });
+
+/** Salva la curva dei momenti di una clip analizzata dopo il caricamento. */
+export async function saveClipCurve(row: ClipRow, curve: Curve): Promise<ClipRow> {
+  const score_breakdown = { ...(row.score_breakdown ?? {}), ...curveColumns(curve) };
+  const { data, error } = await db().from("clips").update({ score_breakdown }).eq("id", row.id).select().single();
+  if (error) throw error;
   return data;
 }
 

@@ -5,7 +5,9 @@ import { useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { IconCheck, IconSparkle } from "@/components/icons";
 import { thumb, weights } from "@/lib/data";
-import { buildReel, PRESETS, presetById, presetScore } from "@/lib/presets";
+import { PRESETS, presetById, presetScore } from "@/lib/presets";
+import { autoReel, PACES, type Pace } from "@/lib/autoreel";
+import { newSeed, usePace } from "@/lib/pace";
 import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
 import { formatTime, useReel, type ReelLength } from "@/lib/reel-store";
@@ -25,6 +27,8 @@ export function Generatore() {
     setLength,
     selected,
     generate,
+    generating,
+    music,
     mode,
     loading,
     error,
@@ -35,7 +39,7 @@ export function Generatore() {
   } = useReel();
   const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
-  const [generating, setGenerating] = useState(false);
+  const [pace, setPace] = usePace();
   /** Carosello del telefono: clip in vista. */
   const strip = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -56,10 +60,21 @@ export function Generatore() {
     return filter === "tutte" || (filter === "selezionate" ? isSel : !isSel);
   });
   const startGenerate = async () => {
-    setGenerating(true);
-    await generate();
+    await generate({ seed: newSeed(), pace });
     router.push("/player");
   };
+  const busy = !!generating;
+  const busyLabel = generating
+    ? `${generating.label}${generating.ratio < 1 ? ` · ${Math.round(generating.ratio * 100)}%` : "…"}`
+    : "";
+  const pacePicker = (
+    <Segmented<Pace>
+      label="Ritmo"
+      value={pace}
+      onChange={setPace}
+      options={PACES.map((p) => ({ value: p.value, label: p.label }))}
+    />
+  );
   const lengthPicker = (
     <Segmented<ReelLength>
       label="Durata"
@@ -68,7 +83,9 @@ export function Generatore() {
       options={[30, 60, 90].map((v) => ({ value: v as ReelLength, label: `${v}s` }))}
     />
   );
-  const estimate = Math.round(buildReel(selected, preset, length).segments.reduce((t, x) => t + segmentSeconds(x), 0));
+  const estimate = Math.round(
+    autoReel(selected, preset, length, { pace }).segments.reduce((t, x) => t + segmentSeconds(x), 0),
+  );
 
   return (
     <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
@@ -77,11 +94,11 @@ export function Generatore() {
         {/* Sul telefono "Genera reel" sta nella barra in fondo, sempre a portata di pollice. */}
         <Button
           variant="primary"
-          disabled={selected.length === 0 || generating}
+          disabled={selected.length === 0 || busy}
           onClick={startGenerate}
           className="max-md:hidden"
         >
-          <IconSparkle size={16} /> {generating ? "Generazione…" : "Genera reel"}
+          <IconSparkle size={16} /> {busy ? "Creazione…" : "Crea showreel"}
         </Button>
       </PageTitle>
 
@@ -102,6 +119,21 @@ export function Generatore() {
         </div>
       )}
       <UploadProgressBar />
+      {generating && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-1.5 rounded-xl border border-line bg-card px-4 py-3"
+        >
+          <span className="text-sm font-medium">{busyLabel}</span>
+          <div className="h-1.5 rounded-full bg-white/10">
+            <div
+              className="h-1.5 rounded-full bg-accent transition-[width]"
+              style={{ width: `${generating.ratio * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Preset per categoria: durata, criteri di scelta, ritmo e transizione. */}
       <section aria-labelledby="preset-title" className="flex flex-col gap-2.5">
@@ -268,7 +300,7 @@ export function Generatore() {
         </section>
 
         <Card className="flex min-w-0 max-w-[360px] flex-[1_1_300px] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
-          <h2 className="text-[17px] font-semibold">Come sceglie l&apos;AI</h2>
+          <h2 className="text-[17px] font-semibold">Come sceglie le clip</h2>
           <span className="-mt-3 text-xs text-faint">Preset: {preset.label}</span>
           {weights.map((w) => {
             const value = preset.weights[w.id];
@@ -289,18 +321,28 @@ export function Generatore() {
             <span className="text-[13px] text-ink-soft">Durata del reel</span>
             {lengthPicker}
           </div>
+          <div className="flex flex-col gap-2.5">
+            <span className="text-[13px] text-ink-soft">Ritmo del montaggio</span>
+            {pacePicker}
+            <span className="text-xs text-faint">
+              {music
+                ? `I tagli cadono sui battiti di «${music.name}».`
+                : "Senza musica il ritmo segue la categoria. Carica un brano nell'Editor per tagliare a tempo."}
+            </span>
+          </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-ink-soft">Stile</span>
             <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[15px] font-medium">{preset.style}</span>
             <span className="text-xs text-faint">
-              Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} ·{" "}
-              {preset.maxClip ? `ogni clip fino a ${String(preset.maxClip).replace(".", ",")} s` : "clip intere"}
+              Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} · di ogni clip
+              il tratto migliore
               {preset.preferVertical ? " · priorità alle clip verticali" : ""}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-faint">
-            Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori. È un suggerimento:
-            clicca una clip per includerla o escluderla prima di generare.
+            Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori, senza servizi esterni.
+            Lo showreel si apre con l&apos;immagine più forte, mette le scene più dinamiche nei punti intensi e chiude
+            con i contatti. Clicca una clip per includerla o escluderla.
           </p>
         </Card>
       </div>
@@ -315,8 +357,8 @@ export function Generatore() {
           <br />
           durata stimata <strong className="text-white">{formatTime(estimate)}</strong>
         </p>
-        <Button variant="primary" disabled={selected.length === 0 || generating} onClick={startGenerate}>
-          <IconSparkle size={16} /> {generating ? "Generazione…" : "Genera reel"}
+        <Button variant="primary" disabled={selected.length === 0 || busy} onClick={startGenerate}>
+          <IconSparkle size={16} /> {busy ? "Creazione…" : "Crea showreel"}
         </Button>
       </div>
     </main>
