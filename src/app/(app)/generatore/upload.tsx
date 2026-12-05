@@ -4,8 +4,9 @@ import { useRef } from "react";
 import { Button } from "@/components/ui";
 import { IconUpload } from "@/components/icons";
 import { uploadPercent, useReel } from "@/lib/reel-store";
+import { PHOTO_TYPES } from "@/lib/photo-video";
 
-const ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
+const ACCEPT = `video/mp4,video/quicktime,video/webm,video/x-matroska,${PHOTO_TYPES.join(",")}`;
 
 /** Pulsante "Carica clip": in modalità demo è disattivato. */
 export function UploadButton({ variant = "secondary" }: { variant?: "primary" | "secondary" }) {
@@ -36,7 +37,7 @@ export function UploadButton({ variant = "secondary" }: { variant?: "primary" | 
         <IconUpload size={16} />
         {uploading > 0
           ? `Caricamento${uploadProgress ? ` ${Math.round(uploadPercent(uploadProgress) * 100)}%` : ""}…`
-          : "Carica clip"}
+          : "Carica clip o foto"}
       </Button>
     </>
   );
@@ -51,11 +52,13 @@ export function UploadProgressBar() {
   const pct = Math.round(uploadPercent(u) * 100);
   const step = u.step;
   const detail =
-    step.stage === "compress"
-      ? `Compressione nel browser (il video supera i 50 MB): ${Math.round(step.progress * 100)}%`
-      : step.stage === "analyze"
-        ? "Analisi dei fotogrammi…"
-        : `Invio: ${mb(step.sent)} di ${mb(step.total)} MB`;
+    step.stage === "photo"
+      ? `Foto in video con movimento lento: ${Math.round(step.progress * 100)}%`
+      : step.stage === "compress"
+        ? `Compressione nel browser (il video supera i 50 MB): ${Math.round(step.progress * 100)}%`
+        : step.stage === "analyze"
+          ? "Analisi dei fotogrammi…"
+          : `Invio: ${mb(step.sent)} di ${mb(step.total)} MB`;
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-accent/30 bg-accent/[0.07] px-4 py-3.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">

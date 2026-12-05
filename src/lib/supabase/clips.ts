@@ -3,6 +3,7 @@
 import { analyzeVideo, totalScore, varietyScore } from "@/lib/analysis";
 import type { Curve } from "@/lib/moments";
 import { compressVideo, MAX_UPLOAD_BYTES } from "@/lib/compress";
+import { isPhoto, photoToVideo } from "@/lib/photo-video";
 import { uploadWithProgress } from "./upload";
 import { getBrowserSupabase } from "./client";
 import { CLIPS_BUCKET } from "./env";
@@ -47,6 +48,7 @@ export async function listClips(projectId: string): Promise<ClipRow[]> {
 /** Fase del caricamento di una clip, con avanzamento da 0 a 1 e, per l'invio, i byte. */
 export type UploadStep =
   | { stage: "compress"; progress: number }
+  | { stage: "photo"; progress: number }
   | { stage: "analyze"; progress: number }
   | { stage: "upload"; progress: number; sent: number; total: number };
 
@@ -58,8 +60,11 @@ export async function uploadClip(
 ): Promise<ClipRow> {
   const supabase = db();
   // Lo spazio gratuito accetta file fino a 50 MB: i video più grandi si comprimono prima nel browser.
-  const file =
-    original.size > MAX_UPLOAD_BYTES
+  // Le foto diventano una breve clip con movimento lento; i video più grandi del limite si comprimono.
+  const photo = isPhoto(original);
+  const file = photo
+    ? await photoToVideo(original, (progress) => onStep?.({ stage: "photo", progress }))
+    : original.size > MAX_UPLOAD_BYTES
       ? await compressVideo(original, (progress) => onStep?.({ stage: "compress", progress }))
       : original;
   onStep?.({ stage: "analyze", progress: 0 });
@@ -95,7 +100,7 @@ export async function uploadClip(
       status: "ready",
       score: totalScore(breakdown),
       score_breakdown: { ...breakdown, ...curve },
-      tags: analysis.tags,
+      tags: photo ? ["Foto", ...analysis.tags.filter((t) => !/^(movimento|statico)$/.test(t))] : analysis.tags,
       palette: analysis.palette,
     })
     .select()

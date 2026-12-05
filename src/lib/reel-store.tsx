@@ -58,6 +58,7 @@ import { MAX_UPLOAD_BYTES } from "./compress";
 import { presetById, type PresetId } from "./presets";
 import { autoReel, type Pace } from "./autoreel";
 import { musicBeats } from "./beats";
+import { isPhoto } from "./photo-video";
 import { curveFromUrl, demoCurve, parseCurve } from "./moments";
 
 export type ReelLength = 30 | 60 | 90;
@@ -70,7 +71,7 @@ export function uploadPercent(u: UploadProgress) {
   const { stage, progress } = u.step;
   const [compress, analyze] = u.compressed ? [0.6, 0.1] : [0, 0.1];
   const file =
-    stage === "compress"
+    stage === "compress" || stage === "photo"
       ? progress * compress
       : stage === "analyze"
         ? compress + progress * analyze
@@ -1022,10 +1023,13 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         for (const [index, file] of files.entries()) {
           let compressed = false;
           const progress = (step: UploadStep) => {
-            if (step.stage === "compress") compressed = true;
+            if (step.stage === "compress" || step.stage === "photo") compressed = true;
             setUploadProgress({ index, count: files.length, name: file.name, compressed, step });
           };
-          progress({ stage: file.size > MAX_UPLOAD_BYTES ? "compress" : "analyze", progress: 0 });
+          progress({
+            stage: isPhoto(file) ? "photo" : file.size > MAX_UPLOAD_BYTES ? "compress" : "analyze",
+            progress: 0,
+          });
           try {
             const row = await uploadClip(project, file, palettes, progress);
             palettes = [...palettes, row.palette];
