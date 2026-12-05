@@ -15,9 +15,16 @@ import { fitBox, TextLayersView } from "@/components/text-layers-view";
 import { OverlayLayersView } from "@/components/overlay-layers-view";
 import { AudioLayersPlayer } from "@/components/audio-layers-player";
 import { duckAt } from "@/lib/audio-layers";
+import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
+import { freeRotation } from "@/lib/pwa";
 
 export function Player() {
-  const { reel, version, projectName, mode, transitions, titles, music, texts, overlays, audios, allClips } = useReel();
+  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts, overlays, audios, allClips } =
+    useReel();
+  const [format, setFormat] = useReelFormat(projectId);
+  const ratio = formatInfo(format).ratio;
+  /** Schermo intero nel formato del reel: l'unica fase in cui il telefono può ruotare. */
+  const [full, setFull] = useState(false);
   const musicRef = useRef<HTMLAudioElement>(null);
   const [cur, setCur] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -263,10 +270,55 @@ export function Player() {
     onEndedRef.current = onEnded;
   });
 
-  const fullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void stageRef.current?.requestFullscreen?.();
+  const turn = (r: number) => freeRotation(r > 1 ? "landscape" : "portrait");
+  const leaveFull = () => {
+    setFull(false);
+    freeRotation(null);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   };
+  const fullscreen = () => {
+    if (full) return leaveFull();
+    setFull(true);
+    // Il verso si blocca solo dopo l'ingresso in schermo intero (Android); dove non c'è (iPhone) basta la rotazione libera.
+    const el = stageRef.current;
+    if (el?.requestFullscreen)
+      el.requestFullscreen().then(
+        () => turn(ratio),
+        () => turn(ratio),
+      );
+    else turn(ratio);
+  };
+  const nextFormat = () => {
+    const f = FORMATS[(FORMATS.findIndex((x) => x.id === format) + 1) % FORMATS.length];
+    setFormat(f.id);
+    if (full) turn(f.ratio);
+  };
+
+  // Uscita con il tasto Indietro, Esc o il gesto di sistema: si torna al verticale.
+  useEffect(() => {
+    if (!full) return;
+    const onChange = () => {
+      if (document.fullscreenElement) return;
+      setFull(false);
+      freeRotation(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setFull(false);
+      freeRotation(null);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full]);
+  useEffect(() => () => freeRotation(null), []);
+
+  /** In schermo intero si vede il fotogramma del formato scelto, come nel file esportato. */
+  const frame = full && screen.w > 0 ? fitBox(screen.w, screen.h, ratio) : null;
+  const layerBox = frame ?? fitBox(screen.w, screen.h);
 
   // Senza video (modalità demo) la riproduzione è simulata: un secondo alla volta.
   useEffect(() => {
@@ -307,121 +359,126 @@ export function Player() {
       {/* Sul telefono i comandi stanno sotto il video, così non coprono l'immagine e i titoli. */}
       <div
         ref={stageRef}
-        className="relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[420px] max-md:flex-none"
+        data-full={full || undefined}
+        className={
+          full
+            ? "fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black"
+            : "relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-black md:min-h-[420px] max-md:flex-none"
+        }
       >
         <div
           ref={screenRef}
-          className="relative flex-1 max-md:aspect-[4/5] max-md:flex-none"
-          style={src ? undefined : { background: thumb(clip) }}
+          className={full ? "relative flex-1" : "relative flex-1 max-md:aspect-[4/5] max-md:flex-none"}
         >
-          {/* Clip corrente e successiva: la successiva resta nascosta e si precarica, così il passaggio non ha pause. */}
-          {[clip, reel[index + 1]].map((c, k) => {
-            const url = c?.storagePath ? videoUrls[c.storagePath] : undefined;
-            if (!live || !c || !url) return null;
-            const current = k === 0;
-            return (
-              // Il contenitore porta le animazioni della clip; il video le transizioni.
-              <div
-                key={c.id}
-                ref={(el) => {
-                  if (el) wraps.current.set(c.id, el);
-                  else wraps.current.delete(c.id);
-                }}
-                className="absolute inset-0"
-              >
-                <video
-                  ref={current ? videoRef : nextRef}
-                  src={url}
-                  poster={c.thumbUrl}
-                  muted={muted}
-                  playsInline
-                  preload="auto"
-                  aria-hidden={!current}
-                  className={`absolute inset-0 size-full object-contain ${current ? "" : "invisible"}`}
-                  onClick={current ? () => setPlaying((p) => !p) : undefined}
-                  onLoadedData={(e) => {
-                    if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
+          <div
+            aria-label={full ? `Fotogramma ${format}` : undefined}
+            className={`absolute overflow-hidden ${frame ? "" : "inset-0"}`}
+            style={{ ...(frame ?? {}), ...(src ? {} : { background: thumb(clip) }) }}
+          >
+            {/* Clip corrente e successiva: la successiva resta nascosta e si precarica, così il passaggio non ha pause. */}
+            {[clip, reel[index + 1]].map((c, k) => {
+              const url = c?.storagePath ? videoUrls[c.storagePath] : undefined;
+              if (!live || !c || !url) return null;
+              const current = k === 0;
+              return (
+                // Il contenitore porta le animazioni della clip; il video le transizioni.
+                <div
+                  key={c.id}
+                  ref={(el) => {
+                    if (el) wraps.current.set(c.id, el);
+                    else wraps.current.delete(c.id);
                   }}
-                  onLoadedMetadata={(e) => {
-                    // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
-                    if (!current) {
-                      e.currentTarget.currentTime = c.seg.in;
-                      e.currentTarget.playbackRate = c.seg.speed;
-                      e.currentTarget.style.filter = segmentFilter(c.seg);
+                  className="absolute inset-0"
+                >
+                  <video
+                    ref={current ? videoRef : nextRef}
+                    src={url}
+                    poster={c.thumbUrl}
+                    muted={muted}
+                    playsInline
+                    preload="auto"
+                    aria-hidden={!current}
+                    className={`absolute inset-0 size-full ${full ? "object-cover" : "object-contain"} ${current ? "" : "invisible"}`}
+                    onClick={current ? () => setPlaying((p) => !p) : undefined}
+                    onLoadedData={(e) => {
+                      if (current && playing) e.currentTarget.play().catch(() => setPlaying(false));
+                    }}
+                    onLoadedMetadata={(e) => {
+                      // Il segmento successivo si prepara dal suo attacco, con la sua velocità e il suo colore.
+                      if (!current) {
+                        e.currentTarget.currentTime = c.seg.in;
+                        e.currentTarget.playbackRate = c.seg.speed;
+                        e.currentTarget.style.filter = segmentFilter(c.seg);
+                      }
+                    }}
+                    onTimeUpdate={
+                      current
+                        ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
+                        : undefined
                     }
-                  }}
-                  onTimeUpdate={
-                    current
-                      ? (e) => setElapsed(Math.max(0, (e.currentTarget.currentTime - c.seg.in) / c.seg.speed))
-                      : undefined
-                  }
-                  onEnded={current ? onEnded : undefined}
-                  onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
+                    onEnded={current ? onEnded : undefined}
+                    onError={current ? () => setVideoError("Video non riproducibile in questo browser") : undefined}
+                  />
+                  {/* Veli degli effetti continui; la clip in arrivo li mostra quando diventa quella corrente. */}
+                  {current && <FxOverlay overlays={fxOverlays(c.seg.fx)} />}
+                </div>
+              );
+            })}
+            {live && clip.storagePath && !src && !videoError && (
+              <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">
+                Caricamento video…
+              </span>
+            )}
+            {videoError && (
+              <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
+            )}
+            <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
+            <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+            {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
+            <AudioLayersPlayer layers={audios} urls={videoUrls} t={textT} playing={playing} muted={muted} />
+            {overlays.length > 0 && screen.w > 0 && (
+              <div className="pointer-events-none absolute" style={layerBox}>
+                <OverlayLayersView
+                  layers={overlays}
+                  clips={allClips}
+                  urls={videoUrls}
+                  t={textT}
+                  playing={playing}
+                  width={layerBox.width}
+                  height={layerBox.height}
                 />
-                {/* Veli degli effetti continui; la clip in arrivo li mostra quando diventa quella corrente. */}
-                {current && <FxOverlay overlays={fxOverlays(c.seg.fx)} />}
               </div>
-            );
-          })}
-          {live && clip.storagePath && !src && !videoError && (
-            <span className="absolute top-1/2 left-1/2 mt-16 -translate-x-1/2 text-sm text-muted">
-              Caricamento video…
-            </span>
-          )}
-          {videoError && (
-            <span className="absolute inset-x-0 top-1/2 mt-16 text-center text-sm text-danger">{videoError}</span>
-          )}
-          <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
-          <div ref={blackRef} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
-          {music?.url && <audio ref={musicRef} src={music.url} preload="auto" />}
-          <AudioLayersPlayer layers={audios} urls={videoUrls} t={textT} playing={playing} muted={muted} />
-          {overlays.length > 0 && screen.w > 0 && (
-            <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
-              <OverlayLayersView
-                layers={overlays}
-                clips={allClips}
-                urls={videoUrls}
-                t={textT}
-                playing={playing}
-                width={fitBox(screen.w, screen.h).width}
-                height={fitBox(screen.w, screen.h).height}
-              />
-            </div>
-          )}
-          {texts.length > 0 && screen.w > 0 && (
-            <div className="pointer-events-none absolute" style={fitBox(screen.w, screen.h)}>
-              <TextLayersView
-                layers={texts}
-                t={textT}
-                width={fitBox(screen.w, screen.h).width}
-                height={fitBox(screen.w, screen.h).height}
-              />
-            </div>
-          )}
-          {titles.enabled && fades.open > 0 && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
-              style={{ opacity: fades.open }}
-            >
-              <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
-                {titles.title.toUpperCase()}
-              </span>
-              <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
-                {titles.subtitle.toUpperCase()}
-              </span>
-            </div>
-          )}
-          {titles.enabled && fades.close > 0 && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
-              style={{ opacity: fades.close }}
-            >
-              <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
-              <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
-            </div>
-          )}
+            )}
+            {texts.length > 0 && screen.w > 0 && (
+              <div className="pointer-events-none absolute" style={layerBox}>
+                <TextLayersView layers={texts} t={textT} width={layerBox.width} height={layerBox.height} />
+              </div>
+            )}
+            {titles.enabled && fades.open > 0 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/2 flex-col items-center justify-end gap-2 bg-gradient-to-t from-black/60 to-transparent pb-[12%] text-center"
+                style={{ opacity: fades.open }}
+              >
+                <span className="max-w-[90%] truncate text-[clamp(22px,4vw,48px)] font-extrabold tracking-wide drop-shadow-lg">
+                  {titles.title.toUpperCase()}
+                </span>
+                <span className="max-w-[90%] truncate text-[clamp(11px,1.4vw,16px)] font-semibold tracking-[0.14em]">
+                  {titles.subtitle.toUpperCase()}
+                </span>
+              </div>
+            )}
+            {titles.enabled && fades.close > 0 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center"
+                style={{ opacity: fades.close }}
+              >
+                <span className="text-[clamp(20px,3.4vw,40px)] font-extrabold">{titles.title}</span>
+                <span className="text-[clamp(12px,1.6vw,18px)]">{titles.contacts}</span>
+              </div>
+            )}
+          </div>
           <div className="absolute top-5 left-6 flex max-w-[calc(100%-2rem)] gap-2 text-xs max-md:top-3 max-md:left-3">
             <span className="rounded-md bg-black/50 px-2.5 py-1 font-bold backdrop-blur">
               Clip {index + 1} di {reel.length}
@@ -437,7 +494,13 @@ export function Player() {
             {playing ? <IconPause size={30} /> : <IconPlay size={30} />}
           </button>
         </div>
-        <div className="flex flex-col gap-3 px-5 pb-4 md:absolute md:inset-x-0 md:bottom-0 md:bg-gradient-to-t md:from-black/85 md:to-transparent md:pt-10 max-md:px-4 max-md:pt-3 max-md:pb-3">
+        <div
+          className={
+            full
+              ? "absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-black/85 to-transparent px-5 pt-10 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              : "flex flex-col gap-3 px-5 pb-4 md:absolute md:inset-x-0 md:bottom-0 md:bg-gradient-to-t md:from-black/85 md:to-transparent md:pt-10 max-md:px-4 max-md:pt-3 max-md:pb-3"
+          }
+        >
           <div className="flex h-1.5 gap-1">
             {reel.map((c, i) => {
               const fill = i < index ? 1 : i === index ? Math.min(1, elapsed / Math.max(1, c.seconds)) : 0;
@@ -464,7 +527,22 @@ export function Player() {
               </button>
               <button
                 type="button"
-                aria-label="Schermo intero"
+                aria-label={`Formato: ${formatInfo(format).label} ${format}. Tocca per cambiarlo`}
+                title="Formato dello schermo intero e dell'esportazione"
+                onClick={nextFormat}
+                className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-xs font-semibold tabular-nums"
+              >
+                <span
+                  aria-hidden
+                  className="rounded-[3px] border-[1.5px] border-current"
+                  style={{ width: formatInfo(format).w / 3.2, height: formatInfo(format).h / 3.2 }}
+                />
+                {format}
+              </button>
+              <button
+                type="button"
+                aria-label={full ? "Esci dallo schermo intero" : "Schermo intero"}
+                aria-pressed={full}
                 onClick={fullscreen}
                 className="flex size-11 items-center justify-center rounded-lg bg-white/10"
               >
