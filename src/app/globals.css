@@ -216,14 +216,12 @@ html.force-portrait #menu-mobile {
 }
 @keyframes menu-sub-in {
   from {
-    transform: translateX(-32px);
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 @keyframes menu-sub-out {
   to {
-    transform: translateX(-32px);
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 @keyframes menu-item-in {
@@ -248,10 +246,10 @@ html.force-portrait #menu-mobile {
   animation: menu-rail-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .menu-sub-in {
-  animation: menu-sub-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: menu-sub-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .menu-sub-out {
-  animation: menu-sub-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: menu-sub-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 .menu-item-in {
   animation: menu-item-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;

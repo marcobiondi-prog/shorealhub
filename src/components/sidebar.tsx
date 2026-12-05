@@ -262,7 +262,7 @@ export function MobileNav() {
     timer.current = window.setTimeout(() => {
       setSection(null);
       setSubClosing(false);
-    }, 170);
+    }, 210);
   };
 
   /** Foto profilo con il badge del piano: porta al Profilo. */
