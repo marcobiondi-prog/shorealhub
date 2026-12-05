@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
-import { IconCheck, IconSparkle } from "@/components/icons";
+import { IconCheck, IconSparkle, IconTrash } from "@/components/icons";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { thumb, weights } from "@/lib/data";
 import { PRESETS, presetById, presetScore } from "@/lib/presets";
 import { autoReel, PACES, type Pace } from "@/lib/autoreel";
@@ -36,7 +37,10 @@ export function Generatore() {
     projectName,
     preset: presetId,
     setPreset,
+    saveToHistory,
+    deleteClipForever,
   } = useReel();
+  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
   const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
   const [pace, setPace] = usePace();
@@ -61,6 +65,7 @@ export function Generatore() {
   });
   const startGenerate = async () => {
     await generate({ seed: newSeed(), pace });
+    void saveToHistory("generato");
     router.push("/player");
   };
   const busy = !!generating;
@@ -236,39 +241,52 @@ export function Generatore() {
               const isSel = !excluded.includes(c.id);
               const score = presetScore(c, preset);
               return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={isSel}
-                  onClick={() => toggleClip(c.id)}
-                  className={`flex flex-col overflow-hidden rounded-xl border-2 bg-card text-left max-md:w-[68%] max-md:shrink-0 max-md:snap-start ${
-                    isSel ? "border-accent" : "border-transparent opacity-70"
-                  }`}
-                >
-                  <div
-                    className="relative h-[118px] max-md:aspect-square max-md:h-auto"
-                    style={{ background: thumb(c) }}
+                <div key={c.id} className="relative flex max-md:w-[68%] max-md:shrink-0 max-md:snap-start">
+                  <button
+                    type="button"
+                    aria-pressed={isSel}
+                    onClick={() => toggleClip(c.id)}
+                    className={`flex w-full flex-col overflow-hidden rounded-xl border-2 bg-card text-left ${
+                      isSel ? "border-accent" : "border-transparent opacity-70"
+                    }`}
                   >
-                    <span
-                      className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(score)}`}
-                      title={`Punteggio per ${preset.label}`}
+                    <div
+                      className="relative h-[118px] max-md:aspect-square max-md:h-auto"
+                      style={{ background: thumb(c) }}
                     >
-                      {score}
-                    </span>
-                    <span className="absolute right-2.5 bottom-2.5 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-semibold">
-                      {formatTime(c.seconds)}
-                    </span>
-                    {isSel && (
-                      <span className="bg-primary absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full">
-                        <IconCheck size={14} strokeWidth={3} />
+                      <span
+                        className={`absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-extrabold text-[#0b1220] ${scoreColor(score)}`}
+                        title={`Punteggio per ${preset.label}`}
+                      >
+                        {score}
                       </span>
-                    )}
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-0.5 px-3 pt-2.5 pb-3">
-                    <span className="truncate text-sm font-semibold max-md:text-[15px]">{c.name}</span>
-                    <span className="truncate text-xs text-faint">{c.tags}</span>
-                  </div>
-                </button>
+                      <span className="absolute right-2.5 bottom-2.5 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-semibold">
+                        {formatTime(c.seconds)}
+                      </span>
+                      {isSel && (
+                        <span className="bg-primary absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full">
+                          <IconCheck size={14} strokeWidth={3} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-0.5 py-2.5 pr-12 pl-3">
+                      <span className="truncate text-sm font-semibold max-md:text-[15px]">{c.name}</span>
+                      <span className="truncate text-xs text-faint">
+                        {c.work ? `${c.work.title || c.work.client} · ` : ""}
+                        {c.tags}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Elimina ${c.name}`}
+                    title="Elimina la clip"
+                    onClick={() => setToDelete({ id: c.id, name: c.name })}
+                    className="absolute right-1.5 bottom-1.5 flex size-10 items-center justify-center rounded-lg text-faint hover:bg-white/10 hover:text-[#f5b2a6]"
+                  >
+                    <IconTrash size={17} />
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -361,6 +379,18 @@ export function Generatore() {
           <IconSparkle size={16} /> {busy ? "Creazione…" : "Crea showreel"}
         </Button>
       </div>
+      {toDelete && (
+        <ConfirmDialog
+          title={`Eliminare «${toDelete.name}»?`}
+          confirmLabel="Elimina clip"
+          onConfirm={() => deleteClipForever(toDelete.id)}
+          onClose={() => setToDelete(null)}
+        >
+          {mode === "live"
+            ? "Il video viene cancellato dal tuo spazio e tolto dal reel e dai lavori. Non si può annullare."
+            : "La clip di esempio viene tolta da questo dispositivo e dal reel."}
+        </ConfirmDialog>
+      )}
     </main>
   );
 }

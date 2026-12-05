@@ -15,7 +15,8 @@ const DEFAULT: AspectId = "16:9";
 const key = (project: string | null | undefined) => `reelhub.format.${project ?? "demo"}`;
 const listeners = new Set<() => void>();
 
-function read(project: string | null | undefined): AspectId {
+/** Formato scelto, letto fuori da un componente (per esempio al salvataggio nella cronologia). */
+export function readFormat(project: string | null | undefined): AspectId {
   if (typeof window === "undefined") return DEFAULT;
   const v = localStorage.getItem(key(project));
   return FORMATS.some((f) => f.id === v) ? (v as AspectId) : DEFAULT;
@@ -32,7 +33,7 @@ export function useReelFormat(project: string | null | undefined) {
         window.removeEventListener("storage", l);
       };
     },
-    () => read(project),
+    () => readFormat(project),
     () => DEFAULT,
   );
   const setFormat = (f: AspectId) => {

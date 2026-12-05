@@ -47,6 +47,7 @@ export function Esporta() {
     audios,
     shapes,
     allClips,
+    saveToHistory,
   } = useReel();
   const live = mode === "live";
   const { me } = useMe();
@@ -168,6 +169,7 @@ export function Esporta() {
           duration: result.duration,
         },
       });
+      void saveToHistory("esportato", undefined, format);
       setProgress(100);
       const a = document.createElement("a");
       a.href = url;

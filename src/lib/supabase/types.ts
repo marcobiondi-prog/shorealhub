@@ -25,6 +25,8 @@ export type TimelineEntry = {
   /** Solo sul primo elemento: tracce audio aggiuntive (lib/audio-layers). */
   audios?: unknown[];
   shapes?: unknown[];
+  /** Solo sul primo elemento: segno di uno showreel salvato nella cronologia (lib/history). */
+  saved?: unknown;
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

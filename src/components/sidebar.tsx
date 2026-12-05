@@ -17,6 +17,7 @@ import {
   IconMenu,
   IconChat,
   IconGrid,
+  IconHistory,
   IconMonitor,
   IconPanel,
   IconPlay,
@@ -42,6 +43,7 @@ const groups: { label?: string; items: Item[] }[] = [
       { href: "/generatore", label: "Generatore", icon: IconSparkle },
       { href: "/editor", label: "Editor", icon: IconScissors },
       { href: "/esporta", label: "Esporta", icon: IconUpload },
+      { href: "/cronologia", label: "Cronologia", icon: IconHistory },
     ],
   },
   {
