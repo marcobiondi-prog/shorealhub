@@ -73,3 +73,4 @@ export const IconFilters = make(
   "M9 8.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M15 8.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M12 3.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
 );
 export const IconMagic = make("M4 20L14 10 M14 10l2-2 M17 3v3 M15.5 4.5h3 M20 8v2 M19 9h2 M10 4v2 M9 5h2");
+export const IconShapes = make("M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9z M13.5 13.5h7v7h-7z M17 3l4 7h-8z");

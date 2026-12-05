@@ -9,6 +9,7 @@ import { MIN_TEXT, type TextLayer } from "@/lib/text-layers";
 import { MIN_OVERLAY, type OverlayLayer } from "@/lib/overlays";
 import { MIN_AUDIO, TRACKS, type AudioLayer } from "@/lib/audio-layers";
 import { haptic } from "@/lib/haptics";
+import { MIN_SHAPE, shapeName, type ShapeLayer } from "@/lib/shapes";
 
 export type Tool = "select" | "razor";
 
@@ -23,7 +24,7 @@ type Drag =
   | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; from: number; speed: number; start: number }
   | {
       kind: "layer";
-      which: "text" | "overlay" | "audio";
+      which: "text" | "overlay" | "audio" | "shape";
       id: string;
       mode: "move" | "in" | "out";
       x0: number;
@@ -59,6 +60,9 @@ export function Timeline({
   audios,
   selAudioId,
   onSelectAudio,
+  shapes,
+  selShapeId,
+  onSelectShape,
 }: {
   reel: ReelItem[];
   starts: number[];
@@ -84,8 +88,12 @@ export function Timeline({
   audios: AudioLayer[];
   selAudioId: string | null;
   onSelectAudio: (id: string) => void;
+  shapes: ShapeLayer[];
+  selShapeId: string | null;
+  onSelectShape: (id: string) => void;
 }) {
-  const { trimSegment, moveSegment, splitAt, updateText, updateOverlay, updateAudio, allClips } = useReel();
+  const { trimSegment, moveSegment, splitAt, updateText, updateOverlay, updateAudio, updateShape, allClips } =
+    useReel();
   const lanes = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [razorX, setRazorX] = useState<number | null>(null);
@@ -169,6 +177,23 @@ export function Timeline({
     const max = Infinity;
     setDrag({ kind: "layer", which: "text", id: l.id, mode, x0: e.clientX, start: l.start, dur: l.dur, from: 0, max });
   };
+  const onShapeDown = (e: ReactPointerEvent, l: ShapeLayer, mode: "move" | "in" | "out") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    onSelectShape(l.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({
+      kind: "layer",
+      which: "shape",
+      id: l.id,
+      mode,
+      x0: e.clientX,
+      start: l.start,
+      dur: l.dur,
+      from: 0,
+      max: Infinity,
+    });
+  };
   const onOverlayDown = (e: ReactPointerEvent, l: OverlayLayer, mode: "move" | "in" | "out") => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -217,14 +242,23 @@ export function Timeline({
       const d = dx / pps;
       const key = `${drag.which}-${drag.mode}:${drag.id}`;
       // Overlay e audio hanno un file sorgente: rifilando l'inizio si sposta anche l'attacco nel file.
-      const overlay = drag.which !== "text";
-      const min = drag.which === "overlay" ? MIN_OVERLAY : drag.which === "audio" ? MIN_AUDIO : MIN_TEXT;
+      const overlay = drag.which === "overlay" || drag.which === "audio";
+      const min =
+        drag.which === "overlay"
+          ? MIN_OVERLAY
+          : drag.which === "audio"
+            ? MIN_AUDIO
+            : drag.which === "shape"
+              ? MIN_SHAPE
+              : MIN_TEXT;
       const update = (patch: { start?: number; dur?: number; from?: number }) =>
         drag.which === "overlay"
           ? updateOverlay(drag.id, patch, key)
           : drag.which === "audio"
             ? updateAudio(drag.id, patch, key)
-            : updateText(drag.id, patch, key);
+            : drag.which === "shape"
+              ? updateShape(drag.id, patch, key)
+              : updateText(drag.id, patch, key);
       if (drag.mode === "move") {
         let start = Math.max(0, Math.min(total - drag.dur, drag.start + d));
         const end = snapTo(start + drag.dur, pts);
@@ -500,6 +534,34 @@ export function Timeline({
                     <span className="truncate">{l.text.replace(/\n/g, " ") || "Testo"}</span>
                     <TrimHandle side="in" onPointerDown={(e) => onTextDown(e, l, "in")} />
                     <TrimHandle side="out" onPointerDown={(e) => onTextDown(e, l, "out")} />
+                  </div>
+                );
+              })}
+            </Lane>
+
+            <Lane label="Forme" short="Fo" small>
+              {shapes.length === 0 && (
+                <span className="py-1.5 text-[11px] text-faint">Nessuna forma · usa «Forme»</span>
+              )}
+              {shapes.map((l) => {
+                const on = l.id === selShapeId;
+                return (
+                  <div
+                    key={l.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={on}
+                    aria-label={`Forma: ${shapeName(l)}`}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelectShape(l.id)}
+                    onPointerDown={(e) => onShapeDown(e, l, "move")}
+                    className={`group absolute top-0 flex h-full cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 text-[11px] font-semibold select-none ${
+                      on ? "z-10 border-white bg-[#ff5c8a]/55" : "border-[#ff5c8a]/60 bg-[#ff5c8a]/30"
+                    }`}
+                    style={{ left: l.start * pps, width: Math.max(6, l.dur * pps - 1) }}
+                  >
+                    <span className="truncate">{l.kind === "emoji" ? l.emoji : shapeName(l)}</span>
+                    <TrimHandle side="in" onPointerDown={(e) => onShapeDown(e, l, "in")} />
+                    <TrimHandle side="out" onPointerDown={(e) => onShapeDown(e, l, "out")} />
                   </div>
                 );
               })}

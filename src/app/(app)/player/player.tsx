@@ -13,14 +13,28 @@ import { FxOverlay } from "@/components/fx-overlay";
 import { titleOpacity } from "@/lib/titles";
 import { fitBox, TextLayersView } from "@/components/text-layers-view";
 import { OverlayLayersView } from "@/components/overlay-layers-view";
+import { ShapeLayersView } from "@/components/shape-layers-view";
 import { AudioLayersPlayer } from "@/components/audio-layers-player";
 import { duckAt } from "@/lib/audio-layers";
 import { FORMATS, formatInfo, useReelFormat } from "@/lib/reel-format";
 import { freeRotation } from "@/lib/pwa";
 
 export function Player() {
-  const { reel, version, projectName, projectId, mode, transitions, titles, music, texts, overlays, audios, allClips } =
-    useReel();
+  const {
+    reel,
+    version,
+    projectName,
+    projectId,
+    mode,
+    transitions,
+    titles,
+    music,
+    texts,
+    overlays,
+    audios,
+    shapes,
+    allClips,
+  } = useReel();
   const [format, setFormat] = useReelFormat(projectId);
   const ratio = formatInfo(format).ratio;
   /** Schermo intero nel formato del reel: l'unica fase in cui il telefono può ruotare. */
@@ -70,7 +84,7 @@ export function Player() {
     return () => ro.disconnect();
   }, []);
   const [textT, setTextT] = useState(0);
-  const hasTexts = texts.length > 0 || overlays.length > 0 || audios.length > 0;
+  const hasTexts = texts.length > 0 || overlays.length > 0 || audios.length > 0 || shapes.length > 0;
   useEffect(() => {
     if (!hasTexts || !clip) return;
     let raf = 0;
@@ -447,6 +461,11 @@ export function Player() {
                   width={layerBox.width}
                   height={layerBox.height}
                 />
+              </div>
+            )}
+            {shapes.length > 0 && screen.w > 0 && (
+              <div className="pointer-events-none absolute" style={layerBox}>
+                <ShapeLayersView layers={shapes} t={textT} width={layerBox.width} height={layerBox.height} />
               </div>
             )}
             {texts.length > 0 && screen.w > 0 && (

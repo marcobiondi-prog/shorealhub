@@ -24,6 +24,7 @@ export type TimelineEntry = {
   overlays?: unknown[];
   /** Solo sul primo elemento: tracce audio aggiuntive (lib/audio-layers). */
   audios?: unknown[];
+  shapes?: unknown[];
 };
 
 type Table<Row, Required extends keyof Row, Optional extends keyof Row> = {

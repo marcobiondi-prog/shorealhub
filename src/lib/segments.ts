@@ -104,6 +104,7 @@ export function toTimeline(
   texts: unknown[] = [],
   overlays: unknown[] = [],
   audios: unknown[] = [],
+  shapes: unknown[] = [],
 ): TimelineEntry[] {
   return segments.map((s, i) => ({
     clip_id: s.clipId,
@@ -120,5 +121,6 @@ export function toTimeline(
     ...(i === 0 && texts.length ? { texts } : {}),
     ...(i === 0 && overlays.length ? { overlays } : {}),
     ...(i === 0 && audios.length ? { audios } : {}),
+    ...(i === 0 && shapes.length ? { shapes } : {}),
   }));
 }

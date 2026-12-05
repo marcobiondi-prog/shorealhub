@@ -10,6 +10,7 @@ import {
   IconPlay,
   IconPlus,
   IconScissors,
+  IconShapes,
   IconText,
   IconVolume,
 } from "@/components/icons";
@@ -25,6 +26,8 @@ import { haptic } from "@/lib/haptics";
 import { OverlayControls } from "./overlay-controls";
 import { AudioControls } from "./audio-controls";
 import { AudioAdd } from "./audio-add";
+import { ShapeAdd } from "./shape-add";
+import { ShapeControls } from "./shape-controls";
 import { FPS, indexAt, timecode, usePlayback, useReelTimes } from "./use-playback";
 
 const SHORTCUTS: [string, string][] = [
@@ -53,28 +56,31 @@ const toolBtn = (on: boolean) =>
 
 export function Editor() {
   const r = useReel();
-  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts, overlays, audios } = r;
+  const { reel, version, projectName, transitions, titles, music, mode, allClips, texts, overlays, audios, shapes } = r;
   const times = useReelTimes(reel, transitions);
   const total = times.total;
   const play = usePlayback(total);
   const { t } = play;
   /** Una sola selezione alla volta: una clip oppure un livello (testo, overlay, audio). */
   const [selId, setSelIdRaw] = useState<string | null>(null);
-  const [layerSel, setLayerSel] = useState<{ kind: "text" | "overlay" | "audio"; id: string } | null>(null);
+  const [layerSel, setLayerSel] = useState<{ kind: "text" | "overlay" | "audio" | "shape"; id: string } | null>(null);
   const [pickOverlay, setPickOverlay] = useState(false);
+  const [pickShape, setPickShape] = useState(false);
   const [audioDialog, setAudioDialog] = useState(false);
   /** Istante del reel da cui parte la registrazione in corso. */
   const [recording, setRecording] = useState<number | null>(null);
   const selTextId = layerSel?.kind === "text" ? layerSel.id : null;
   const selOverlayId = layerSel?.kind === "overlay" ? layerSel.id : null;
   const selAudioId = layerSel?.kind === "audio" ? layerSel.id : null;
-  const selectLayer = (kind: "text" | "overlay" | "audio", id: string | null) => {
+  const selShapeId = layerSel?.kind === "shape" ? layerSel.id : null;
+  const selectLayer = (kind: "text" | "overlay" | "audio" | "shape", id: string | null) => {
     setLayerSel(id ? { kind, id } : null);
     if (id) setSelIdRaw(null);
   };
   const setSelTextId = (id: string | null) => selectLayer("text", id);
   const setSelOverlayId = (id: string | null) => selectLayer("overlay", id);
   const setSelAudioId = (id: string | null) => selectLayer("audio", id);
+  const setSelShapeId = (id: string | null) => selectLayer("shape", id);
   const setSelId = (id: string | null) => {
     setSelIdRaw(id);
     if (id) setLayerSel(null);
@@ -109,6 +115,7 @@ export function Editor() {
   const selText = texts.find((l) => l.id === selTextId) ?? null;
   const selOverlay = overlays.find((l) => l.id === selOverlayId) ?? null;
   const selAudio = audios.find((l) => l.id === selAudioId) ?? null;
+  const selShape = shapes.find((l) => l.id === selShapeId) ?? null;
   const selOverlayClip = selOverlay ? allClips.find((c) => c.id === selOverlay.clipId) : undefined;
 
   // Lo zoom "adatta" riempie la larghezza disponibile.
@@ -214,6 +221,29 @@ export function Editor() {
     r.removeOverlay(selOverlayId);
     setLayerSel(null);
   };
+  /** Seleziona una forma e porta il cursore dentro la sua durata. */
+  const selectShape = (id: string) => {
+    setSelShapeId(id);
+    const l = shapes.find((x) => x.id === id);
+    if (l && (t < l.start || t > l.start + l.dur)) {
+      play.setRate(0);
+      play.seek(l.start + Math.min(l.dur / 2, 1));
+    }
+  };
+  const addShape = (kind: Parameters<typeof r.addShape>[0], emoji?: string) => {
+    setPickShape(false);
+    const id = r.addShape(kind, t, total, emoji);
+    haptic("success");
+    setSelShapeId(id);
+    play.setRate(0);
+    play.seek(Math.min(total, Math.max(0, Math.min(t, total - 3)) + 0.5));
+  };
+  const deleteShape = () => {
+    if (!selShapeId) return;
+    haptic("warn");
+    r.removeShape(selShapeId);
+    setLayerSel(null);
+  };
   const selectAudio = (id: string) => {
     setSelAudioId(id);
     const l = audios.find((x) => x.id === id);
@@ -279,6 +309,7 @@ export function Editor() {
     if (selTextId) return deleteText();
     if (selOverlayId) return deleteOverlay();
     if (selAudioId) return deleteAudio();
+    if (selShapeId) return deleteShape();
     if (!sel) return;
     haptic("warn");
     const next = reel[selIndex + 1] ?? reel[selIndex - 1];
@@ -381,7 +412,7 @@ export function Editor() {
   return (
     <main
       data-haptics
-      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay || selAudio ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
+      className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay || selAudio || selShape ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       <PageTitle eyebrow={`${projectName} · v${version} · salvato`} title="Editor">
         <ButtonLink href="/player">Anteprima</ButtonLink>
@@ -449,6 +480,10 @@ export function Editor() {
           selOverlayId={selOverlayId}
           onSelectOverlay={selectOverlay}
           onMoveOverlay={(id, x, y) => r.updateOverlay(id, { x, y }, `omove:${id}`)}
+          shapes={shapes}
+          selShapeId={selShapeId}
+          onSelectShape={selectShape}
+          onMoveShape={(id, x, y) => r.updateShape(id, { x, y }, `smove:${id}`)}
           audios={audios}
           mute={recording !== null}
         >
@@ -531,7 +566,24 @@ export function Editor() {
           </div>
         </Monitor>
 
-        {selAudio ? (
+        {selShape ? (
+          <ShapeControls
+            key={selShape.id}
+            layer={selShape}
+            total={total}
+            onClose={() => setSelShapeId(null)}
+            onDuplicate={() => {
+              const id = r.duplicateShape(selShape.id);
+              if (id) setSelShapeId(id);
+            }}
+            onDelete={deleteShape}
+            onPreview={() => {
+              stopAt.current = Math.min(total, selShape.start + Math.min(selShape.dur, 2.5));
+              play.seek(selShape.start);
+              play.setRate(1);
+            }}
+          />
+        ) : selAudio ? (
           <AudioControls
             key={selAudio.id}
             layer={selAudio}
@@ -653,6 +705,16 @@ export function Editor() {
           title="Sovrapponi una clip del progetto (picture-in-picture)"
         >
           <IconFilm size={15} /> Overlay
+        </button>
+        <button
+          type="button"
+          aria-expanded={pickShape}
+          className={toolBtn(pickShape)}
+          onClick={() => setPickShape((x) => !x)}
+          disabled={total <= 0}
+          title="Frecce, cerchi, barre, stelle ed emoji sopra il montaggio"
+        >
+          <IconShapes size={15} /> Forme
         </button>
         <button
           type="button"
@@ -817,8 +879,12 @@ export function Editor() {
           audios={audios}
           selAudioId={selAudioId}
           onSelectAudio={selectAudio}
+          shapes={shapes}
+          selShapeId={selShapeId}
+          onSelectShape={selectShape}
         />
       </div>
+      {pickShape && <ShapeAdd t={t} onClose={() => setPickShape(false)} onAdd={addShape} />}
       {pickOverlay && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center"

@@ -35,6 +35,7 @@ import {
 import type { Titles } from "./titles";
 import { newTextLayer, parseTextLayers, type TextLayer } from "./text-layers";
 import { newOverlay, parseOverlays, type OverlayLayer } from "./overlays";
+import { newShapeLayer, parseShapeLayers, type ShapeKind, type ShapeLayer } from "./shapes";
 import { audioDuration, newAudioLayer, parseAudioLayers, type AudioLayer, type AudioTrack } from "./audio-layers";
 import { useMe } from "./me";
 import { friendlyError, sentence } from "./errors";
@@ -75,6 +76,8 @@ type ReelState = {
   overlays: OverlayLayer[];
   /** Voce fuori campo ed effetti sonori. */
   audios: AudioLayer[];
+  /** Sticker e forme. */
+  shapes: ShapeLayer[];
   version: number;
 };
 
@@ -87,6 +90,7 @@ type Snapshot = {
   texts: TextLayer[];
   overlays: OverlayLayer[];
   audios: AudioLayer[];
+  shapes: ShapeLayer[];
 };
 
 type ReelContext = ReelState & {
@@ -146,6 +150,10 @@ type ReelContext = ReelState & {
   updateAudio: (id: string, patch: Partial<Omit<AudioLayer, "id" | "path">>, key?: string) => void;
   removeAudio: (id: string) => void;
   duplicateAudio: (id: string) => string | null;
+  addShape: (kind: ShapeKind, at: number, total: number, emoji?: string) => string;
+  updateShape: (id: string, patch: Partial<Omit<ShapeLayer, "id">>, key?: string) => void;
+  removeShape: (id: string) => void;
+  duplicateShape: (id: string) => string | null;
   /** Titoli effettivi: quelli del progetto o, se vuoti, quelli ricavati dal profilo. */
   titles: Titles;
   setTitles: (patch: Partial<Titles>) => Promise<void>;
@@ -170,6 +178,7 @@ const demoInitial: ReelState = {
   texts: [],
   overlays: [],
   audios: [],
+  shapes: [],
   version: 3,
 };
 
@@ -232,6 +241,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           texts: [],
           overlays: [],
           audios: [],
+          shapes: [],
           version: 0,
         },
   );
@@ -287,7 +297,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       const saved = await saveReelVersion(
         project.id,
         version,
-        toTimeline(snap.segments, snap.transitions, snap.texts, snap.overlays, snap.audios),
+        toTimeline(snap.segments, snap.transitions, snap.texts, snap.overlays, snap.audios, snap.shapes),
       );
       if (saved.version > versionRef.current) {
         versionRef.current = saved.version;
@@ -322,6 +332,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         texts: cur.texts,
         overlays: cur.overlays,
         audios: cur.audios,
+        shapes: cur.shapes,
         ...patch,
       };
       const h = history.current;
@@ -335,6 +346,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             texts: cur.texts,
             overlays: cur.overlays,
             audios: cur.audios,
+            shapes: cur.shapes,
           });
         if (h.past.length > 100) h.past.shift();
         h.future = [];
@@ -367,6 +379,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         texts: cur.texts,
         overlays: cur.overlays,
         audios: cur.audios,
+        shapes: cur.shapes,
       });
       h.key = undefined;
       setHistorySize({ past: h.past.length, future: h.future.length });
@@ -412,6 +425,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         const texts = parseTextLayers(reel?.timeline?.[0]?.texts);
         const overlays = parseOverlays(reel?.timeline?.[0]?.overlays);
         const audios = parseAudioLayers(reel?.timeline?.[0]?.audios);
+        const shapes = parseShapeLayers(reel?.timeline?.[0]?.shapes);
         versionRef.current = remote;
         stateRef.current = {
           ...stateRef.current,
@@ -421,9 +435,10 @@ export function ReelProvider({ children }: { children: ReactNode }) {
           texts,
           overlays,
           audios,
+          shapes,
           version: remote,
         };
-        setState((s) => ({ ...s, ...base, segments, transitions, texts, overlays, audios, version: remote }));
+        setState((s) => ({ ...s, ...base, segments, transitions, texts, overlays, audios, shapes, version: remote }));
         // Annulla/Ripeti riguardano le modifiche fatte qui, non quelle arrivate da altri dispositivi.
         if (loaded.current) {
           history.current = { past: [], future: [], at: 0 };
@@ -460,6 +475,7 @@ export function ReelProvider({ children }: { children: ReactNode }) {
             ...saved,
             texts: parseTextLayers(saved.texts),
             overlays: parseOverlays(saved.overlays),
+            shapes: parseShapeLayers(saved.shapes),
             // In demo l'audio vive solo in memoria: dopo un ricaricamento non c'è più.
             audios: [],
           });
@@ -794,6 +810,21 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         if (!l) return null;
         const copy = { ...l, id: newAudioLayer("", "", l.track, 0, 1, 1).id, start: l.start + l.dur };
         void apply({ audios: [...state.audios, copy] });
+        return copy.id;
+      },
+      addShape: (kind, at, total, emoji) => {
+        const layer = newShapeLayer(kind, at, total, emoji);
+        void apply({ shapes: [...state.shapes, layer] });
+        return layer.id;
+      },
+      updateShape: (id, patch, key) =>
+        void apply({ shapes: state.shapes.map((l) => (l.id === id ? { ...l, ...patch } : l)) }, { key }),
+      removeShape: (id) => void apply({ shapes: state.shapes.filter((l) => l.id !== id) }),
+      duplicateShape: (id) => {
+        const l = state.shapes.find((x) => x.id === id);
+        if (!l) return null;
+        const copy = { ...l, id: newShapeLayer(l.kind, 0, 1).id, start: l.start + l.dur };
+        void apply({ shapes: [...state.shapes, copy] });
         return copy.id;
       },
       undo: () => travel("undo"),
