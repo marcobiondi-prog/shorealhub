@@ -11,6 +11,7 @@ import { autoReel, PACES, type Pace } from "@/lib/autoreel";
 import { newSeed, usePace } from "@/lib/pace";
 import { segmentSeconds } from "@/lib/segments";
 import { TRANSITIONS } from "@/lib/transitions";
+import { PHOTO_SECONDS } from "@/lib/photo-video";
 import { formatTime, useReel, type ReelLength } from "@/lib/reel-store";
 import { UploadButton, UploadProgressBar } from "./upload";
 
@@ -217,10 +218,11 @@ export function Generatore() {
           </div>
           {mode === "live" && !loading && allClips.length === 0 && (
             <Card className="flex flex-col items-start gap-3 p-6">
-              <h2 className="text-lg font-semibold">Carica le tue prime clip</h2>
+              <h2 className="text-lg font-semibold">Carica le tue prime clip o foto</h2>
               <p className="max-w-lg text-sm leading-relaxed text-muted">
                 Ogni video viene analizzato nel tuo browser: nitidezza, esposizione, movimento e colori diventano un
-                punteggio. Niente viene inviato a servizi esterni oltre al tuo spazio Reelhub.
+                punteggio. Le foto diventano clip di {PHOTO_SECONDS} secondi con un movimento lento. Niente viene
+                inviato a servizi esterni oltre al tuo spazio Reelhub.
               </p>
               <UploadButton variant="primary" />
             </Card>
