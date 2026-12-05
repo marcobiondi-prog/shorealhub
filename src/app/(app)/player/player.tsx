@@ -38,6 +38,7 @@ export function Player() {
     generate,
     generating,
     selected,
+    saveToHistory,
   } = useReel();
   const [pace] = usePace();
   const [format, setFormat] = useReelFormat(projectId);
@@ -375,7 +376,7 @@ export function Player() {
           onClick={() => {
             setPlaying(false);
             goTo(0);
-            void generate({ seed: newSeed(), pace });
+            void generate({ seed: newSeed(), pace }).then(() => saveToHistory("generato"));
           }}
         >
           <IconSparkle size={16} /> {generating ? "Rigenerazione…" : "Rigenera"}

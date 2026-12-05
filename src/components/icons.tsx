@@ -48,6 +48,7 @@ export const IconPlus = make("M12 5v14 M5 12h14");
 export const IconThumb = make("M7 10v11H3V10z M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7");
 export const IconArrowLeft = make("M15 18l-6-6 6-6");
 export const IconArrowRight = make("M9 18l6-6-6-6");
+export const IconHistory = make("M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l3 2");
 export const IconTrash = make("M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13");
 export const IconVolume = make("M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6");
 export const IconExpand = make("M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5");

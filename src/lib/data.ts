@@ -1,6 +1,7 @@
 // Dati di esempio usati finché non c'è un backend.
 
 import type { Curve } from "./moments";
+import type { Work } from "./history";
 
 export type Clip = {
   id: string;
@@ -20,6 +21,8 @@ export type Clip = {
   storagePath?: string;
   /** Voto dei tratti della clip, per scegliere il momento migliore. */
   curve?: Curve | null;
+  /** Lavoro (cliente, tipo, data) a cui appartiene la clip. */
+  work?: Work | null;
 };
 
 export const clips: Clip[] = [

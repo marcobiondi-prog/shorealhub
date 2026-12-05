@@ -21,8 +21,22 @@ import {
   uploadClip,
   type UploadStep,
   saveClipCurve,
+  setClipTags,
+  listSavedVersions,
+  unmarkSavedVersion,
 } from "./supabase/clips";
-import type { ClipRow, ProjectRow } from "./supabase/types";
+import type { ClipRow, ProjectRow, ReelVersionRow, TimelineEntry } from "./supabase/types";
+import {
+  parseSavedMark,
+  tagsWithWork,
+  visibleTags,
+  workFromTags,
+  type SavedKind,
+  type SavedMark,
+  type Work,
+} from "./history";
+import { readFormat } from "./reel-format";
+import type { AspectId } from "./export";
 import { reelTimes, type Transition } from "./transitions";
 import {
   fromTimeline,
@@ -172,6 +186,53 @@ type ReelContext = ReelState & {
   setMusicVolume: (v: number) => void;
   uploadFiles: (files: File[]) => Promise<void>;
   deleteClipForever: (id: string) => Promise<void>;
+  /** Svuota il montaggio (le clip restano): si può annullare. */
+  clearReel: () => void;
+  /** Salva il montaggio attuale nella cronologia; `false` se il reel è vuoto. */
+  saveToHistory: (kind: SavedKind, label?: string, format?: AspectId) => Promise<boolean>;
+  listSaved: () => Promise<SavedReel[]>;
+  /** Riapre uno showreel salvato al posto del montaggio attuale (si può annullare). */
+  restoreSaved: (s: SavedReel) => Promise<void>;
+  removeSaved: (s: SavedReel) => Promise<void>;
+  /** Crea o modifica un lavoro: le clip indicate gli appartengono, le altre non più. */
+  saveWork: (work: Work, clipIds: string[]) => Promise<void>;
+  removeWork: (id: string) => Promise<void>;
+};
+
+/** Showreel salvato nella cronologia. */
+export type SavedReel = {
+  id: string;
+  version: number;
+  mark: SavedMark;
+  duration: number;
+  /** Numero di tratti del montaggio. */
+  count: number;
+  timeline: TimelineEntry[];
+};
+
+const HISTORY_KEY = "reelhub.history.demo";
+const DEMO_EXTRA_KEY = "reelhub.clips.demo";
+
+function savedFromRow(row: Pick<ReelVersionRow, "id" | "version" | "timeline" | "duration_seconds">): SavedReel | null {
+  const mark = parseSavedMark(row.timeline?.[0]?.saved);
+  if (!mark) return null;
+  return {
+    id: row.id,
+    version: row.version,
+    mark,
+    duration: Number(row.duration_seconds) || 0,
+    count: row.timeline.length,
+    timeline: row.timeline,
+  };
+}
+
+const readDemoHistory = (): ReelVersionRow[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 };
 
 const STORAGE_KEY = "reelhub.reel.v1";
@@ -217,7 +278,7 @@ const part = (v: unknown, fallback: number | null) => (typeof v === "number" ? v
 
 function toClip(row: ClipRow, urls: Record<string, string>): Clip {
   const palette = row.palette.length >= 2 ? row.palette : ["#3a3c42", "#5c6478"];
-  const tags = [...row.tags, statusTag[row.status]].filter(Boolean).join(" · ");
+  const tags = [...visibleTags(row.tags), statusTag[row.status]].filter(Boolean).join(" · ");
   return {
     id: row.id,
     name: row.name,
@@ -236,6 +297,7 @@ function toClip(row: ClipRow, urls: Record<string, string>): Clip {
     colors: [palette[0], palette[1]],
     thumbUrl: row.thumbnail_path ? urls[row.thumbnail_path] : undefined,
     storagePath: row.storage_path,
+    work: workFromTags(row.tags),
   };
 }
 
@@ -277,7 +339,42 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     if (mode === "demo" && loaded.current) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state, mode]);
 
-  const allClips = useMemo(() => (mode === "demo" ? demoClips : rows.map((r) => toClip(r, urls))), [mode, rows, urls]);
+  // In demo, clip eliminate e lavori restano su questo dispositivo.
+  const [demoExtra, setDemoExtra] = useState<{ removed: string[]; works: Record<string, Work> }>({
+    removed: [],
+    works: {},
+  });
+  useEffect(() => {
+    if (mode !== "demo") return;
+    try {
+      const v = JSON.parse(localStorage.getItem(DEMO_EXTRA_KEY) ?? "null");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lettura una tantum da localStorage
+      if (v && Array.isArray(v.removed)) setDemoExtra({ removed: v.removed, works: v.works ?? {} });
+    } catch {
+      /* dati non validi: si riparte da zero */
+    }
+  }, [mode]);
+  const updateDemoExtra = useCallback(
+    (
+      f: (x: { removed: string[]; works: Record<string, Work> }) => { removed: string[]; works: Record<string, Work> },
+    ) =>
+      setDemoExtra((x) => {
+        const next = f(x);
+        localStorage.setItem(DEMO_EXTRA_KEY, JSON.stringify(next));
+        return next;
+      }),
+    [],
+  );
+
+  const allClips = useMemo(
+    () =>
+      mode === "demo"
+        ? demoClips
+            .filter((c) => !demoExtra.removed.includes(c.id))
+            .map((c) => ({ ...c, work: demoExtra.works[c.id] ?? null }))
+        : rows.map((r) => toClip(r, urls)),
+    [mode, rows, urls, demoExtra],
+  );
 
   const report = useCallback((e: unknown) => setError(sentence(friendlyError(e))), []);
 
@@ -616,6 +713,32 @@ export function ReelProvider({ children }: { children: ReactNode }) {
       void withSegments(next);
     };
 
+    const saveWork = async (work: Work, clipIds: string[]) => {
+      if (mode !== "live") {
+        updateDemoExtra((x) => {
+          const works = Object.fromEntries(Object.entries(x.works).filter(([, w]) => w.id !== work.id));
+          for (const id of clipIds) works[id] = work;
+          return { ...x, works };
+        });
+        return;
+      }
+      try {
+        const changed: ClipRow[] = [];
+        for (const r of rows) {
+          const cur = workFromTags(r.tags);
+          const want = clipIds.includes(r.id) ? work : cur?.id === work.id ? null : cur;
+          if (JSON.stringify(want) === JSON.stringify(cur)) continue;
+          const tags = tagsWithWork(r.tags, want);
+          await setClipTags(r.id, tags);
+          changed.push({ ...r, tags });
+        }
+        const byRow = new Map(changed.map((r) => [r.id, r]));
+        setRows((list) => list.map((r) => byRow.get(r.id) ?? r));
+      } catch (e) {
+        report(e);
+      }
+    };
+
     return {
       ...state,
       mode,
@@ -917,6 +1040,15 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         }
       },
       deleteClipForever: async (id) => {
+        if (mode !== "live") {
+          updateDemoExtra((x) => ({ ...x, removed: [...x.removed, id] }));
+          setState((s) => ({
+            ...s,
+            segments: s.segments.filter((x) => x.clipId !== id),
+            excluded: s.excluded.filter((x) => x !== id),
+          }));
+          return;
+        }
         const row = rows.find((r) => r.id === id);
         if (!row) return;
         try {
@@ -930,6 +1062,83 @@ export function ReelProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           report(e);
         }
+      },
+      clearReel: () =>
+        void apply(
+          { segments: [], transitions: {}, texts: [], overlays: [], audios: [], shapes: [] },
+          { immediate: true },
+        ),
+      saveToHistory: async (kind, label, format) => {
+        const cur = stateRef.current;
+        if (cur.segments.length === 0) return false;
+        const fmt = format ?? readFormat(project?.id);
+        const p = presetById(cur.preset);
+        const mark: SavedMark = {
+          label: (label ?? `Showreel ${p.label}`).slice(0, 80),
+          at: new Date().toISOString(),
+          format: fmt,
+          kind,
+        };
+        const timeline = toTimeline(cur.segments, cur.transitions, cur.texts, cur.overlays, cur.audios, cur.shapes);
+        timeline[0] = { ...timeline[0], saved: mark };
+        try {
+          if (mode !== "live" || !project) {
+            const duration = timeline.reduce((t, e) => t + (e.out - e.in) / (e.speed ?? 1), 0);
+            const row = {
+              id: `demo-${Date.now()}`,
+              version: Date.now(),
+              timeline,
+              duration_seconds: duration,
+            } as ReelVersionRow;
+            localStorage.setItem(HISTORY_KEY, JSON.stringify([row, ...readDemoHistory()].slice(0, 50)));
+            return true;
+          }
+          await flushSave();
+          // Il numero di versione si prende prima del salvataggio: l'evento in tempo reale non ricarica il reel.
+          versionRef.current += 1;
+          const saved = await saveReelVersion(project.id, versionRef.current, timeline);
+          versionRef.current = Math.max(versionRef.current, saved.version);
+          setState((s) => ({ ...s, version: versionRef.current }));
+          return true;
+        } catch (e) {
+          report(e);
+          return false;
+        }
+      },
+      listSaved: async () => {
+        const list = mode === "live" && project ? await listSavedVersions(project.id) : readDemoHistory();
+        return list.map(savedFromRow).filter((x): x is SavedReel => !!x);
+      },
+      restoreSaved: async (saved) => {
+        const { segments, transitions } = fromTimeline(saved.timeline, durationOf);
+        const first = saved.timeline[0];
+        await apply(
+          {
+            segments,
+            transitions,
+            texts: parseTextLayers(first?.texts),
+            overlays: parseOverlays(first?.overlays),
+            audios: mode === "live" ? parseAudioLayers(first?.audios) : [],
+            shapes: parseShapeLayers(first?.shapes),
+          },
+          { immediate: true },
+        );
+      },
+      removeSaved: async (saved) => {
+        try {
+          if (mode !== "live") {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(readDemoHistory().filter((r) => r.id !== saved.id)));
+            return;
+          }
+          await unmarkSavedVersion({ id: saved.id, timeline: saved.timeline } as ReelVersionRow);
+        } catch (e) {
+          report(e);
+        }
+      },
+      saveWork,
+      removeWork: async (id) => {
+        const w = allClips.find((c) => c.work?.id === id)?.work;
+        if (w) await saveWork(w, []);
       },
     };
   }, [
@@ -949,6 +1158,8 @@ export function ReelProvider({ children }: { children: ReactNode }) {
     titles,
     musicUrl,
     generating,
+    flushSave,
+    updateDemoExtra,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

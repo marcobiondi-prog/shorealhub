@@ -119,6 +119,39 @@ export async function saveClipCurve(row: ClipRow, curve: Curve): Promise<ClipRow
   return data;
 }
 
+export async function setClipTags(id: string, tags: string[]) {
+  const { error } = await db().from("clips").update({ tags }).eq("id", id);
+  if (error) throw error;
+}
+
+/** Showreel salvati nella cronologia: le versioni con il segno `saved`, dalla più recente. */
+export async function listSavedVersions(projectId: string): Promise<ReelVersionRow[]> {
+  const q = db().from("reel_versions").select("*").eq("project_id", projectId).order("version", { ascending: false });
+  const { data, error } = await q.not("timeline->0->saved", "is", null).limit(100);
+  if (!error) return data ?? [];
+  // Filtro sul JSON non disponibile: si leggono le versioni recenti e si filtra qui.
+  const { data: all, error: e2 } = await db()
+    .from("reel_versions")
+    .select("*")
+    .eq("project_id", projectId)
+    .order("version", { ascending: false })
+    .limit(300);
+  if (e2) throw e2;
+  return (all ?? []).filter((r) => r.timeline?.[0]?.saved);
+}
+
+/** Toglie il segno di cronologia da una versione (il montaggio resta tra le versioni). */
+export async function unmarkSavedVersion(row: ReelVersionRow) {
+  const timeline = row.timeline.map((e, i) => {
+    if (i !== 0) return e;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- si scarta il segno
+    const { saved, ...rest } = e;
+    return rest;
+  });
+  const { error } = await db().from("reel_versions").update({ timeline }).eq("id", row.id);
+  if (error) throw error;
+}
+
 export async function setClipExcluded(id: string, excluded: boolean) {
   const { error } = await db().from("clips").update({ excluded }).eq("id", id);
   if (error) throw error;
