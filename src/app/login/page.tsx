@@ -11,7 +11,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen">
       <aside className="bg-nav flex w-[26.25rem] shrink-0 flex-col justify-between p-10 max-lg:hidden">
         <div className="flex items-center gap-3 text-white">
-          <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-[#0047ab] text-white">
+          <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-logo text-white">
             <LogoMark size={1.875} />
           </span>
           <span className="text-lg font-bold">Reelhub</span>

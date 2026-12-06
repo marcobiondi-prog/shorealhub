@@ -146,6 +146,17 @@
   background: linear-gradient(180deg, #2e5bc9, #1d3f94);
 }
 
+/* Riquadro del logo: blu cobalto con riflessi leggeri da obiettivo negli angoli (bianco, viola, azzurro). */
+@utility bg-logo {
+  background:
+    radial-gradient(circle at 10% 8%, rgb(255 255 255 / 0.55) 0, rgb(255 255 255 / 0.12) 9%, transparent 24%),
+    radial-gradient(circle at 92% 6%, rgb(176 120 255 / 0.55) 0, rgb(150 100 255 / 0.15) 14%, transparent 34%),
+    radial-gradient(circle at 6% 94%, rgb(80 170 255 / 0.5) 0, rgb(80 170 255 / 0.12) 14%, transparent 34%),
+    radial-gradient(circle at 90% 92%, rgb(210 170 255 / 0.35) 0, rgb(160 110 255 / 0.1) 10%, transparent 26%),
+    radial-gradient(circle at 70% 80%, transparent 5%, rgb(255 255 255 / 0.1) 6%, transparent 8%),
+    linear-gradient(135deg, transparent 46%, rgb(255 255 255 / 0.05) 50%, transparent 54%), #0047ab;
+}
+
 /* Blocco in verticale sui telefoni: se il telefono è in orizzontale, la pagina viene ruotata
    in senso opposto e resta verticale rispetto al telefono (la classe la mette src/lib/pwa.ts). */
 html.force-portrait body {
