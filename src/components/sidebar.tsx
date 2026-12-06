@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { InstallApp } from "@/components/pwa";
 import { StorageMeter } from "@/components/storage-meter";
+import { LogoMark } from "@/components/logo";
 import { Avatar, planLabel, useMe } from "@/lib/me";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -21,7 +22,6 @@ import {
   IconHistory,
   IconMonitor,
   IconPanel,
-  IconPlay,
   IconScissors,
   IconSparkle,
   IconTrophy,
@@ -87,7 +87,7 @@ export function Sidebar() {
       <div className={`flex items-center gap-2 px-1 pb-5 ${collapsed ? "flex-col" : "justify-between"}`}>
         <Link href="/" className="flex items-center gap-3 text-white" aria-label="Reelhub, panoramica">
           <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-[#f4f6fa] text-navy-900">
-            <IconPlay size={14} />
+            <LogoMark size={1.875} />
           </span>
           {!collapsed && <span className="text-lg font-bold tracking-tight">Reelhub</span>}
         </Link>
@@ -336,7 +336,7 @@ export function MobileNav() {
         </button>
         <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Reelhub, panoramica">
           <span className="flex size-[1.875rem] shrink-0 items-center justify-center rounded-[0.5rem] bg-[#f4f6fa] text-navy-900">
-            <IconPlay size={12} />
+            <LogoMark size={1.625} />
           </span>
           <span className="truncate text-[1.0625rem] font-bold tracking-tight">
             Reelhub
@@ -378,7 +378,7 @@ export function MobileNav() {
                   className="mx-auto flex items-center gap-2"
                 >
                   <span className="flex size-[2.125rem] items-center justify-center rounded-[0.5625rem] bg-[#f4f6fa] text-navy-900">
-                    <IconPlay size={14} />
+                    <LogoMark size={1.875} />
                   </span>
                   <span className="text-lg font-bold tracking-tight">Reelhub</span>
                 </Link>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { IconPlay } from "./icons";
+import { LogoMark } from "./logo";
 
 export const LEGAL_UPDATED = "5 dicembre 2026";
 
@@ -11,7 +11,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
       <header className="bg-nav">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-6 py-5 text-white">
           <span className="flex size-[1.875rem] items-center justify-center rounded-[0.5rem] bg-[#f4f6fa] text-navy-900">
-            <IconPlay size={12} />
+            <LogoMark size={1.625} />
           </span>
           <Link href="/login" className="text-base font-bold">
             Reelhub
