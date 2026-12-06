@@ -102,6 +102,14 @@
   }
 }
 
+@custom-variant qhd {
+  @media (width >= 2048px) {
+    &:where(html:not(.force-portrait) *) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   /* Niente "trascina giù per ricaricare" sui telefoni. */
   html,

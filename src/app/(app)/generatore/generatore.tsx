@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
-import { IconCheck, IconSparkle, IconTrash } from "@/components/icons";
+import { IconCheck, IconPlus, IconSparkle, IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StorageMeter } from "@/components/storage-meter";
 import { thumb, weights } from "@/lib/data";
@@ -20,6 +20,7 @@ import { limitsOf } from "@/lib/plans";
 import Link from "next/link";
 import { UploadProgressBar } from "./upload";
 import { ImportButton, SharedReceiver, SocialWorks } from "./import-sheet";
+import { requestImport } from "./cloud-import";
 
 type Filter = "tutte" | "selezionate" | "escluse";
 
@@ -51,7 +52,7 @@ export function Generatore() {
   const preset = presetById(presetId);
   const [filter, setFilter] = useState<Filter>("tutte");
   const [pace, setPace] = usePace();
-  const [aiChosen, setAi] = useAiEnabled();
+  const [aiChosen, setAiChosen] = useAiEnabled();
   const { me } = useMe();
   // L'analisi AI è dei piani premium (Pro e Studio); in demo è sempre disponibile.
   const aiAllowed = !me || limitsOf(me.plan).ai;
@@ -106,7 +107,7 @@ export function Generatore() {
   );
 
   return (
-    <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0">
+    <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:pb-0 qhd:px-10">
       <PageTitle eyebrow={`Progetto · ${projectName}`} title="Generatore">
         <ImportButton />
         {/* Sul telefono "Genera reel" sta nella barra in fondo, sempre a portata di pollice. */}
@@ -169,7 +170,7 @@ export function Generatore() {
         <div
           role="radiogroup"
           aria-label="Preset per categoria"
-          className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+          className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none] qhd:grid-cols-5 qhd:gap-3"
         >
           {PRESETS.map((p) => {
             const on = p.id === preset.id;
@@ -180,7 +181,7 @@ export function Generatore() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setPreset(p.id)}
-                className={`flex min-w-0 items-stretch gap-2.5 overflow-hidden rounded-xl border-2 bg-card p-2 text-left transition max-md:w-[10.5rem] max-md:shrink-0 max-md:snap-start ${
+                className={`flex min-w-0 items-stretch gap-2.5 overflow-hidden rounded-xl border-2 bg-card p-2 text-left transition max-md:w-[10.5rem] max-md:shrink-0 max-md:snap-start qhd:gap-3 qhd:p-3 ${
                   on ? "border-accent" : "border-transparent hover:bg-white/5"
                 }`}
               >
@@ -190,9 +191,9 @@ export function Generatore() {
                   style={{ background: `linear-gradient(180deg, ${p.colors[0]}, ${p.colors[1]})` }}
                 />
                 <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
-                  <span className="truncate text-[0.8125rem] font-semibold">{p.label}</span>
-                  <span className="truncate text-[0.6875rem] text-muted">{p.hint}</span>
-                  <span className="text-[0.6875rem] text-faint tabular-nums">
+                  <span className="truncate text-[0.8125rem] font-semibold qhd:text-sm">{p.label}</span>
+                  <span className="truncate text-[0.6875rem] text-muted qhd:text-xs">{p.hint}</span>
+                  <span className="text-[0.6875rem] text-faint tabular-nums qhd:text-xs">
                     {p.length}s · {TRANSITIONS.find((t) => t.value === p.transition)?.label}
                     {p.maxClip ? ` · max ${String(p.maxClip).replace(".", ",")}s` : ""}
                   </span>
@@ -209,10 +210,10 @@ export function Generatore() {
         {lengthPicker}
       </div>
 
-      <div className="flex flex-wrap items-start gap-6 max-md:flex-col max-md:gap-4">
+      <div className="flex flex-wrap items-start gap-6 max-md:flex-col max-md:gap-4 qhd:grid qhd:grid-cols-[minmax(0,1.32fr)_minmax(38rem,0.98fr)] qhd:items-stretch">
         <section
           aria-label="Clip analizzate"
-          className="flex min-w-0 flex-[999_1_35rem] flex-col gap-4 max-md:w-full max-md:flex-none max-md:gap-3"
+          className="flex min-w-0 flex-[999_1_35rem] flex-col gap-4 max-md:w-full max-md:flex-none max-md:gap-3 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-white/[0.02] qhd:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[0.9375rem] text-ink-soft max-md:hidden">
@@ -254,7 +255,7 @@ export function Generatore() {
               const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 2;
               setSlide(atEnd ? visible.length - 1 : Math.round(el.scrollLeft / slideWidth()));
             }}
-            className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none]"
+            className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3.5 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:scroll-px-4 max-md:px-4 max-md:[scrollbar-width:none] qhd:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] qhd:gap-4"
           >
             {visible.map((c) => {
               const isSel = !excluded.includes(c.id);
@@ -270,7 +271,7 @@ export function Generatore() {
                     }`}
                   >
                     <div
-                      className="relative h-[7.375rem] max-md:aspect-square max-md:h-auto"
+                      className="relative h-[7.375rem] max-md:aspect-square max-md:h-auto qhd:aspect-video qhd:h-auto"
                       style={{ background: thumb(c) }}
                     >
                       <span
@@ -308,6 +309,21 @@ export function Generatore() {
                 </div>
               );
             })}
+            {allClips.length > 0 && (
+              <button
+                type="button"
+                onClick={() => requestImport("menu")}
+                className="hidden min-h-[14rem] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-white/[0.015] p-5 text-center transition hover:border-accent/50 hover:bg-white/[0.04] qhd:flex"
+              >
+                <span className="flex size-10 items-center justify-center rounded-full border border-accent/35 bg-accent/15 text-accent-soft">
+                  <IconPlus size={20} />
+                </span>
+                <span className="text-sm font-semibold text-ink-soft">Importa altre clip o foto</span>
+                <span className="max-w-[14rem] text-xs leading-relaxed text-faint">
+                  Trascina i file qui oppure clicca per aggiungere materiale al progetto
+                </span>
+              </button>
+            )}
           </div>
           {visible.length > 1 && (
             <div className="flex items-center justify-center gap-3 md:hidden">
@@ -337,99 +353,109 @@ export function Generatore() {
           <SocialWorks />
         </section>
 
-        <Card className="flex min-w-0 max-w-[22.5rem] flex-[1_1_18.75rem] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4">
-          <h2 className="text-[1.0625rem] font-semibold">Come sceglie le clip</h2>
-          <span className="-mt-3 text-xs text-faint">Preset: {preset.label}</span>
-          {weights.map((w) => {
-            const value = preset.weights[w.id];
-            return (
-              <div key={w.id} className="flex flex-col gap-2">
-                <div className="flex justify-between text-[0.8125rem]">
-                  <span className="text-ink-soft">{w.label}</span>
-                  <span className="font-bold">{value}%</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-white/10">
-                  <div className="h-1.5 rounded-full bg-accent transition-all" style={{ width: `${value}%` }} />
-                </div>
+        <Card className="flex min-w-0 max-w-[22.5rem] flex-[1_1_18.75rem] flex-col gap-5 p-5 max-md:w-full max-md:max-w-none max-md:flex-none max-md:p-4 qhd:max-w-none qhd:p-6">
+          <div className="flex flex-col gap-2 qhd:flex-row qhd:items-baseline qhd:justify-between qhd:border-b qhd:border-line qhd:pb-3.5">
+            <h2 className="text-[1.0625rem] font-semibold">Come sceglie le clip</h2>
+            <span className="text-xs text-faint qhd:font-medium qhd:text-accent-soft">Preset: {preset.label}</span>
+          </div>
+          <div className="flex flex-col gap-5 qhd:grid qhd:flex-1 qhd:grid-cols-2 qhd:gap-7">
+            <div className="contents qhd:flex qhd:flex-col qhd:gap-5">
+              <div className="order-1 flex flex-col gap-5 qhd:order-none">
+                {weights.map((w) => {
+                  const value = preset.weights[w.id];
+                  return (
+                    <div key={w.id} className="flex flex-col gap-2">
+                      <div className="flex justify-between text-[0.8125rem]">
+                        <span className="text-ink-soft">{w.label}</span>
+                        <span className="font-bold">{value}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-white/10">
+                        <div className="h-1.5 rounded-full bg-accent transition-all" style={{ width: `${value}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-          <hr className="border-line" />
-          <div className="flex flex-col gap-2.5 max-md:hidden">
-            <span className="text-[0.8125rem] text-ink-soft">Durata del reel</span>
-            {lengthPicker}
-          </div>
-          <div className="flex flex-col gap-2.5">
-            <span className="text-[0.8125rem] text-ink-soft">Ritmo del montaggio</span>
-            {pacePicker}
-            <span className="text-xs text-faint">
-              {music
-                ? `I tagli cadono sui battiti di «${music.name}».`
-                : "Senza musica il ritmo segue la categoria. Carica un brano nell'Editor per tagliare a tempo."}
-            </span>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[0.8125rem] text-ink-soft">Analisi avanzata (AI)</span>
-              <span className="text-xs leading-relaxed text-faint">
-                Riconosce le scene adatte alla categoria, sceglie l&apos;apertura più d&apos;impatto ed evita le
-                inquadrature quasi uguali. Gira nel browser: la prima volta scarica il modello ({AI_MODEL_MB} MB), poi
-                ogni clip si analizza una volta sola.
-              </span>
-              {!aiAllowed && (
-                <span className="text-xs font-semibold text-accent-soft">
-                  Disponibile con Pro e Studio ·{" "}
-                  <Link href="/abbonamento" className="underline">
-                    vedi i piani
-                  </Link>
+              <hr className="order-2 border-line qhd:hidden" />
+              <div className="order-7 flex flex-col gap-1.5 qhd:order-none">
+                <span className="text-[0.8125rem] text-ink-soft">Stile</span>
+                <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[0.9375rem] font-medium">{preset.style}</span>
+                <span className="text-xs text-faint">
+                  Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} · di ogni
+                  clip il tratto migliore
+                  {preset.preferVertical ? " · priorità alle clip verticali" : ""}
                 </span>
-              )}
+              </div>
+              <p className="order-8 text-xs leading-relaxed text-faint qhd:order-none qhd:mt-auto qhd:rounded-xl qhd:border qhd:border-line qhd:bg-white/[0.03] qhd:p-3.5">
+                Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori, senza servizi
+                esterni. Lo showreel si apre con l&apos;immagine più forte, mette le scene più dinamiche nei punti
+                intensi e chiude con i contatti. Clicca una clip per includerla o escluderla.
+              </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={ai}
-              aria-label="Analisi avanzata (AI)"
-              disabled={!aiAllowed}
-              onClick={() => setAi(!ai)}
-              className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${ai ? "bg-accent" : "bg-white/15"}`}
-            >
-              <span
-                className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform ${ai ? "translate-x-5" : ""}`}
-              />
-            </button>
+            <div className="contents qhd:flex qhd:flex-col qhd:gap-5 qhd:border-l qhd:border-line qhd:pl-7">
+              <div className="order-3 flex flex-col gap-2.5 max-md:hidden qhd:order-none">
+                <span className="text-[0.8125rem] text-ink-soft">Durata del reel</span>
+                {lengthPicker}
+              </div>
+              <div className="order-4 flex flex-col gap-2.5 qhd:order-none">
+                <span className="text-[0.8125rem] text-ink-soft">Ritmo del montaggio</span>
+                {pacePicker}
+                <span className="text-xs text-faint">
+                  {music
+                    ? `I tagli cadono sui battiti di «${music.name}».`
+                    : "Senza musica il ritmo segue la categoria. Carica un brano nell'Editor per tagliare a tempo."}
+                </span>
+              </div>
+              <div className="order-5 flex items-start gap-3 qhd:order-none">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[0.8125rem] text-ink-soft">Analisi avanzata (AI)</span>
+                  <span className="text-xs leading-relaxed text-faint">
+                    Riconosce le scene adatte alla categoria, sceglie l&apos;apertura più d&apos;impatto ed evita le
+                    inquadrature quasi uguali. Gira nel browser: la prima volta scarica il modello ({AI_MODEL_MB} MB),
+                    poi ogni clip si analizza una volta sola.
+                  </span>
+                  {!aiAllowed && (
+                    <span className="text-xs font-semibold text-accent-soft">
+                      Disponibile con Pro e Studio ·{" "}
+                      <Link href="/abbonamento" className="underline">
+                        vedi i piani
+                      </Link>
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={ai}
+                  aria-label="Analisi avanzata (AI)"
+                  disabled={!aiAllowed}
+                  onClick={() => setAi(!ai)}
+                  className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${ai ? "bg-accent" : "bg-white/15"}`}
+                >
+                  <span
+                    className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform ${ai ? "translate-x-5" : ""}`}
+                  />
+                </button>
+              </div>
+              <div className="order-6 flex flex-col gap-2.5 qhd:order-none">
+                <span className="text-[0.8125rem] text-ink-soft">Sottopancia automatici</span>
+                <Segmented<Captions>
+                  label="Sottopancia automatici"
+                  value={captions}
+                  onChange={setCaptions}
+                  options={[
+                    { value: "off", label: "No" },
+                    { value: "it", label: "Italiano" },
+                    { value: "en", label: "English" },
+                  ]}
+                />
+                <span className="text-xs text-faint">
+                  Alla prima comparsa di ogni lavoro: titolo, cliente e tipo dai Lavori della Cronologia, altrimenti il
+                  nome della clip. Si modificano nell&apos;Editor come gli altri testi.
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="flex flex-col gap-2.5">
-            <span className="text-[0.8125rem] text-ink-soft">Sottopancia automatici</span>
-            <Segmented<Captions>
-              label="Sottopancia automatici"
-              value={captions}
-              onChange={setCaptions}
-              options={[
-                { value: "off", label: "No" },
-                { value: "it", label: "Italiano" },
-                { value: "en", label: "English" },
-              ]}
-            />
-            <span className="text-xs text-faint">
-              Alla prima comparsa di ogni lavoro: titolo, cliente e tipo dai Lavori della Cronologia, altrimenti il nome
-              della clip. Si modificano nell&apos;Editor come gli altri testi.
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[0.8125rem] text-ink-soft">Stile</span>
-            <span className="rounded-lg bg-white/5 px-3.5 py-3 text-[0.9375rem] font-medium">{preset.style}</span>
-            <span className="text-xs text-faint">
-              Transizione: {TRANSITIONS.find((t) => t.value === preset.transition)?.label.toLowerCase()} · di ogni clip
-              il tratto migliore
-              {preset.preferVertical ? " · priorità alle clip verticali" : ""}
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-faint">
-            Il punteggio è calcolato nel browser da nitidezza, esposizione, movimento e colori, senza servizi esterni.
-            Lo showreel si apre con l&apos;immagine più forte, mette le scene più dinamiche nei punti intensi e chiude
-            con i contatti. Clicca una clip per includerla o escluderla.
-          </p>
         </Card>
       </div>
 
