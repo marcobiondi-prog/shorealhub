@@ -149,7 +149,14 @@
 /* Riquadro del logo: blu cobalto con riflessi leggeri da obiettivo negli angoli (bianco, viola, azzurro). */
 @utility bg-logo {
   background:
-    radial-gradient(circle at 10% 8%, rgb(255 255 255 / 0.55) 0, rgb(255 255 255 / 0.12) 9%, transparent 24%),
+    radial-gradient(
+      circle at 10% 8%,
+      rgb(255 255 255 / 0.6) 0,
+      rgb(210 160 255 / 0.65) 7%,
+      rgb(150 85 255 / 0.42) 20%,
+      rgb(130 70 255 / 0.16) 34%,
+      transparent 50%
+    ),
     radial-gradient(circle at 92% 6%, rgb(176 120 255 / 0.55) 0, rgb(150 100 255 / 0.15) 14%, transparent 34%),
     radial-gradient(circle at 6% 94%, rgb(80 170 255 / 0.5) 0, rgb(80 170 255 / 0.12) 14%, transparent 34%),
     radial-gradient(circle at 90% 92%, rgb(210 170 255 / 0.35) 0, rgb(160 110 255 / 0.1) 10%, transparent 26%),
