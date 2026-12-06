@@ -10,7 +10,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
     <div className="min-h-dvh">
       <header className="bg-nav">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-6 py-5 text-white">
-          <span className="flex size-[1.875rem] items-center justify-center rounded-[0.5rem] bg-[#f4f6fa] text-navy-900">
+          <span className="flex size-[1.875rem] items-center justify-center rounded-[0.5rem] bg-[#0047ab] text-white">
             <LogoMark size={1.625} />
           </span>
           <Link href="/login" className="text-base font-bold">
