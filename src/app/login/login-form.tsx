@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button, Segmented } from "@/components/ui";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
-import { setupGoogleSignIn } from "@/lib/google/one-tap";
 
 type Mode = "accedi" | "registrati";
 
@@ -17,7 +16,7 @@ function safeNext(raw: string | null) {
   return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
 }
 
-export function LoginForm({ googleClientId }: { googleClientId?: string }) {
+export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -31,46 +30,6 @@ export function LoginForm({ googleClientId }: { googleClientId?: string }) {
   const [error, setError] = useState<string | null>(params.get("error"));
   const [info, setInfo] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
-  /** Pulsante e pannello di Google pronti (altrimenti resta il pulsante che apre la pagina di Google). */
-  const [panel, setPanel] = useState<Awaited<ReturnType<typeof setupGoogleSignIn>> | null>(null);
-  const buttonBox = useRef<HTMLDivElement>(null);
-
-  // Pannello di Google: sul telefono sale dal basso con gli account, nei colori del tema del telefono.
-  useEffect(() => {
-    if (!google || !googleClientId || !supabase) return;
-    let live = true;
-    setupGoogleSignIn(googleClientId, async (token, nonce) => {
-      setBusy(true);
-      setError(null);
-      const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token, nonce });
-      if (error) {
-        setBusy(false);
-        setError(translate(error.message));
-        return;
-      }
-      router.replace(next);
-      router.refresh();
-    })
-      .then((p) => {
-        if (!live) return;
-        setPanel(p);
-        // Il pannello si propone da solo all'apertura della pagina (Google lo limita se lo chiudi spesso).
-        if (!params.get("error")) p.prompt();
-      })
-      .catch(() => {
-        /* script di Google non raggiungibile: resta il pulsante normale */
-      });
-    return () => {
-      live = false;
-    };
-  }, [google, googleClientId, supabase, router, next, params]);
-
-  useEffect(() => {
-    if (panel && buttonBox.current)
-      panel.renderButton(buttonBox.current, mode === "accedi" ? "signin_with" : "signup_with");
-  }, [panel, mode]);
-
-  useEffect(() => () => panel?.cancel(), [panel]);
 
   // Il pulsante Google compare solo se il provider è attivo nel progetto Supabase.
   useEffect(() => {
@@ -222,19 +181,11 @@ export function LoginForm({ googleClientId }: { googleClientId?: string }) {
           <div className="flex items-center gap-3 text-xs text-faint">
             <span className="h-px flex-1 bg-line-strong" /> oppure <span className="h-px flex-1 bg-line-strong" />
           </div>
-          {/* Pulsante di Google (apre il pannello); finché non è pronto, il pulsante che apre la pagina di Google.
-              color-scheme light: altrimenti il riquadro di Google, chiaro dentro una pagina scura, si riempie di bianco. */}
-          <div
-            ref={buttonBox}
-            aria-busy={busy}
-            className={`flex min-h-11 w-full items-center justify-center [color-scheme:light] ${panel ? "" : "hidden"} ${busy ? "pointer-events-none opacity-60" : ""}`}
-          />
           <button
             type="button"
             onClick={() => void withGoogle()}
             disabled={busy}
-            hidden={!!panel}
-            className="flex min-h-11 items-center justify-center gap-3 rounded-lg border border-[#8e918f] bg-[#131314] text-[0.9375rem] font-medium text-[#e3e3e3] hover:bg-[#1f1f20] disabled:opacity-60"
+            className="flex min-h-11 items-center justify-center gap-3 rounded-lg border border-[#8e918f] bg-[#131314] text-[0.9375rem] font-medium text-[#e3e3e3] transition hover:bg-[#1f1f20] disabled:opacity-60"
           >
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
               <path
