@@ -103,7 +103,7 @@
 }
 
 @custom-variant qhd {
-  @media (width >= 2048px) {
+  @media (width >= 1960px) {
     &:where(html:not(.force-portrait) *) {
       @slot;
     }

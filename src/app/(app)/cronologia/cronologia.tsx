@@ -16,7 +16,7 @@ type Tab = "showreel" | "lavori";
 /** Fila di miniature delle clip (al massimo `max`). */
 function Strip({ clips, max = 6 }: { clips: Clip[]; max?: number }) {
   return (
-    <div className="flex h-12 gap-1 overflow-hidden rounded-lg">
+    <div className="flex h-12 gap-1 overflow-hidden rounded-lg qhd:h-20">
       {clips.slice(0, max).map((c, i) => (
         <div key={`${c.id}-${i}`} className="min-w-0 flex-1" style={{ background: thumb(c) }} />
       ))}
@@ -98,7 +98,7 @@ export function Cronologia() {
   };
 
   return (
-    <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:py-4">
+    <main data-haptics className="flex flex-col gap-6 px-8 py-7 max-md:gap-4 max-md:px-4 max-md:py-4 qhd:px-10">
       <PageTitle eyebrow="Showreel e lavori" title="Cronologia">
         <Button variant="danger" disabled={reel.length === 0} onClick={() => setConfirm({ kind: "svuota" })}>
           <IconTrash size={16} /> Svuota reel
@@ -120,7 +120,10 @@ export function Cronologia() {
       />
 
       {tab === "showreel" && (
-        <section className="flex flex-col gap-3" aria-label="Showreel salvati">
+        <section
+          className="flex flex-col gap-3 qhd:gap-5 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-white/[0.02] qhd:p-6"
+          aria-label="Showreel salvati"
+        >
           <p className="text-sm text-muted">
             Ogni showreel creato col Generatore o esportato si salva qui da solo. Riaprirlo sostituisce il montaggio
             attuale (si può annullare dall&apos;Editor).
@@ -134,11 +137,11 @@ export function Cronologia() {
               </Button>
             </Card>
           )}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3.5 qhd:grid-cols-4 qhd:gap-5">
             {saved?.map((item) => {
               const clips = item.timeline.map((e) => byId.get(e.clip_id)).filter((c): c is Clip => !!c);
               return (
-                <Card key={item.id} className="flex flex-col gap-3 p-3.5">
+                <Card key={item.id} className="flex flex-col gap-3 p-3.5 qhd:gap-4 qhd:p-5">
                   <Strip clips={clips} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-[0.9375rem] font-semibold">{item.mark.label}</span>
@@ -179,7 +182,10 @@ export function Cronologia() {
       )}
 
       {tab === "lavori" && (
-        <section className="flex flex-col gap-3" aria-label="Lavori">
+        <section
+          className="flex flex-col gap-3 qhd:gap-5 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-white/[0.02] qhd:p-6"
+          aria-label="Lavori"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">
               I lavori raccolgono le clip per cliente, tipo e data. Una clip appartiene a un solo lavoro.
@@ -198,13 +204,13 @@ export function Cronologia() {
               Nessun lavoro. Creane uno e scegli le clip che gli appartengono: qui li trovi in ordine di data.
             </Card>
           )}
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-3 qhd:grid qhd:grid-cols-2 qhd:gap-5">
             {works.map((w) => {
               const clips = w.clipIds.map((id) => byId.get(id)).filter((c): c is Clip => !!c);
               const seconds = clips.reduce((t, c) => t + c.seconds, 0);
               return (
                 <li key={w.id}>
-                  <Card className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-4 p-3.5 max-md:grid-cols-1 max-md:gap-3">
+                  <Card className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-4 p-3.5 max-md:grid-cols-1 max-md:gap-3 qhd:p-5">
                     <div className="flex flex-col text-center max-md:hidden">
                       <span className="text-[1.375rem] leading-none font-bold">
                         {w.date ? new Date(w.date + "T12:00:00").getDate() : "—"}
