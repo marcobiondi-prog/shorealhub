@@ -16,16 +16,16 @@
   --color-line: rgb(255 255 255 / 0.08);
   --color-line-strong: rgb(255 255 255 / 0.14);
 
-  --color-navy-900: #1a2a52;
-  --color-navy-800: #1c3266;
-  --color-navy-700: #22428a;
-  --color-nav-text: #dce4f3;
-  --color-nav-muted: #9fb0d0;
+  --color-navy-900: #1b1c20;
+  --color-navy-800: #202125;
+  --color-navy-700: #26272c;
+  --color-nav-text: #e4e6ea;
+  --color-nav-muted: #a3a7af;
 
-  --color-accent: #6f97ee;
-  --color-accent-soft: #8fb1f5;
-  --color-accent-strong: #2e5bc9;
-  --color-accent-deep: #1d3f94;
+  --color-accent: #a585ff;
+  --color-accent-soft: #c3adff;
+  --color-accent-strong: #7a4fe0;
+  --color-accent-deep: #5a35b0;
   --color-success: #3fbf7f;
   --color-warning: #f2c46b;
   --color-danger: #f29a8a;
@@ -139,11 +139,11 @@
 }
 
 @utility bg-nav {
-  background: linear-gradient(180deg, #1a2a52 0%, #1c3266 55%, #22428a 100%);
+  background: #1b1c20;
 }
 
 @utility bg-primary {
-  background: linear-gradient(180deg, #2e5bc9, #1d3f94);
+  background: linear-gradient(180deg, #7a4fe0, #5a35b0);
 }
 
 /* Riquadro del logo: blu cobalto con riflessi leggeri da obiettivo negli angoli (bianco, viola, azzurro). */

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1a2a52",
+  themeColor: "#1b1c20",
   colorScheme: "dark",
   viewportFit: "cover",
   // È un'app: niente zoom con due dita né ingrandimento quando si tocca un campo di testo.

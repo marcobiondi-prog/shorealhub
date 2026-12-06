@@ -156,7 +156,7 @@ function DemoVoice({ children }: { children: ReactNode }) {
 
   const membersOf = useCallback(
     (id: string): RoomPerson[] => [
-      ...(joined === id && me ? [{ id: "me", name: me.name, initials: me.initials, color: "#2e5bc9", muted }] : []),
+      ...(joined === id && me ? [{ id: "me", name: me.name, initials: me.initials, color: "#7a4fe0", muted }] : []),
       ...(DEMO_ROOM_PEOPLE[id] ?? []).map(([initials, color, name], k) => ({
         id: initials,
         name,
