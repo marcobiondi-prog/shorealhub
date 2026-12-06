@@ -88,7 +88,7 @@ export function SceneLinks({ scenes }: { scenes: { x: number; y: number }[] }) {
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible">
       <defs>
         <marker id="freccia-scena" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0 0L10 5L0 10z" fill="rgb(111 151 238 / 0.8)" />
+          <path d="M0 0L10 5L0 10z" fill="rgb(165 133 255 / 0.8)" />
         </marker>
       </defs>
       {scenes.slice(1).map((b, i) => {
@@ -107,7 +107,7 @@ export function SceneLinks({ scenes }: { scenes: { x: number; y: number }[] }) {
             key={i}
             d={d}
             fill="none"
-            stroke="rgb(111 151 238 / 0.55)"
+            stroke="rgb(165 133 255 / 0.55)"
             strokeWidth="2.5"
             strokeDasharray="7 6"
             markerEnd="url(#freccia-scena)"
