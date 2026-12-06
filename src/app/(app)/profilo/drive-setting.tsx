@@ -124,8 +124,8 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
   const ratio = quota?.limit ? Math.min(1, quota.usage / quota.limit) : 0;
 
   return (
-    <Card className="flex max-w-2xl lg:max-w-none flex-col gap-4 p-6 max-md:p-4">
-      <div className="flex items-start justify-between gap-4">
+    <Card className="flex max-w-2xl flex-col gap-4 p-6 max-md:p-4 lg:max-w-none qhd:h-full qhd:gap-6 qhd:p-8">
+      <div className="flex items-start justify-between gap-4 qhd:border-b qhd:border-line qhd:pb-5">
         <div className="flex flex-col gap-1">
           <span className="font-semibold">Archivio dei file</span>
           <span className="text-sm text-muted">
@@ -158,7 +158,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
       {drive.connected ? (
         <>
           {quota && (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 qhd:rounded-xl qhd:border qhd:border-line qhd:bg-white/[0.025] qhd:p-4">
               <div className="flex items-baseline justify-between gap-2 text-[0.8125rem]">
                 <span className="text-muted">Spazio Google (Drive, Gmail, Foto)</span>
                 <span className="font-semibold tabular-nums">
@@ -203,15 +203,17 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
             </button>
           </label>
 
-          <div className="flex flex-col gap-2 border-t border-line pt-4">
-            <span className="text-sm font-medium">File ancora su Reelhub</span>
-            <span className="text-xs text-faint">
-              {pending === null
-                ? "Controllo…"
-                : pending === 0
-                  ? "Nessuno: tutti i file sono già su Google Drive."
-                  : `${pending} file${usage ? ` · ${formatBytes(usage.bytes)} usati su Reelhub` : ""}. Spostali per liberare spazio.`}
-            </span>
+          <div className="flex flex-col gap-2 border-t border-line pt-4 qhd:flex-1 qhd:border-t-0 qhd:pt-0">
+            <div className="flex flex-col gap-1 qhd:rounded-xl qhd:border qhd:border-line qhd:bg-white/[0.025] qhd:p-4">
+              <span className="text-sm font-medium">File ancora su Reelhub</span>
+              <span className="text-xs text-faint">
+                {pending === null
+                  ? "Controllo…"
+                  : pending === 0
+                    ? "Nessuno: tutti i file sono già su Google Drive."
+                    : `${pending} file${usage ? ` · ${formatBytes(usage.bytes)} usati su Reelhub` : ""}. Spostali per liberare spazio.`}
+              </span>
+            </div>
             {move && (
               <div className="flex flex-col gap-1">
                 <div
@@ -233,7 +235,7 @@ export function DriveSetting({ me, demo }: { me: Me; demo?: boolean }) {
                 </span>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 qhd:mt-auto qhd:pt-3">
               <Button variant="primary" disabled={busy || !pending} onClick={moveAll}>
                 {busy ? "Spostamento…" : "Sposta i file su Google Drive"}
               </Button>

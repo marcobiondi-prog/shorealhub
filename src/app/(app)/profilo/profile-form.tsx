@@ -52,20 +52,28 @@ function Form({ me }: { me: Me }) {
 
   return (
     // Su schermi larghi (computer, tablet orizzontale) due colonne: dati del profilo a sinistra, impostazioni a destra.
-    <main className="flex max-w-[112.5rem] flex-col gap-6 px-8 py-7 max-md:px-4 lg:grid lg:grid-cols-2 lg:items-start">
+    <main className="flex max-w-[112.5rem] flex-col gap-6 px-8 py-7 max-md:px-4 lg:grid lg:grid-cols-2 lg:items-start qhd:max-w-none qhd:items-stretch qhd:gap-8 qhd:px-10">
       <div className="lg:col-span-2">
         <PageTitle eyebrow={me.email} title="Profilo" />
       </div>
-      <Card className="flex max-w-2xl flex-col gap-5 p-6 lg:max-w-none">
-        <div className="flex items-center gap-4">
-          <Avatar name={name || me.name} color={me.color} src={me.avatar} size={64} />
-          <div className="flex flex-col gap-0.5">
-            <span className="text-lg font-semibold">{name || me.name}</span>
-            <span className="text-sm text-muted">{planLabel(me.plan)}</span>
+      <Card className="flex max-w-2xl flex-col gap-5 p-6 lg:max-w-none qhd:gap-6 qhd:p-8">
+        <div className="flex items-center justify-between gap-4 qhd:border-b qhd:border-line qhd:pb-5">
+          <div className="flex items-center gap-4">
+            <Avatar name={name || me.name} color={me.color} src={me.avatar} size={64} />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-lg font-semibold qhd:text-xl">{name || me.name}</span>
+              <span className="text-sm text-muted qhd:hidden">{planLabel(me.plan)}</span>
+              {(role || city) && (
+                <span className="hidden text-sm text-muted qhd:inline">{[role, city].filter(Boolean).join(" · ")}</span>
+              )}
+            </div>
           </div>
+          <span className="hidden rounded-full border border-accent/35 bg-accent/15 px-3.5 py-1 text-xs font-semibold text-accent-soft qhd:inline-flex">
+            {planLabel(me.plan)}
+          </span>
         </div>
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-1 flex-col gap-4 qhd:gap-5"
           onSubmit={async (e) => {
             e.preventDefault();
             setStatus("saving");
@@ -117,7 +125,7 @@ function Form({ me }: { me: Me }) {
           <span id="contatti-aiuto" className="-mt-2.5 text-xs text-faint">
             Nome, ruolo, città e contatti sono i testi predefiniti dei titoli del reel.
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 qhd:mt-auto qhd:pt-2">
             <Button type="submit" variant="primary" disabled={!dirty || status === "saving"}>
               {status === "saving" ? "Salvataggio…" : "Salva"}
             </Button>
@@ -130,7 +138,7 @@ function Form({ me }: { me: Me }) {
           </div>
         </form>
       </Card>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 qhd:h-full">
         <DriveSetting me={me} demo={!isSupabaseConfigured} />
         <HapticsSetting />
       </div>
