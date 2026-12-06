@@ -504,7 +504,7 @@ export function LiveChat() {
       {/* Elenco dei canali */}
       <nav
         aria-label="Canali"
-        className={`flex w-[18.75rem] shrink-0 flex-col border-r border-line bg-bar max-md:w-full ${chosen ? "max-md:hidden" : ""}`}
+        className={`flex w-[18.75rem] shrink-0 flex-col border-r border-line bg-bar max-md:w-full qhd:w-[24rem] ${chosen ? "max-md:hidden" : ""}`}
       >
         <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
           <h1 className="text-xl font-bold">Discussioni</h1>
@@ -703,14 +703,29 @@ export function LiveChat() {
 
         <div
           ref={list}
-          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3"
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 py-5 max-md:px-3 qhd:px-10"
           aria-live="polite"
         >
-          <div className="flex-1" />
+          <div className={messages.length === 0 ? "flex-1 qhd:hidden" : "flex-1"} />
           {loading ? (
             <p className="text-center text-sm text-faint">Caricamento…</p>
           ) : messages.length === 0 ? (
-            <p className="text-center text-sm text-faint">Nessun messaggio in #{channelId}. Scrivi il primo.</p>
+            <div className="flex flex-col items-center justify-center qhd:m-auto qhd:w-full qhd:max-w-[34rem] qhd:gap-3.5 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-white/[0.025] qhd:px-10 qhd:py-9 qhd:text-center">
+              <span
+                aria-hidden="true"
+                className="hidden size-14 items-center justify-center rounded-2xl border border-accent/35 bg-accent/15 text-2xl font-bold text-accent-soft qhd:flex"
+              >
+                #
+              </span>
+              <h2 className="hidden text-xl font-bold qhd:block">Benvenuto in #{channelId}</h2>
+              <p className="text-center text-sm text-faint qhd:text-[0.9375rem] qhd:leading-relaxed qhd:text-muted">
+                <span className="qhd:hidden">Nessun messaggio in #{channelId}. Scrivi il primo.</span>
+                <span className="hidden qhd:inline">
+                  {channel?.topic ? `${channel.topic}. ` : ""}Nessun messaggio ancora: scrivi il primo messaggio o
+                  allega uno showreel qui sotto.
+                </span>
+              </p>
+            </div>
           ) : search && shownMessages.length === 0 ? (
             <p className="text-center text-sm text-faint">Nessun messaggio contiene «{search}».</p>
           ) : null}
@@ -850,7 +865,7 @@ export function LiveChat() {
           </div>
         ) : (
           <form
-            className="relative px-6 pt-2 pb-5 max-md:px-3 max-md:pb-3"
+            className="relative px-6 pt-2 pb-5 max-md:px-3 max-md:pb-3 qhd:mx-auto qhd:w-full qhd:max-w-[68rem] qhd:px-8 qhd:pb-7"
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -910,12 +925,12 @@ export function LiveChat() {
       </main>
 
       {/* Informazioni sul canale, solo su schermi larghi */}
-      <aside className="flex w-[16.25rem] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-5 py-5 max-xl:hidden">
-        <section className="flex flex-col gap-1.5">
+      <aside className="flex w-[16.25rem] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line px-5 py-5 max-xl:hidden qhd:w-[23rem] qhd:gap-5 qhd:bg-white/[0.01] qhd:px-6 qhd:py-6">
+        <section className="flex flex-col gap-1.5 qhd:gap-2.5 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-card qhd:p-5">
           <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Informazioni</h3>
           <p className="text-[0.875rem] leading-relaxed text-ink-soft">{channel?.topic ?? ""}</p>
         </section>
-        <section className="flex flex-col gap-2.5">
+        <section className="flex flex-col gap-2.5 qhd:gap-3 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-card qhd:p-5">
           <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">
             Online ora · {onlineIds.length}
           </h3>
@@ -925,7 +940,7 @@ export function LiveChat() {
               <div key={id} className="flex items-center gap-2.5">
                 <span className="relative">
                   <Avatar name={p.name} initials={p.initials} color={p.color} src={p.avatar} size={32} />
-                  <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas bg-success" />
+                  <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas bg-success qhd:border-card" />
                 </span>
                 <span className="truncate text-[0.875rem]">{id === me?.id ? `${p.name} (tu)` : p.name}</span>
               </div>
@@ -935,7 +950,7 @@ export function LiveChat() {
             <span className="text-[0.8125rem] text-faint">e altri {onlineIds.length - 12}</span>
           )}
         </section>
-        <section className="flex flex-col gap-2.5">
+        <section className="flex flex-col gap-2.5 qhd:gap-3 qhd:rounded-2xl qhd:border qhd:border-line qhd:bg-card qhd:p-5">
           <h3 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-faint uppercase">Reel condivisi</h3>
           {sharedReels.length === 0 ? (
             <p className="text-[0.8125rem] text-faint">Ancora nessun reel in questo canale.</p>
