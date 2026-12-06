@@ -887,7 +887,8 @@ export function Editor() {
         </span>
       </div>
 
-      <div ref={wrap} className="max-md:order-3">
+      {/* La timeline ha un proprio contesto di livelli (isolate): le etichette fisse delle tracce non passano sopra il monitor. */}
+      <div ref={wrap} className="isolate max-md:order-3">
         <Timeline
           reel={reel}
           starts={times.starts}
