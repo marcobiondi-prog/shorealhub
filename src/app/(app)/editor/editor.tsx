@@ -17,6 +17,9 @@ import {
 } from "@/components/icons";
 import { thumb } from "@/lib/data";
 import { formatTime, useReel } from "@/lib/reel-store";
+import { formatInfo, useReelFormat } from "@/lib/reel-format";
+import { FormatPicker } from "@/components/format-picker";
+import { useCompactPreview } from "@/lib/use-compact-preview";
 import { signedUrls } from "@/lib/supabase/clips";
 import { EffectControls, type EffectTab, type PreviewKind } from "./effect-controls";
 import { Monitor } from "./monitor";
@@ -64,6 +67,12 @@ export function Editor() {
   const total = times.total;
   const play = usePlayback(total);
   const { t } = play;
+  const [format, setFormat] = useReelFormat(r.projectId);
+  const fmt = formatInfo(format);
+  const page = useRef<HTMLElement>(null);
+  const monitorBox = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  const compact = useCompactPreview(monitorBox, page, spacer);
   /** Una sola selezione alla volta: una clip oppure un livello (testo, overlay, audio). */
   const [selId, setSelIdRaw] = useState<string | null>(null);
   const [layerSel, setLayerSel] = useState<{ kind: "text" | "overlay" | "audio" | "shape"; id: string } | null>(null);
@@ -418,6 +427,7 @@ export function Editor() {
 
   return (
     <main
+      ref={page}
       data-haptics
       className={`flex flex-1 flex-col gap-3 px-5 py-5 max-md:px-3 ${sel || selText || selOverlay || selAudio || selShape ? "max-md:pb-[calc(19rem+env(safe-area-inset-bottom))]" : ""}`}
     >
@@ -470,111 +480,124 @@ export function Editor() {
           ))}
         </section>
 
-        <Monitor
-          item={current}
-          start={times.starts[index] ?? 0}
-          t={t}
-          total={total}
-          rate={play.rate}
-          url={current?.storagePath ? urls[current.storagePath] : undefined}
-          outgoing={outgoing}
-          titles={titles}
-          music={music}
-          texts={texts}
-          selTextId={selTextId}
-          onSelectText={selectText}
-          onMoveText={(id, x, y) => r.updateText(id, { x, y }, `move:${id}`)}
-          overlays={overlays}
-          clips={allClips}
-          urls={urls}
-          selOverlayId={selOverlayId}
-          onSelectOverlay={selectOverlay}
-          onMoveOverlay={(id, x, y) => r.updateOverlay(id, { x, y }, `omove:${id}`)}
-          shapes={shapes}
-          selShapeId={selShapeId}
-          onSelectShape={selectShape}
-          onMoveShape={(id, x, y) => r.updateShape(id, { x, y }, `smove:${id}`)}
-          audios={audios}
-          mute={recording !== null}
+        {/* Sul telefono il monitor resta fermo in alto e si riduce scorrendo, come l'anteprima di Esporta. */}
+        <div
+          ref={monitorBox}
+          className="flex min-w-0 flex-col md:contents max-md:sticky max-md:top-[calc(3.5rem+env(safe-area-inset-top))] max-md:z-20 max-md:order-1 max-md:-mx-3 max-md:bg-canvas max-md:px-3 max-md:pt-1 max-md:pb-2 max-md:shadow-[0_10px_16px_-12px_rgb(0_0_0/0.8)]"
         >
-          <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-            <span className="min-w-[9.375rem] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
-              {timecode(t)} <span className="font-normal text-faint">/ {timecode(total)}</span>
-            </span>
-            <div className="flex flex-1 items-center justify-center gap-1 max-md:order-last max-md:basis-full max-md:justify-between max-md:border-t max-md:border-white/10 max-md:pt-2">
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => jumpEdit(-1)}
-                aria-label="Punto di montaggio precedente"
-                title="Punto di montaggio precedente (↑)"
-              >
-                ⇤
-              </button>
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => play.seek(t - 1 / FPS)}
-                aria-label="Fotogramma precedente"
-                title="Fotogramma precedente (←)"
-              >
-                ◂
-              </button>
-              <button
-                type="button"
-                onClick={play.toggle}
-                aria-label={play.playing ? "Pausa" : "Riproduci"}
-                title="Riproduci / pausa (Spazio)"
-                className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 max-md:size-12"
-              >
-                {play.playing ? <IconPause size={16} /> : <IconPlay size={16} />}
-              </button>
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => play.seek(t + 1 / FPS)}
-                aria-label="Fotogramma successivo"
-                title="Fotogramma successivo (→)"
-              >
-                ▸
-              </button>
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => jumpEdit(1)}
-                aria-label="Punto di montaggio successivo"
-                title="Punto di montaggio successivo (↓)"
-              >
-                ⇥
-              </button>
-              {play.rate !== 0 && play.rate !== 1 && (
-                <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-xs tabular-nums">
-                  {play.rate > 0 ? "▶" : "◀"} {Math.abs(play.rate)}×
-                </span>
-              )}
+          <Monitor
+            ratio={fmt.ratio}
+            showName
+            label={`Monitor del programma · ${fmt.label} ${fmt.id}`}
+            screenClassName={`relative aspect-video w-full overflow-hidden bg-black lg:aspect-auto lg:min-h-0 lg:flex-1 max-md:aspect-auto max-md:transition-[height] max-md:duration-200 ${
+              compact ? "max-md:h-[min(17vh,9.375rem)]" : "max-md:h-[min(34vh,18.75rem)]"
+            }`}
+            item={current}
+            start={times.starts[index] ?? 0}
+            t={t}
+            total={total}
+            rate={play.rate}
+            url={current?.storagePath ? urls[current.storagePath] : undefined}
+            outgoing={outgoing}
+            titles={titles}
+            music={music}
+            texts={texts}
+            selTextId={selTextId}
+            onSelectText={selectText}
+            onMoveText={(id, x, y) => r.updateText(id, { x, y }, `move:${id}`)}
+            overlays={overlays}
+            clips={allClips}
+            urls={urls}
+            selOverlayId={selOverlayId}
+            onSelectOverlay={selectOverlay}
+            onMoveOverlay={(id, x, y) => r.updateOverlay(id, { x, y }, `omove:${id}`)}
+            shapes={shapes}
+            selShapeId={selShapeId}
+            onSelectShape={selectShape}
+            onMoveShape={(id, x, y) => r.updateShape(id, { x, y }, `smove:${id}`)}
+            audios={audios}
+            mute={recording !== null}
+          >
+            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
+              <span className="min-w-[9.375rem] text-sm font-semibold text-[#ff8a8a] tabular-nums max-md:min-w-0">
+                {timecode(t)} <span className="font-normal text-faint">/ {timecode(total)}</span>
+              </span>
+              <div className="flex flex-1 items-center justify-center gap-1 max-md:order-last max-md:basis-full max-md:justify-between max-md:border-t max-md:border-white/10 max-md:pt-2">
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => jumpEdit(-1)}
+                  aria-label="Punto di montaggio precedente"
+                  title="Punto di montaggio precedente (↑)"
+                >
+                  ⇤
+                </button>
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => play.seek(t - 1 / FPS)}
+                  aria-label="Fotogramma precedente"
+                  title="Fotogramma precedente (←)"
+                >
+                  ◂
+                </button>
+                <button
+                  type="button"
+                  onClick={play.toggle}
+                  aria-label={play.playing ? "Pausa" : "Riproduci"}
+                  title="Riproduci / pausa (Spazio)"
+                  className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 max-md:size-12"
+                >
+                  {play.playing ? <IconPause size={16} /> : <IconPlay size={16} />}
+                </button>
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => play.seek(t + 1 / FPS)}
+                  aria-label="Fotogramma successivo"
+                  title="Fotogramma successivo (→)"
+                >
+                  ▸
+                </button>
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => jumpEdit(1)}
+                  aria-label="Punto di montaggio successivo"
+                  title="Punto di montaggio successivo (↓)"
+                >
+                  ⇥
+                </button>
+                {play.rate !== 0 && play.rate !== 1 && (
+                  <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-xs tabular-nums">
+                    {play.rate > 0 ? "▶" : "◀"} {Math.abs(play.rate)}×
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-1 max-md:ml-auto">
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => trimToPlayhead("in")}
+                  disabled={!current}
+                  title="Rifila l'inizio della clip fino al cursore (Q)"
+                >
+                  [ Inizio qui
+                </button>
+                <button
+                  type="button"
+                  className={toolBtn(false)}
+                  onClick={() => trimToPlayhead("out")}
+                  disabled={!current}
+                  title="Rifila la fine della clip dal cursore (W)"
+                >
+                  Fine qui ]
+                </button>
+              </div>
             </div>
-            <div className="flex gap-1 max-md:ml-auto">
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => trimToPlayhead("in")}
-                disabled={!current}
-                title="Rifila l'inizio della clip fino al cursore (Q)"
-              >
-                [ Inizio qui
-              </button>
-              <button
-                type="button"
-                className={toolBtn(false)}
-                onClick={() => trimToPlayhead("out")}
-                disabled={!current}
-                title="Rifila la fine della clip dal cursore (W)"
-              >
-                Fine qui ]
-              </button>
-            </div>
-          </div>
-        </Monitor>
+            <FormatPicker value={format} onChange={setFormat} compact className="px-3 pb-2 max-md:px-2" />
+          </Monitor>
+        </div>
 
         {selShape ? (
           <ShapeControls
@@ -965,6 +988,8 @@ export function Editor() {
         />
       )}
       <TitlesMusic />
+      {/* Spazio che sostituisce l'altezza persa dal monitor ridotto (vedi useCompactPreview). */}
+      <div ref={spacer} aria-hidden className="-mt-3" />
     </main>
   );
 }

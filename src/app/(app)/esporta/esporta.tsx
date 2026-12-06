@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlanNotice } from "@/components/plan-notice";
 import { Button, Card, PageTitle, Segmented } from "@/components/ui";
 import { formatTime, useReel } from "@/lib/reel-store";
@@ -47,6 +47,8 @@ export function Esporta() {
   const limits = limitsOf(me?.plan);
   const planName = PLAN_NAMES[planOf(me?.plan)];
   const [format, setFormat] = useReelFormat(projectId);
+  const grid = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
   const [chosenQuality, setQuality] = useState<Quality | null>(null);
   // Finché non si sceglie, la qualità proposta è 1080p o il massimo consentito dal piano.
   const quality: Quality = chosenQuality ?? (!live || qualityAllowed(me?.plan, "1080p") ? "1080p" : limits.maxQuality);
@@ -190,12 +192,12 @@ export function Esporta() {
     <main className="flex flex-col gap-6 px-8 py-7 max-md:px-4">
       <PageTitle eyebrow={`${projectName} · v${version} · ${formatTime(total)}`} title="Esporta e pubblica" />
       <div
-        data-export-grid
+        ref={grid}
         className="grid grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] items-start gap-6 max-lg:grid-cols-1 max-md:gap-5"
       >
         {/* Anteprima sempre in vista: resta ferma in alto mentre si scorrono qualità e pubblicazione. */}
         <div className="sticky top-4 z-20 max-md:top-[calc(3.5rem+env(safe-area-inset-top))] max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_10px_16px_-12px_rgb(0_0_0/0.8)]">
-          <ExportPreview format={format} onFormat={setFormat} />
+          <ExportPreview format={format} onFormat={setFormat} root={grid} spacer={spacer} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <section className="flex flex-col gap-3">
@@ -340,6 +342,8 @@ export function Esporta() {
           )}
         </div>
       </div>
+      {/* Spazio che sostituisce l'altezza persa dall'anteprima ridotta (vedi useCompactPreview). */}
+      <div ref={spacer} aria-hidden className="-mt-6" />
     </main>
   );
 }

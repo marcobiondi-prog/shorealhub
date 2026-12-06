@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { IconPause, IconPlay, IconVolume } from "@/components/icons";
 import { useReel } from "@/lib/reel-store";
-import { FORMATS, formatInfo } from "@/lib/reel-format";
+import { formatInfo } from "@/lib/reel-format";
+import { FormatPicker } from "@/components/format-picker";
+import { useCompactPreview } from "@/lib/use-compact-preview";
 import type { AspectId } from "@/lib/export";
 import { signedUrls } from "@/lib/supabase/clips";
 import { Monitor } from "../editor/monitor";
@@ -14,7 +16,18 @@ import { indexAt, timecode, usePlayback, useReelTimes } from "../editor/use-play
  * Anteprima del reel nel formato scelto, sempre in vista: il video riempie il fotogramma come nel file
  * esportato, con titoli, testi, forme e overlay. Sotto, la scelta del formato.
  */
-export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat: (f: AspectId) => void }) {
+export function ExportPreview({
+  format,
+  onFormat,
+  root,
+  spacer,
+}: {
+  format: AspectId;
+  onFormat: (f: AspectId) => void;
+  /** Contenitore della pagina che scorre e spaziatore in fondo (per la riduzione sul telefono). */
+  root: RefObject<HTMLElement | null>;
+  spacer: RefObject<HTMLElement | null>;
+}) {
   const { reel, transitions, titles, music, mode, allClips, texts, overlays, audios, shapes } = useReel();
   const times = useReelTimes(reel, transitions);
   const total = times.total;
@@ -62,62 +75,9 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
 
   const fmt = formatInfo(format);
 
-  // Sul telefono, scorrendo verso il basso, l'anteprima si riduce per lasciare spazio alle impostazioni;
-  // torna grande risalendo in cima. Il riferimento è il contenitore della pagina, che scorre (l'anteprima no).
+  // Sul telefono l'anteprima si riduce scorrendo verso il basso (vedi useCompactPreview).
   const anchor = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-  const fullHeight = useRef(0);
-  useEffect(() => {
-    const phone = window.matchMedia("(max-width: 767px)");
-    let raf = 0;
-    const check = () => {
-      raf = 0;
-      const el = anchor.current?.closest("[data-export-grid]");
-      if (!el) return;
-      const top = el.getBoundingClientRect().top;
-      // Soglie diverse per ridurre e ingrandire: niente sfarfallio vicino al punto di passaggio.
-      setCompact((c) => phone.matches && (c ? top < 0 : top < -72));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(check);
-    };
-    // Chrome, quando l'anteprima cambia altezza, sposta lo scorrimento per tenere ferma la pagina
-    // («scroll anchoring»): così l'anteprima rimpicciolita tornerebbe subito grande, all'infinito.
-    const html = document.documentElement;
-    const before = [html.style.overflowAnchor, document.body.style.overflowAnchor];
-    html.style.overflowAnchor = "none";
-    document.body.style.overflowAnchor = "none";
-    check();
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    phone.addEventListener("change", check);
-    return () => {
-      cancelAnimationFrame(raf);
-      html.style.overflowAnchor = before[0];
-      document.body.style.overflowAnchor = before[1];
-      document.removeEventListener("scroll", onScroll, { capture: true });
-      phone.removeEventListener("change", check);
-    };
-  }, []);
-
-  // Quando l'anteprima si riduce la pagina si accorcerebbe: in fondo il browser la farebbe risalire,
-  // l'anteprima tornerebbe grande e così via (sfarfallio). Lo spazio perso si aggiunge sotto la pagina.
-  useEffect(() => {
-    const box = anchor.current;
-    const grid = box?.closest<HTMLElement>("[data-export-grid]");
-    if (!box || !grid) return;
-    const ro = new ResizeObserver(() => {
-      const h = box.offsetHeight;
-      if (!compact) {
-        fullHeight.current = Math.max(fullHeight.current, h);
-        grid.style.paddingBottom = "";
-      } else if (fullHeight.current > h) grid.style.paddingBottom = `${fullHeight.current - h}px`;
-    });
-    ro.observe(box);
-    return () => {
-      ro.disconnect();
-      grid.style.paddingBottom = "";
-    };
-  }, [compact]);
+  const compact = useCompactPreview(anchor, root, spacer);
 
   return (
     <div ref={anchor} className={`flex flex-col ${compact ? "gap-1.5" : "gap-2.5"}`}>
@@ -190,33 +150,7 @@ export function ExportPreview({ format, onFormat }: { format: AspectId; onFormat
         min={240}
         reserve={120}
       />
-      <div role="radiogroup" aria-label="Formato" className="grid grid-cols-4 gap-2 max-md:gap-1.5">
-        {FORMATS.map((f) => {
-          const on = f.id === format;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onFormat(f.id)}
-              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 py-2 ${
-                compact ? "min-h-9 flex-row gap-1.5 py-1" : "min-h-[4.5rem] max-md:min-h-[3.875rem]"
-              } ${on ? "border-accent bg-accent/15" : "border-transparent bg-card hover:bg-white/5"}`}
-            >
-              <span
-                aria-hidden
-                className={`rounded-[0.25rem] border-2 ${on ? "border-accent-soft bg-accent/30" : "border-line-strong"}`}
-                style={{ width: f.w / (compact ? 3 : 2), height: f.h / (compact ? 3 : 2) }}
-              />
-              {!compact && <span className="text-[0.75rem] leading-tight font-semibold">{f.label}</span>}
-              <span className={compact ? "text-[0.75rem] font-semibold" : "text-[0.6562rem] leading-none text-faint"}>
-                {f.id}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <FormatPicker value={format} onChange={onFormat} compact={compact} />
     </div>
   );
 }
