@@ -138,6 +138,7 @@ export function Monitor({
   onMoveShape,
   mute = false,
   ratio,
+  showName = !ratio,
   label = "Monitor del programma",
   className = "",
   screenClassName = "relative aspect-video w-full overflow-hidden bg-black lg:aspect-auto lg:min-h-0 lg:flex-1",
@@ -173,6 +174,8 @@ export function Monitor({
   mute?: boolean;
   /** Proporzioni del fotogramma esportato: il video lo riempie come nel file finale (anteprima di Esporta). */
   ratio?: number;
+  /** Nome della clip in alto a sinistra (di serie solo senza `ratio`). */
+  showName?: boolean;
   label?: string;
   className?: string;
   screenClassName?: string;
@@ -350,7 +353,7 @@ export function Monitor({
             </div>
           )}
         </div>
-        {item && !ratio && (
+        {item && showName && (
           <span className="absolute top-3 left-3 max-w-[70%] truncate rounded-md bg-black/60 px-2 py-1 text-xs font-semibold">
             {item.name}
             {item.seg.speed !== 1 && ` · ${Math.round(item.seg.speed * 100)}%`}
