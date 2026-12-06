@@ -429,7 +429,7 @@ export function Generatore() {
                   aria-checked={ai}
                   aria-label="Analisi avanzata (AI)"
                   disabled={!aiAllowed}
-                  onClick={() => setAi(!ai)}
+                  onClick={() => setAiChosen(!ai)}
                   className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${ai ? "bg-accent" : "bg-white/15"}`}
                 >
                   <span
